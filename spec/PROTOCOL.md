@@ -1,0 +1,187 @@
+# FFTable Protocol v1
+
+The wire contract between the FFTable client and any backend. One protocol,
+many adapters: the PHP (PDO) and .NET (Dapper) reference adapters both prove
+this document, and any custom backend only needs to satisfy it.
+
+Source of truth: the behavior pinned by the test suite (`test/`) and the
+shipped client (`src/js/`). Where this document and the code disagree, the
+code wins and the document gets fixed in the same commit.
+
+**Status:** stable draft. Version `1.x` is additive-only (see Compatibility).
+
+## 1. Transport and security
+
+- Single endpoint per table. Every grid operation is `POST` with a JSON body.
+  File upload (Pro) is the one `multipart/form-data` exception.
+- **CSRF is mandatory.** The client refuses to send a request without a token:
+  - JSON requests carry it in the `X-CSRF-TOKEN` header;
+  - FormData requests carry it as a `__RequestVerificationToken` field.
+  - Token source: the page exposes `window.csrfToken`; the client also accepts
+    an explicit token argument.
+- The response body must be `application/json`. Non-JSON bodies are client
+  errors handled as transport failures (section 8).
+
+## 2. Grid data request (Core)
+
+```jsonc
+// POST <table.url>
+{
+  "pos": 0,             // zero-based page index requested
+  "size": 10,           // page size
+  "limit": 0,           // hard row cap; 0 = unlimited
+  "fields": [           // columns to select, query-prefixed when configured
+    "users.id", "users.name", "orders.total"
+  ],
+  "sort": [             // multi-column order, applied left to right
+    { "col": "users.name", "sort": "asc" },
+    { "col": "orders.total", "sort": "desc" }
+  ],
+  "searchable": [       // which columns participate in global search
+    { "col": "users.name", "op": "LIKE" },
+    { "col": "users.email", "op": "LIKE" }
+  ],
+  "search": "azrul",    // the global search term (empty string = none)
+  "filter": [           // per-column filter panel state
+    { "col": "orders.total", "op": "BETWEEN", "value": "100", "value2": "500" },
+    { "col": "users.active", "op": "=", "value": "1" }
+  ]
+}
+```
+
+`col` values are query-prefixed (`table.column`) when the app configures
+`queryPrefix`; adapters must not re-prefix.
+
+### 2.1 Filter operators
+
+| `op` | Semantics | Value fields used |
+|---|---|---|
+| `LIKE` | case-insensitive substring match | `value` |
+| `=`, `!=`, `<`, `<=`, `>`, `>=` | scalar comparison | `value` |
+| `BETWEEN` | inclusive range | `value` (from), `value2` (to) |
+
+Empty `value` (and empty `value2`) means the filter is inactive — the adapter
+skips it. Values arrive as strings; adapters cast by the field's declared
+type.
+
+### 2.2 Search semantics
+
+`search` applies to every `searchable` column with `LIKE`, combined with OR;
+the result set is then narrowed by AND-ing all active `filter` entries.
+
+### 2.3 Response
+
+```jsonc
+// 200 OK
+{
+  "success": true,
+  "subset": [                       // rows for the returned page, object per row
+    { "id": 1, "name": "Azrul", "total": 100 },
+    { "id": 2, "name": "Budi", "total": 200 }
+  ],
+  "total": 37,                      // rows matching filter+search (for paging UI)
+  "count": 4,                       // page count; optional — falls back to ceil(total/size)
+  "pos": 0                          // optional; server-clamped page index
+}
+```
+
+- `total` must count the **filtered** set, not the table size.
+- If the requested `pos` is past the end, the adapter returns the last valid
+  page and its own `pos`; the client adopts the server's position.
+- Row objects: keys are the unprefixed field names, values already decoded
+  scalars (dates as `YYYY-MM-DD` strings, numbers as JSON numbers, null as
+  `null`).
+
+## 3. Stale-response guard (client-side, informational)
+
+The client tags each request with a sequence number and discards responses
+older than the newest one. Adapters need no knowledge of this, but must not
+assume requests for the same table arrive serially.
+
+## 4. CRUD operations (Pro)
+
+Form operations POST to the app-configured **`form.url`** — typically a
+distinct controller endpoint from the grid endpoint (section 2). One shape
+serves create, update, and delete:
+
+```jsonc
+// POST <form.url>
+{
+  "oper": "add",            // "add" | "edit" | "del"
+  "data": {                 // every non-virtual field, PK columns included —
+    "id": 5,                // for "edit"/"del" the PK columns identify the row
+    "name": "Citra",
+    "email": "citra@example.com"
+  },
+  "csrf": "<token>"         // also present as the X-CSRF-TOKEN header
+}
+```
+
+Which columns identify a row is app configuration (`form.pk`): one name, or
+several split by space/pipe/comma for composite keys. The adapter derives the
+row from the PK columns inside `data`; a `del` ignores the rest.
+
+### 4.1 Validation failure
+
+```jsonc
+// 200 OK — validation is part of the protocol, not an HTTP error status
+{
+  "success": false,
+  "message": "The given data was invalid.",
+  "errors": { "email": "Email sudah dipakai", "name": "Wajib diisi" }
+}
+```
+
+`errors` maps **field name → message**; the client renders each message under
+its field. Multiple errors per field: string with line breaks or an array —
+both render.
+
+### 4.2 Success
+
+`{ "success": true, "data": { ...row as stored } }` — `data` is optional for
+`del`; on `add`/`edit` the client refreshes the grid, so `data` is a display
+convenience, not the source of truth.
+
+## 5. File upload and download (Pro)
+
+- Upload: `multipart/form-data` POST to the app-configured `uploadUrl` with
+  the CSRF field (section 1) and the file; response follows the CRUD envelope
+  (section 4).
+- File delete: POST to the app-configured `deleteUrl`, same envelope.
+- Download links point at the app-configured `downloadUrl`; the protocol does
+  not constrain it beyond requiring a `Content-Disposition: attachment`
+  response.
+- Async field validation (Pro): POST to the field's configured URL with the
+  candidate value; response follows the CRUD envelope — `success: true` means
+  the value passes.
+
+## 6. Errors (transport-level)
+
+Non-envelope failures are returned by the client as errors with one of these
+shapes, derived from the HTTP layer:
+
+```jsonc
+{ "code": 404, "status": 404, "text": "Not Found" }   // non-JSON HTTP error
+{ "message": "...", "errors": {...} }                  // envelope failure (section 4.1)
+```
+
+The client surfaces these through the dialog adapter; adapters should still
+prefer section 4 envelopes for everything the user can act on.
+
+## 7. Compatibility rules
+
+- `1.x` is additive: new optional request fields, new response fields, new
+  `op` values. Adapters must ignore unknown request fields and the client
+  ignores unknown response fields.
+- A behavior change visible to either side is `2.0` and ships with a
+  migration note.
+- The envelope (`success` / `code` / errors shape) is the most frozen part:
+  34 applications and both adapters depend on it (Hyrum's law applies — the
+  quirks pinned in `test/http.test.js` are contracts now).
+
+## 8. Reference behavior pinned by tests
+
+- `test/http.test.js` — transport, CSRF, envelope handling, legacy fallbacks.
+- `test/fetching.test.js` — local pipeline, decoder, position adoption.
+- `test/sort.test.js`, `test/pager.test.js`, `test/paging.test.js` —
+  client-side state machines consuming these payloads.
