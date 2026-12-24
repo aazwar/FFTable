@@ -13,9 +13,9 @@
 
 /** @type {Record<string, string>} */
 const ICONS = {
-    info: `<svg class="mx-auto text-blue-500 size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
+    info: `<svg class="mx-auto text-ff-accent size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
     warning: `<svg class="mx-auto text-amber-500 size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`,
-    error: `<svg class="mx-auto text-red-500 size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`,
+    error: `<svg class="mx-auto text-ff-danger size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`,
     confirm: `<svg class="mx-auto text-neutral-500 size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`,
 };
 
@@ -67,7 +67,7 @@ function openDialog(opts) {
                             (b, i) => `
                         <button type="button" data-ff-button="${i}" class="min-w-24 rounded-md border border-neutral-200 px-4 py-2 text-sm ${
                             b.type === "ok"
-                                ? "bg-blue-600 text-white hover:bg-blue-500"
+                                ? "bg-ff-accent text-white hover:bg-ff-accent/90"
                                 : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
                         }">${b.title}</button>`,
                         )

@@ -328,9 +328,9 @@ export function FFTable(settings) {
 
       // 10. Progressive loading: the observer is attached in afterConstruct() (see 3)
 
-      // 11. Setup cleanup. pagehide also fires on mobile navigation, where
-      // unload is unreliable.
-      window.addEventListener("unload", () => this.cleanup());
+      // 11. Setup cleanup. pagehide fires on navigation and bfcache eviction
+      // alike (also on mobile); the legacy unload event is deprecated and
+      // Chrome throttles it.
       window.addEventListener("pagehide", () => this.cleanup());
 
       // 12. Initial data fetch

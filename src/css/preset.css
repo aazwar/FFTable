@@ -16,4 +16,16 @@
     --color-ff-subtle: var(--color-neutral-100);
     --color-ff-input: #ffffff;
     --color-ff-ring: var(--color-blue-500);
+    --color-ff-muted: var(--color-neutral-500);
+    /* interactive accent: primary buttons, active pager page, focus ring */
+    --color-ff-accent: var(--color-blue-600);
+    --color-ff-accent-soft: var(--color-blue-50);
+    /* destructive indicator (empty-state icon) */
+    --color-ff-danger: var(--color-red-500);
 }
+
+/* Dark mode: these defaults are light-only. Consumers using class-based dark
+   mode override the variables inside their own `.dark` block; media-based
+   consumers re-define them under `@media (prefers-color-scheme: dark)`.
+   Nothing here toggles automatically on purpose — a half-dark table reads
+   worse than a light one. */
