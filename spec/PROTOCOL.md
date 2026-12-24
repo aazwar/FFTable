@@ -28,7 +28,7 @@ code wins and the document gets fixed in the same commit.
 // POST <table.url>
 {
   "pos": 0,             // zero-based page index requested
-  "size": 10,           // page size
+  "size": 10,           // page size; adapters clamp it to 1–500 (default 30)
   "limit": [            // standing conditions the user cannot clear (master-detail)
     { "col": "orders.customer_id", "op": "=", "value": "42" }
   ],
@@ -58,23 +58,47 @@ code wins and the document gets fixed in the same commit.
 
 | `op` | Semantics | Value fields used |
 |---|---|---|
-| `LIKE` | case-insensitive substring match | `value` |
-| `=`, `!=`, `<`, `<=`, `>`, `>=` | scalar comparison | `value` |
-| `BETWEEN` | inclusive range | `value` (from), `value2` (to) |
+| `LIKE` (also `CONTAINS`, `CONTAIN`), `NOT LIKE` (also `NOT CONTAINS`, `NOT CONTAIN`) | substring match, case-insensitive on every database | `value` |
+| `STARTS` (also `START`), `ENDS` (also `END`) | prefix / suffix match, case-insensitive | `value` |
+| `IS NULL`, `IS NOT NULL` | null test; a non-empty `value` only switches the entry on | `value` |
+| `IN`, `NOT IN` | membership; `value` is a `|`-separated list, each item trimmed and empty items dropped; nothing left is an error | `value` |
+| `=`, `<>` (also `!=`), `<`, `<=`, `>`, `>=` | scalar comparison — or the two-value form below when `value2` is set | `value`, `value2` |
+| `BETWEEN` | inclusive range; needs both values | `value`, `value2` |
 
-Empty `value` (and empty `value2`) means the filter is inactive — the adapter
-skips it. Values arrive as strings; adapters cast by the field's declared
-type.
+`filter` and `limit` entries share the table; operator matching ignores case.
 
-An operator outside this table, or a `col` the adapter has not registered, is
-an error: the adapter rejects the request with 400 and a message naming it. It
-never drops the condition — a silently skipped `limit` entry would expose rows
-the application meant to restrict.
+Two-value comparisons, with `value` = a and `value2` = b:
+
+| `op` | Condition |
+|---|---|
+| `<` | `col < a OR col > b` — outside the range, exclusive |
+| `<=` | `col <= a OR col >= b` — outside the range, inclusive |
+| `>` | `col > a AND col < b` — inside the range, exclusive |
+| `>=` | `col >= a AND col <= b` — inside the range, inclusive |
+| `=` | `col = a OR col = b` |
+| `<>` | `col <> a AND col <> b` |
+
+An entry whose `value` is empty is inactive — the adapter skips it. `BETWEEN`
+with only one of its two values is inactive as well. Values arrive as strings;
+an adapter may bind them as the column's declared type.
+
+In `filter` values and `search` terms, `%`, `_` and `\` (and `[` on SQL Server)
+are literal text, not wildcards: the adapter escapes them. In `limit` entries
+they stay wildcards — the application wrote them.
+
+An operator outside this table, or a `col` the adapter has not registered in a
+`filter`, `limit`, `sort` or `searchable` entry, is an error: the adapter
+rejects the request with 400 and a message naming it. It never drops the
+condition — a silently skipped `limit` entry would expose rows the application
+meant to restrict. Unknown names in `fields` are dropped; when none is left,
+every registered column is selected.
 
 ### 2.2 Search semantics
 
-`search` applies to every `searchable` column with `LIKE`, combined with OR;
-the result set is then narrowed by AND-ing all active `filter` entries.
+`search` applies to every `searchable` column with that entry's own `op`
+(`LIKE` when it names none), combined with OR; the term is used as the entry's
+`value`. The result set is then narrowed by AND-ing all active `filter`
+entries.
 
 `limit` entries have the same shape and operators as `filter` and are AND-ed
 the same way. They come from the application, not the filter panel: the client
@@ -98,7 +122,8 @@ top-level `subset` is ignored and the table renders empty without an error.
       { "id": 2, "name": "Budi", "total": 200 }
     ],
     "total": 37,                    // rows matching filter+search (for paging UI)
-    "count": 4,                     // page count; optional — falls back to ceil(total/size)
+    "limit": 10,                    // page size after the adapter's clamp (1–500)
+    "count": 4,                     // page count, 0 for an empty set; optional — falls back to ceil(total/size)
     "pos": 0                        // optional; server-clamped page index
   }
 }
