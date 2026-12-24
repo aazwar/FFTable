@@ -6,9 +6,10 @@ import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localPage, pageFromResponse } from "./fetching.js";
 import { toCsv, toJson, toXlsHtml } from "./exporting.js";
 import { escapeHtml, ffOptions, isFunction, secureRandom } from "./util.js";
+import { fetchData } from "./http.js";
 
 // Still consumed from the framework runtime, replaced in later phase-1
-// slices: fetchData, saveAs, showPopup/popupError/popupDialog, dayjs, LOCALE.
+// slices: saveAs, showPopup/popupError/popupDialog, dayjs, LOCALE.
 
 // Main FFTable function
 /**
