@@ -8,10 +8,10 @@ import { decodeRows, localPage, pageFromResponse } from "./fetching.js";
 import { toCsv, toJson, toXlsHtml } from "./exporting.js";
 import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
 import { fetchData } from "./http.js";
+import { popupDialog, popupError, showPopup } from "./dialog.js";
 
-// Still consumed from the framework runtime, replaced in the dialog-adapter
-// slice: showPopup/popupError/popupDialog. LOCALE also remains a page global
-// for template expressions until the neutral templates land (phase 2).
+// LOCALE also remains a page global for template expressions until the
+// neutral templates land (phase 2). No other framework runtime is consumed.
 
 // Main FFTable function
 /**
