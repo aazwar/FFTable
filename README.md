@@ -3,8 +3,11 @@
 A data table for [Alpine.js](https://alpinejs.dev) and [Tailwind CSS](https://tailwindcss.com) that renders from an **HTML template**, not from JavaScript.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/demo-live-green.svg)](https://aazwar.github.io/FFTable/demo/)
 
 ![FFTable — toolbar, sortable columns, sticky header, pager](docs/img/grid.png)
+
+:arrow_right: **[Try the live demo](https://aazwar.github.io/FFTable/demo/)** — local-data mode, sortable, searchable, filterable, right in your browser.
 
 Most grid libraries build their DOM in JavaScript, which makes the markup hard to read and harder to theme. FFTable ships a real HTML template: the rows, the toolbar, the pager — all plain markup with Alpine directives, styled with plain Tailwind utilities. The JavaScript only supplies state and behavior. If you can read HTML, you can restyle a FFTable.
 
