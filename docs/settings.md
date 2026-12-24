@@ -1,0 +1,72 @@
+# Settings reference
+
+Everything is set on the object returned by `FFTable({...})`. Nothing is
+required: the defaults below are what the demo runs with.
+
+```js
+FFTable({ fields: [...], locale: "en", table: { ... } })
+```
+
+## Top level
+
+| Setting | Default | What it does |
+|---|---|---|
+| `fields` | `[]` | the columns — see [Field properties](#field-properties) |
+| `locale` | browser default | dictionary for the grid's strings — see [Localization](i18n.md) |
+| `params` | — | the wire parameters (`pos`, `size`, `sort`, `search`, `filter`, …); usually left alone, bound to the UI |
+
+## `table.*`
+
+| Setting | Default | What it does |
+|---|---|---|
+| `url` | — | backend endpoint answering the [table protocol](../spec/PROTOCOL.md); omit it and set `data` for client-side mode |
+| `data` | — | a plain array for fully client-side mode: search, filter, sort and paging run in the browser with the same operator semantics |
+| `pageSize` | `30` | rows per page |
+| `sort` | `[]` | initial sorting, `[{ col, sort: "asc" \| "desc" }]` |
+| `sorting` | `"multiple"` | `"single"` allows one sort column at a time |
+| `searchable` | `true` | show the toolbar search box (searches the fields flagged `searchable`) |
+| `exportable` | `false` | show the CSV / JSON / Excel export dropdown |
+| `addable`, `editable`, `deletable` | `true` | toolbar/row actions (actions live in the Pro CRUD layer) |
+| `selection` | `"single"` | `"none"`, `"single"`, `"multiple"` |
+| `selectionCheckbox` | `false` | leading checkbox column for row selection |
+| `printable` | `false` | print action |
+| `showToolbar` / `showFilter` | `true` / `false` | toolbar and filter-panel visibility |
+| `sortable` | `{}` | per-column override, `{ name: false }` to lock a column |
+| `formatter` | `{}` | per-column cell formatters, `{ name: (value, name, row) => string }` |
+| `noDataMessage`, `noDataDescription` | `""` | empty-state text; empty falls back to the localized strings |
+| `display` | `"normal"` | `"compact"` tightens row padding |
+| `displayClass` | `"max-h-[60vh]"` | class on the scrolling container |
+| `rowClass` | `""` | extra class per row |
+| `functions` | `{}` | action overrides: `csv(rows)`, `csvSelected(rows)`, `json(rows)`, `excel(rows)`, `print(rows)`; the row actions `add` / `edit(data)` / `del(data)` belong to the Pro CRUD layer |
+| `afterFetch` | `null` | callback after every load, receives `params` |
+| `masterId`, `masterChanged` | — | master–detail wiring (Pro) |
+| `deferLoading` | `false` | skip the first fetch until told |
+| `progressiveLoad` | `false` | load the next page when the scroll nears the bottom |
+
+## Field properties
+
+Each entry of `fields` is one column:
+
+```js
+{ name: "amount", title: "Amount", searchable: "gte", filter: { op: "BETWEEN" } }
+```
+
+| Property | What it does |
+|---|---|
+| `name` | the data key; the wire column is `queryPrefix.name` when `queryPrefix` is set |
+| `title` | header text |
+| `searchable` | include in search; the value is the operator sent (`"like"`, `"eq"`, `"gte"`, …) |
+| `filter` | include in the filter panel; `"LIKE"` or `{ op: "BETWEEN" }` picks the input shape |
+| `sortable` | `false` disables sorting this column |
+| `visible` | `false` starts the column hidden |
+| `hidden` | `true` keeps the column out of the table but available to forms and formatters |
+| `decoder` / `encoder` | value transforms around load/save, `(value, name, row) => value` |
+| `order` | explicit column order |
+| `queryPrefix` | namespace for nested wire columns (`"user"` → `user.name`) |
+
+## Filter and search semantics
+
+Operator behavior — inactive entries, literal wildcards in filter values,
+wildcards in `limit` conditions — is part of the wire contract and documented in the [protocol](../spec/PROTOCOL.md#21-filter-operators). Client-side
+(`table.data`) mode applies the same semantics in the browser; an operator the
+backend would reject is skipped there instead of erroring.

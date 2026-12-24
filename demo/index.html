@@ -13,12 +13,6 @@
 
         <!-- the real grid template, injected by the bundle into [data-fftable] -->
         <div data-fftable></div>
-        <!-- hand-rolled pager until the toolbar slice ships the real one -->
-        <div class="flex items-center gap-2 mt-2 text-sm">
-            <button type="button" class="px-2 py-1 rounded border" x-on:click="goPrevPage()" x-text="'< Prev'"></button>
-            <span x-text="'Page ' + currentPage + ' / ' + totalPages + ' — ' + totalDisplayedRow + ' rows'"></span>
-            <button type="button" class="px-2 py-1 rounded border" x-on:click="goNextPage()" x-text="'Next >'"></button>
-        </div>
 
         <div class="mt-8 flex gap-2">
             <button type="button" class="px-3 py-1.5 rounded bg-blue-600 text-white" x-on:click="popupDialog('Hapus', 'Hapus data ini?', () => popupInfo('Terhapus'))">Confirm dialog</button>
