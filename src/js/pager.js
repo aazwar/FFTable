@@ -1,8 +1,10 @@
+// @ts-check
+
 /**
  * The function `pagination` generates a range of page numbers with dots for pagination.
  * @param {number} c - The current page number.
  * @param {number} m - The total number of pages.
- * @returns {Array} The pagination numbers with dots indicating gaps.
+ * @returns {(number | string)[]} The pagination numbers with dots indicating gaps.
  */
 export function pagination(c, m) {
     let current = c;
@@ -10,7 +12,9 @@ export function pagination(c, m) {
     let delta = 1;
     let left = current - delta;
     let right = current + delta + 1;
+    /** @type {number[]} */
     let range = [];
+    /** @type {(number | string)[]} */
     let rangeWithDots = [];
 
     let i;

@@ -5,6 +5,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
   }
 }
