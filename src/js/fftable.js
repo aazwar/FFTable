@@ -1,6 +1,7 @@
 "use strict";
 
 import { pagination } from "./pager.js";
+import { sortIndex, toggleSort } from "./sort.js";
 
 // Using utility functions from util.js
 // The following functions are imported from util.js:
@@ -47,7 +48,6 @@ let gridsOnPage = 0;
 
 function FFTable(settings) {
   gridsOnPage += 1;
-  const smallNumber = ["", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"];
   const number = new Intl.NumberFormat(LOCALE, {
     style: "decimal",
     minimumFractionDigits: 0,
@@ -553,13 +553,7 @@ function FFTable(settings) {
      * @returns {string} The small number index order
      */
     sidx(field) {
-      // sort index order number
-      if (this.table.sorting == "multiple") {
-        let idx = this.sort.findIndex((e) => e.col == field) + 1;
-        return smallNumber[idx] ?? String(idx);
-      } else {
-        return "";
-      }
+      return sortIndex(this.sort, field, this.table.sorting);
     },
 
     /**
@@ -659,28 +653,7 @@ function FFTable(settings) {
 
     // toggle the sort state between 'null', 'asc' and 'desc'
     toggleSortColumn(col) {
-      if (this.table.sorting == "multiple") {
-        let idx = this.sort.findIndex((e) => e.col == col);
-        if (idx > -1) {
-          if (this.sort[idx].sort == "asc") {
-            this.sort[idx].sort = "desc";
-          } else {
-            this.sort.splice(idx, 1);
-          }
-        } else {
-          this.sort.push({ col, sort: "asc" });
-        }
-      } else if (this.table.sorting == "single") {
-        if (this.sort[0]?.col == col) {
-          if (this.sort[0].sort == "asc") {
-            this.sort[0].sort = "desc";
-          } else {
-            this.sort = [];
-          }
-        } else {
-          this.sort = [{ col, sort: "asc" }];
-        }
-      }
+      this.sort = toggleSort(this.sort, col, this.table.sorting);
     },
 
     goFirstPage() {
