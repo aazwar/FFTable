@@ -9,6 +9,7 @@ import { toCsv, toJson, toXlsHtml } from "./exporting.js";
 import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
 import { fetchData } from "./http.js";
 import { popupDialog, popupError, showPopup } from "./dialog.js";
+import { translate } from "./i18n.js";
 
 // LOCALE also remains a page global for template expressions until the
 // neutral templates land (phase 2). No other framework runtime is consumed.
@@ -142,12 +143,13 @@ export function FFTable(settings) {
       class: {},
       formatter: {},
       sortable: {}, // default true, set this property to false to set unsortable
+      noDataMessage: "", // empty → t('table.no_data') supplies the localized text
+      noDataDescription: "", // empty → t('table.no_data_description')
       display: "normal", // compact
       displayClass: "max-h-[60vh]", // additional table css class; a short table stays short
       rowClass: "",
       size: "large", // small, normal, large, full
       queryTrans: {},
-      noDataMessage: "No data available",
       functions: {}, // add, edit(data), del(data), print(rows)
       deferLoading: false,
       progressiveLoad: false,
@@ -570,6 +572,15 @@ export function FFTable(settings) {
      */
     sidx(field) {
       return sortIndex(this.sort, field, this.table.sorting);
+    },
+
+    /**
+     * Translate an i18n key with this table's locale (settings.locale).
+     * @param {string} key
+     * @returns {string}
+     */
+    t(key) {
+      return translate(key, settings.locale);
     },
 
     /**

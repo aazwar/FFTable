@@ -11,31 +11,9 @@
     <div x-data="demo()" class="max-w-3xl mx-auto">
         <h1 class="text-lg font-bold mb-4">FFTable — smoke demo (local data mode)</h1>
 
-        <!-- Minimal skeleton: replaced by the neutral template slice (phase 2). -->
-        <div :id="table.containerId" class="overflow-auto rounded-lg border border-neutral-200 bg-white">
-            <table class="w-full text-sm">
-                <thead class="sticky top-0 z-10 bg-ff-header">
-                    <tr>
-                        <template x-for="col in cols" :key="col">
-                            <th
-                                class="px-4 py-2 text-start font-semibold text-ff-header-text border-b border-ff-border cursor-pointer select-none"
-                                x-on:click="doSort(col)"
-                                x-text="titles[cols.indexOf(col)] + (sidx(col) ? ' ' + sidx(col) : '')"
-                            ></th>
-                        </template>
-                    </tr>
-                </thead>
-                <tbody>
-                    <template x-for="(row, idx) in rows" :key="idx">
-                        <tr class="hover:bg-ff-row-hover border-b border-ff-border">
-                            <template x-for="col in cols" :key="col">
-                                <td class="px-4 py-1.5 text-ff-row" x-text="row[col]"></td>
-                            </template>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
-        </div>
+        <!-- the real grid template, injected by the bundle into [data-fftable] -->
+        <div data-fftable></div>
+        <!-- hand-rolled pager until the toolbar slice ships the real one -->
         <div class="flex items-center gap-2 mt-2 text-sm">
             <button type="button" class="px-2 py-1 rounded border" x-on:click="goPrevPage()" x-text="'< Prev'"></button>
             <span x-text="'Page ' + currentPage + ' / ' + totalPages + ' — ' + totalDisplayedRow + ' rows'"></span>
@@ -65,6 +43,7 @@
                     { name: "amount", title: "Jumlah" },
                     { name: "date", title: "Tanggal" },
                 ],
+                locale: "id",
                 table: {
                     data: DATA,
                     pageSize: 10,

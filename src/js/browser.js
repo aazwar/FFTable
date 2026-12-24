@@ -4,6 +4,7 @@
 import { FFTable } from "./fftable.js";
 import { alpining, functioning, valuing } from "./util.js";
 import { popupDialog, popupError, popupInfo, popupWarning, showPopup } from "./dialog.js";
+import tableHtml from "../templates/table.html";
 
 window.FFTable = FFTable;
 // template-expression helpers (phase-2 templates call these directly)
@@ -16,3 +17,22 @@ window.popupError = popupError;
 window.popupInfo = popupInfo;
 window.popupWarning = popupWarning;
 window.showPopup = showPopup;
+
+// Inject the grid template into placeholders before Alpine compiles. The
+// script may sit in <head>, so wait for parsed-but-not-yet-deferred-scripts
+// ("interactive") — deferred Alpine only starts at DOMContentLoaded, after
+// this injection.
+function injectTemplates() {
+    for (const el of document.querySelectorAll("[data-fftable]")) {
+        el.innerHTML = tableHtml;
+    }
+}
+if (document.readyState === "loading") {
+    document.addEventListener(
+        "readystatechange",
+        () => document.readyState !== "loading" && injectTemplates(),
+        { once: true },
+    );
+} else {
+    injectTemplates();
+}
