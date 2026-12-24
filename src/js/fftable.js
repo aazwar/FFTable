@@ -1,0 +1,1822 @@
+"use strict";
+
+// Using utility functions from util.js
+// The following functions are imported from util.js:
+// - secureRandom: For generating random IDs
+// - fetchData: For making API requests
+// - deepEqual: For deep object comparison
+// - isFunction: For checking if a value is a function
+// - functioning: For handling function or constant values
+// - valuing: For evaluating function or constant values
+// - alpining: For Alpine.js classes
+// - deepAssign: For merging objects
+// - ffOptions: For parsing option strings
+
+// Main FFTable function
+/**
+ * Events in the FFTable class:
+ *
+ * 1. formInit
+ *    - Fired when the form is initialized. This event allows for any custom initialization logic to be applied to the form data.
+ *
+ * 2. onShow
+ *    - Fired when the form is shown. This event can be used to handle any additional logic or UI updates when the form is displayed.
+ *
+ * 3. onSubmitted
+ *    - Fired when the form is submitted. This event can be used to handle form submission logic, such as validation or sending data to a server.
+ *
+ * 4. tableInit
+ *    - Fired when the table is initialized. This event is useful for setting up any additional configurations or data manipulations needed for the table.
+ *
+ * 5. masterChanged
+ *    - Fired when the master table selection changes. This event allows for updating related data or triggering additional fetches based on the master selection.
+ *
+ * 6. afterFetch
+ *    - Fired after the data is fetched. This event can be used to handle any additional data processing or UI updates.
+ *
+ * 7. afterConstruct
+ *    - Fired after the table is constructed. This event can be used to handle any additional configurations or data manipulations needed for the table.
+ *
+ *
+ */
+
+// Grids built on this page. The URL mirrors the state of a page's only grid (see readUrl).
+let gridsOnPage = 0;
+
+function FFTable(settings) {
+  gridsOnPage += 1;
+  const smallNumber = ["", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"];
+  const number = new Intl.NumberFormat(LOCALE, {
+    style: "decimal",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+
+  /**
+   * The function `pagination` generates a range of page numbers with dots for pagination.
+   * @param {number} c - The current page number.
+   * @param {number} m - The total number of pages.
+   * @returns {Array} The pagination numbers with dots indicating gaps.
+   */
+  function pagination(c, m) {
+    let current = c;
+    let last = m;
+    let delta = 1;
+    let left = current - delta;
+    let right = current + delta + 1;
+    let range = [];
+    let rangeWithDots = [];
+
+    let i;
+    for (i = 1; i <= last; i++) {
+      if (i == 1 || i == last || (i >= left && i < right)) {
+        range.push(i);
+      }
+    }
+
+    let l = 0;
+    range.forEach((i) => {
+      if (l) {
+        if (i - l === 2) {
+          rangeWithDots.push(l + 1);
+        } else if (i - l !== 1) {
+          rangeWithDots.push("...");
+        }
+      }
+      rangeWithDots.push(i);
+      l = i;
+    });
+
+    return rangeWithDots;
+  }
+
+  return {
+    meta: {
+      loading: false,
+      saving: false,
+      progressiveLoading: false,
+    },
+    state: {
+      total: 0,
+      count: 0,
+      pos: 0,
+      lastSelectedIndex: -1,
+      rowState: [], // UI state for each row - objects like {selected: boolean, highlighted: boolean, etc.}
+      observers: new Set(),
+      eventListeners: new Map(),
+      cursorIndex: -1, // Track cursor position separately from selection
+      reqSeq: 0, // id of the newest dispatched request; older responses are discarded
+    },
+    params: {
+      pos: 0,
+      size: 10,
+      limit: 0,
+      sort: [],
+      searchable: [],
+      filter: [],
+      fields: [],
+    },
+
+    // settings for the developer to override
+    fields: [],
+    form: {
+      id: "form_" + crypto.randomUUID(),
+      modalId: "modal" + crypto.randomUUID(),
+      class: {},
+      size: "small", // small, normal, large, huge
+      columns: 1, // 2, 3, 4
+      formInit: null,
+      onShow: null, // before show event
+      onSubmitted: null, // after submit event
+      watch: [], // watch list of select/radio for cascading select purpose, e.g. list of city is depend on province value
+      // Every word the grid shows. A page overrides any entry: form: { captions: { Ok: 'Save' } }
+      captions: {
+        Add: "Baru", Edit: "Edit", Delete: "Hapus", Print: "Cetak",
+        Search: "Cari", Filter: "Filter", Apply: "Terapkan", Clear: "Bersihkan",
+        Select: "-- Pilih --", SelectAll: "Pilih semua", SelectRow: "Pilih baris",
+        From: "Dari", To: "Sampai", Enter: "Isi ",
+        Ok: "Simpan", Cancel: "Batal", Previous: "Sebelumnya", Next: "Berikutnya",
+        Retry: "Coba lagi", Dismiss: "Tutup", LoadError: "Gagal memuat data",
+        LoadErrorHint: "Terjadi kesalahan saat memuat data", NoData: "Tidak ada data",
+        Showing: "Menampilkan", Of: "dari",
+        // Messages of the built-in validation rules. Those with a number take it as an argument.
+        Required: "Wajib diisi", InvalidEmail: "Format email tidak valid",
+        InvalidFormat: "Format tidak valid", FieldsMatch: "Isian harus sama",
+        InvalidValue: "Isian tidak valid", ValidationFailed: "Validasi gagal",
+        MinLength: (n) => `Minimal ${n} karakter`, MaxLength: (n) => `Maksimal ${n} karakter`,
+        MinValue: (n) => `Minimal ${n}`, MaxValue: (n) => `Maksimal ${n}`,
+        ConfirmDelete: "Hapus data ini?", Discard: "Buang perubahan?",
+        DiscardMessage: "Perubahan pada form ini belum disimpan. Tutup form?",
+        AnErrorOccurred: "Terjadi kesalahan",
+      },
+    },
+    table: {
+      id: "table" + crypto.randomUUID(),
+      masterId: "", // master table id, for master-slave tables
+      masterChanged: null, // master change event handler, return sql limiter condition
+      afterFetch: null, // after fetch event handler
+      containerId: "tabCont_" + crypto.randomUUID(),
+      addable: true,
+      editable: true,
+      deletable: true,
+      searchable: true,
+      printable: false,
+      selection: "single", // none, single, multiple
+      selectionCheckbox: false,
+      sorting: "multiple", // single, multiple
+      toolbar: [],
+      limit: [],
+      showToolbar: true,
+      showFilter: false,
+      sort: [], // initial sorting [{ col: colname, sort: 'asc' }]
+      pageSize: 30,
+      class: {},
+      formatter: {},
+      sortable: {}, // default true, set this property to false to set unsortable
+      display: "normal", // compact
+      displayClass: "max-h-[60vh]", // additional table css class; a short table stays short
+      rowClass: "",
+      size: "large", // small, normal, large, full
+      queryTrans: {},
+      noDataMessage: "No data available",
+      functions: {}, // add, edit(data), del(data), print(rows)
+      deferLoading: false,
+      progressiveLoad: false,
+    },
+
+    // built-in formatter
+    // stores the ui state
+    // stores the parameters passed in query string
+    // table state
+    cols: [], // table columns
+    titles: [],
+    paging: [],
+    rows: [], // stores the table rows
+    sort: [], // of { col, sort } e.g. { col: 'date', sort: 'asc' }
+
+    // Get array of selected row indices for backward compatibility
+    get selection() {
+      return this.state.rowState
+        .map((state, index) => (state.selected ? index : null))
+        .filter((index) => index !== null);
+    },
+
+    // form
+    data: {},
+    errors: {},
+    formModal: null,
+
+    // initial setup before interaction
+    init() {
+      // 1. Initialize core settings
+      let coreField = ["fields", "table", "form"];
+      // A page's captions replace single entries; every other word keeps its default.
+      const captions = { ...this.form.captions, ...settings.form?.captions };
+      coreField.forEach((section) =>
+        Object.assign(this[section], settings[section]),
+      );
+      this.form.captions = captions;
+      Object.keys(settings)
+        .filter((k) => !coreField.includes(k))
+        .forEach((k) => (this[k] = settings[k]));
+
+      // 2. Initialize core data objects
+      this.data = {};
+      this.errors = {};
+
+      // Initialize row state for UI properties
+      this.state.rowState = [];
+
+      // 3. Scroll detection for bottom-of-list loading needs the rendered container:
+      //    wired in afterConstruct(), once the DOM carries its id.
+
+      // 4. Handle form primary key
+      if (!this.form.pk) {
+        // Not guessed from a field named Id: deleting needs the key, and inventing one would offer
+        // "Delete" on pages that never asked for it. Said out loud, because the button just vanishes.
+        this.table.deletable &&
+          console.warn(
+            `FFTable: form.pk is not set, so the Delete button stays hidden (table ${this.table.id})`,
+          );
+        this.table.deletable = false;
+      } else if (typeof this.form.pk === "string") {
+        this.form.pk = this.form.pk.split(/[\s,\|]+/);
+      }
+
+      // 5. Process fields
+      this.fields.forEach((f) => {
+        if (f.fclass) this.form.class[f.name] = f.fclass;
+        if (f.watch) this.form.watch.push(...f.watch);
+        if (f.class) this.table.class[f.name] = f.class;
+
+        if (
+          f.type?.match(/select|radio/) &&
+          !isFunction(f.formatter) &&
+          f.options
+        ) {
+          f.formatter = (v) =>
+            ffOptions(f.options).find((e) => e.value == v)?.label;
+        }
+
+        if (f.type?.match(/uploader/)) {
+          Object.assign(f, {
+            raw: true,
+            formatter: (v) =>
+              v?.downloadkey
+                ? `<a href="/download?downloadkey=${encodeURIComponent(v.downloadkey)}" target="_blank">${escapeHtml(v.name)}</a>`
+                : "",
+            encoder: (v) => JSON.stringify(v),
+            decoder: (v) => JSON.parse(v),
+            default: {},
+          });
+        }
+
+        if (f.formatter) this.table.formatter[f.name] = f.formatter;
+        this.table.sortable[f.name] =
+          typeof f.sortable === "boolean" ? f.sortable : true;
+        f.visible = typeof f.visible === "boolean" ? f.visible : true;
+
+        const prefix = f.queryPrefix ? `${f.queryPrefix}.` : "";
+        this.table.queryTrans[f.name] = prefix + f.name;
+
+        if (f.searchable) {
+          this.params.searchable.push({
+            col: prefix + f.name,
+            op: f.searchable,
+          });
+        }
+
+        if (f.filter) {
+          this.params.filter.push({
+            title: f.title,
+            col: prefix + f.name,
+            name: f.name,
+            op: f.filter?.op || "LIKE",
+            value: "",
+          });
+        }
+
+        if (f.validation && typeof f.validation === "string") {
+          f.validation = f.validation.split("|").reduce((acc, e) => {
+            const [key, value] = e.split(":");
+            acc[key] = key === "async" ? { url: value } : value;
+            return acc;
+          }, {});
+        }
+      });
+
+      // 6. Handle field ordering
+      let fwOrder = this.fields.filter((e) => e.order);
+      if (fwOrder.length) {
+        let fwoOrder = this.fields.filter((e) => !e.order);
+        if (fwoOrder) {
+          let maxOrder = Math.max(...fwOrder.map((e) => e.order));
+          fwoOrder.forEach((e, i) => (e.order = maxOrder + i + 1));
+        }
+      }
+
+      // 7. Setup form and table columns
+      this.form.watch = [...new Set(this.form.watch)];
+      this.cols = this.fields
+        .filter((e) => e.visible && !e.hidden)
+        .toSorted((a, b) => a.order - b.order)
+        .map((e) => e.name);
+      this.titles = this.fields
+        .filter((e) => e.visible && !e.hidden)
+        .toSorted((a, b) => a.order - b.order)
+        .map((e) => e.title);
+      this.form.fields = this.fields.filter((e) => !(e.virtual || e.hidden));
+
+      // 8. Setup parameters
+      this.params.fields = this.fields
+        .filter((e) => !e.virtual)
+        .map((e) => (e.queryPrefix ? e.queryPrefix + "." + e.name : e.name));
+      this.params.size = this.table.pageSize;
+      this.params.limit = this.table.limit;
+      this.params.sort = this.table.sort;
+      // Mirror the configured sort into the editable sort state; the sort index, icon and
+      // aria-sort all read this.sort, so without it the initial sort reports "none" until a
+      // header is clicked. Copies keep the caller's config array pristine.
+      this.sort = this.table.sort.map((e) => ({ ...e }));
+
+      // The URL carries the state of the page's only paged grid, and a reload picks it up again.
+      this.urlState = gridsOnPage === 1 && !this.table.progressiveLoad;
+      this.urlState && this.readUrl();
+
+      // 9. Initialize form and table
+      if (isFunction(this.table.tableInit)) {
+        this.table.tableInit(this.$data);
+      }
+
+      // 10. Progressive loading: the observer is attached in afterConstruct() (see 3)
+
+      // 11. Setup cleanup
+      window.addEventListener("unload", () => this.cleanup());
+
+      // 12. Initial data fetch
+      if (!this.table.deferLoading) {
+        this.fetch();
+      }
+
+      // 13. Set initial cursor position
+      if (this.rows.length > 0) {
+        this.state.cursorIndex = 0;
+        this.syncRowState(); // Ensure row state is synced after initialization
+      }
+    },
+
+    dispatch(name, detail = {}) {
+      window.dispatchEvent(
+        new CustomEvent(name, {
+          detail,
+          bubbles: true,
+          // Allows events to pass the shadow DOM barrier.
+          composed: true,
+          cancelable: true,
+        }),
+      );
+    },
+
+    /**
+     * Synchronize row state with actual rows for UI properties
+     * Preserves existing UI state when possible
+     */
+    syncRowState() {
+      const currentLength = this.state.rowState.length;
+      const newLength = this.rows.length;
+
+      // If rows decreased, trim row state
+      if (newLength < currentLength) {
+        this.state.rowState = this.state.rowState.slice(0, newLength);
+      }
+      // If rows increased, add new row state objects
+      else if (newLength > currentLength) {
+        const newRowStates = Array(newLength - currentLength)
+          .fill(null)
+          .map(() => ({ selected: false }));
+        this.state.rowState.push(...newRowStates);
+      }
+
+      // Ensure all row state objects exist and have the selected property
+      for (let i = 0; i < newLength; i++) {
+        if (!this.state.rowState[i]) {
+          this.state.rowState[i] = { selected: false };
+        } else if (typeof this.state.rowState[i].selected === "undefined") {
+          this.state.rowState[i].selected = false;
+        }
+      }
+    },
+
+    /**
+     * Clear all row selections. Selection is keyed by row index, so it must not
+     * survive a fetch that replaces the row set (page/sort/filter changes).
+     */
+    clearSelection(dispatch = true) {
+      const hadSelection = this.state.rowState.some((s) => s.selected);
+      this.state.rowState.forEach((s) => (s.selected = false));
+      this.state.lastSelectedIndex = -1;
+      if (hadSelection) {
+        this.data = {};
+        dispatch &&
+          this.dispatch("table-event", {
+            event: "deselect",
+            table: this.table.id,
+          });
+      }
+    },
+
+    /**
+     * Recompute page count and pagination after a local row mutation (add/delete)
+     * so the footer and pager don't go stale until the next fetch.
+     */
+    syncPaging() {
+      this.state.count = Math.ceil(this.state.total / this.params.size);
+      this.paging = pagination(this.state.pos + 1, this.state.count);
+    },
+
+    /**
+     * fetch and populate data using current state
+     */
+    async fetch() {
+      if (this.table.data) {
+        let data = [...this.table.data];
+        if (this.sort.length) {
+          // are there any sort order?
+          data.sort((a, b) => {
+            for (let sortField of this.sort) {
+              let field = sortField.col;
+              let sortOrder = sortField.sort;
+              if (a[field] < b[field]) return sortOrder === "asc" ? -1 : 1;
+              if (a[field] > b[field]) return sortOrder === "asc" ? 1 : -1;
+            }
+            return 0;
+          });
+        }
+        this.rows = data.slice(
+          this.params.pos * this.params.size,
+          (this.params.pos + 1) * this.params.size,
+        );
+        this.syncRowState(); // Sync row state after updating rows
+        this.clearSelection(); // Row set replaced — index-keyed selection is stale
+        this.state.total = data.length;
+        this.state.count =
+          Math.floor(data.length / this.params.size) +
+          (data.length % this.params.size ? 1 : 0);
+        this.state.pos = this.params.pos;
+        this.paging = pagination(this.currentPage, this.totalPages);
+        setTimeout(() => {
+          document
+            .getElementById(this.table.containerId)
+            .scroll({ top: 0, left: 0, behavior: "auto" });
+        }, 100);
+        isFunction(this.table.afterFetch) && this.table.afterFetch(this.params);
+        this.urlState && this.writeUrl();
+        return;
+      }
+      this.meta.loading = true;
+      this.meta.error = null;
+      // Tag this request: only the newest one is allowed to paint the grid, so a
+      // slow response can never overwrite the result of a later request.
+      const seq = ++this.state.reqSeq;
+
+      try {
+        const response = await fetchData(this.table.url, this.params);
+        if (seq !== this.state.reqSeq) return;
+
+        if (response) {
+          let rows = response.subset || [];
+          if (this.fields.some((e) => e.decoder)) {
+            rows.forEach((r) => {
+              this.fields
+                .filter((e) => e.decoder)
+                .forEach((f) => {
+                  r[f.name] = f.decoder(r[f.name], f.name, r);
+                });
+            });
+          }
+          if (this.table.progressiveLoad) {
+            // For progressive loading, append new data
+            if (this.params.pos === 0) {
+              this.rows = response.subset || [];
+              this.state.total = response.total || 0;
+              this.state.count = Math.ceil(this.state.total / this.params.size);
+              this.clearSelection(); // Row set replaced — index-keyed selection is stale
+            } else {
+              this.rows.push(...rows);
+            }
+            this.syncRowState(); // Sync row state after updating rows
+          } else {
+            // Normal pagination behavior
+            this.rows = rows;
+            this.syncRowState(); // Sync row state after updating rows
+            this.clearSelection(); // Row set replaced — index-keyed selection is stale
+            this.state.total = response.total || 0;
+            this.state.count = Math.ceil(this.state.total / this.params.size);
+            // Adopt the server's clamped position so UI and params stay in
+            // sync when the requested page is out of range.
+            this.state.pos = response.pos ?? this.params.pos;
+            this.params.pos = this.state.pos;
+            this.paging = pagination(this.state.pos + 1, this.state.count);
+          }
+          // Called once the grid holds the new rows: a hook totalling a column reads this.rows.
+          isFunction(this.table.afterFetch) &&
+            this.table.afterFetch(this.params);
+          this.urlState && this.writeUrl();
+        }
+      } catch (error) {
+        if (seq !== this.state.reqSeq) return;
+        this.meta.error = { message: error?.message || String(error) };
+        console.error("Error fetching data:", error);
+      } finally {
+        // Only the newest request owns the loading flag.
+        if (seq === this.state.reqSeq) this.meta.loading = false;
+      }
+    },
+
+    /**
+     * Setup after FFTable construction
+     */
+    afterConstruct() {
+      let modal = document.getElementById(this.form.modalId);
+      if (modal) {
+        // this.formModal = new Modal(modal, { placement: 'center-center' });
+        this.formModal = modal;
+      }
+      // The container only carries its id once Alpine has rendered it, so its scroll listener
+      // and observer belong here: in init() the lookup always came up empty.
+      const container = document.getElementById(this.table.containerId);
+      if (container) {
+        this.addEventListener(container, "scroll", () => {
+          const nearBottom =
+            container.scrollHeight - container.scrollTop <=
+            container.clientHeight + 100;
+          container.setAttribute(
+            "data-near-bottom",
+            nearBottom ? "true" : "false",
+          );
+          if (
+            nearBottom &&
+            this.table.progressiveLoad &&
+            !this.meta.loading &&
+            !this.meta.progressiveLoading
+          ) {
+            this.loadMore();
+          }
+        });
+        if (this.table.progressiveLoad) {
+          const observer = new IntersectionObserver(
+            (entries) => {
+              if (entries[0].isIntersecting && !this.meta.progressiveLoading) {
+                this.loadMore();
+              }
+            },
+            { threshold: 0.5 },
+          );
+          observer.observe(container);
+          this.addObserver(observer);
+        }
+      }
+      // formInit runs here (not in init()) so it sees the fully-built DOM — this hook is
+      // invoked from the root's $nextTick, replacing the previous fixed 500ms delay.
+      if (isFunction(this.form.formInit)) {
+        this.data = this.form.formInit(this.data);
+      }
+    },
+
+    /**
+     * Get small number of index order to be displayed in the table
+     * @param {string} field - name of the field
+     * @returns {string} The small number index order
+     */
+    sidx(field) {
+      // sort index order number
+      if (this.table.sorting == "multiple") {
+        let idx = this.sort.findIndex((e) => e.col == field) + 1;
+        return smallNumber[idx] ?? String(idx);
+      } else {
+        return "";
+      }
+    },
+
+    /**
+     * Primary Key values
+     * @returns {Object} The primary key values from current row
+     */
+    pk() {
+      return (
+        this.form.pk &&
+        this.form.pk.reduce((obj, key) => {
+          obj[key] = this.data[key];
+          return obj;
+        }, {})
+      );
+    },
+
+    /**
+     * Get column definitions
+     * @param {string} col - column name
+     * @returns {Object} The field property for the given column
+     */
+    fprop(col) {
+      // field property from col name
+      return this.fields.find((e) => e.name == col);
+    },
+
+    /**
+     * Is this column watched?
+     * @param {string} col - column name
+     * @returns {boolean} True if the column is watched, false otherwise
+     */
+    isWatched(col) {
+      return this.form.watch.indexOf(col) > -1;
+    },
+
+    /**
+     * Which columns are watching this column
+     * @param {string} col - column name
+     * @returns {Array} The fields that are watching the given column
+     */
+    watcher(col) {
+      return this.fields.filter((e) => e.watch?.includes(col));
+    },
+
+    get currentPage() {
+      return this.state.pos + 1;
+    },
+
+    get totalPages() {
+      return this.state.count;
+    },
+
+    get totalRows() {
+      return this.state.total;
+    },
+
+    get firstDisplayedRow() {
+      if (!this.state.total) return 0;
+      return number.format(this.params.size * this.state.pos + 1);
+    },
+
+    get lastDisplayedRow() {
+      if (!this.state.total) return 0;
+      let last =
+        this.currentPage == this.totalPages
+          ? this.state.total
+          : this.params.size * this.currentPage;
+      return number.format(last);
+    },
+
+    get totalDisplayedRow() {
+      return number.format(this.totalRows);
+    },
+
+    /**
+     * Sorting icon to be displayed in table header
+     * @param {string} field - field name
+     * @returns {string} The SVG icon element
+     */
+    getSortIcon(field) {
+      const icons = {
+        none: `<svg class="ml-1 w-3 h-3" fill="currentColor" viewBox="0 0 320 512">
+  <path d="M27.66 224h264.7c24.6 0 36.89-29.78 19.54-47.12l-132.3-136.8c-5.406-5.406-12.47-8.107-19.53-8.107c-7.055 0-14.09 2.701-19.45 8.107L8.119 176.9C-9.229 194.2 3.055 224 27.66 224zM292.3 288H27.66c-24.6 0-36.89 29.77-19.54 47.12l132.5 136.8C145.9 477.3 152.1 480 160 480c7.053 0 14.12-2.703 19.53-8.109l132.3-136.8C329.2 317.8 316.9 288 292.3 288z"/>
+</svg>`,
+        asc: `<svg class="ml-1 w-3 h-3" fill="currentColor" viewBox="0 0 320 512">
+  <path d="M27.66 224h264.7c24.6 0 36.89-29.78 19.54-47.12l-132.3-136.8c-5.406-5.406-12.47-8.107-19.53-8.107c-7.055 0-14.09 2.701-19.45 8.107L8.119 176.9C-9.229 194.2 3.055 224 27.66 224z"/>
+</svg>`,
+        desc: `<svg class="ml-1 w-3 h-3" fill="currentColor" viewBox="0 0 320 512">
+  <path d="M292.3 288H27.66c-24.6 0-36.89 29.77-19.54 47.12l132.5 136.8C145.9 477.3 152.1 480 160 480c7.053 0 14.12-2.703 19.53-8.109l132.3-136.8C329.2 317.8 316.9 288 292.3 288z"/>
+</svg>`,
+      };
+      let icon = "none";
+      let row = this.sort.filter((e) => e.col == field)[0];
+      icon = row ? row.sort : "none";
+      return icons[icon];
+    },
+
+    // toggle the sort state between 'null', 'asc' and 'desc'
+    toggleSortColumn(col) {
+      if (this.table.sorting == "multiple") {
+        let idx = this.sort.findIndex((e) => e.col == col);
+        if (idx > -1) {
+          if (this.sort[idx].sort == "asc") {
+            this.sort[idx].sort = "desc";
+          } else {
+            this.sort.splice(idx, 1);
+          }
+        } else {
+          this.sort.push({ col, sort: "asc" });
+        }
+      } else if (this.table.sorting == "single") {
+        if (this.sort[0]?.col == col) {
+          if (this.sort[0].sort == "asc") {
+            this.sort[0].sort = "desc";
+          } else {
+            this.sort = [];
+          }
+        } else {
+          this.sort = [{ col, sort: "asc" }];
+        }
+      }
+    },
+
+    goFirstPage() {
+      this.params.pos = 0;
+      this.fetch();
+    },
+
+    goLastPage() {
+      this.params.pos = this.state.count - 1;
+      this.fetch();
+    },
+
+    goNextPage() {
+      if (this.currentPage < this.totalPages) {
+        this.params.pos = this.state.pos + 1;
+        this.fetch();
+      }
+    },
+
+    goPrevPage() {
+      if (this.state.pos) {
+        this.params.pos = this.state.pos - 1;
+        this.fetch();
+      }
+    },
+
+    goToPage(page) {
+      if (page > 0 && page <= this.totalPages) {
+        this.params.pos = page - 1;
+        this.fetch();
+      }
+    },
+
+    /**
+     * The URL carries the page, sort, search and filter values (pos, q, sort=col:dir, f_<field>,
+     * f2_<field>); other query parameters belong to the page and stay. Only the page's single
+     * grid does this: one URL could not say which grid's state it holds.
+     */
+    readUrl() {
+      const query = new URLSearchParams(location.search);
+      this.params.pos = Number(query.get("pos")) || 0;
+      this.params.search = query.get("q") || "";
+      const sorts = query
+        .getAll("sort")
+        .map((entry) => {
+          const [col, sort] = entry.split(":");
+          return { col, sort: sort === "desc" ? "desc" : "asc" };
+        })
+        // A bookmark outlives a rename: a column the grid no longer has would make the
+        // server reject the whole list.
+        .filter(({ col }) => this.fields.some((field) => field.name === col));
+      if (sorts.length) {
+        this.sort = sorts;
+        this.params.sort = sorts.map((e) => ({
+          ...e,
+          col: this.table.queryTrans[e.col] ?? e.col,
+        }));
+      }
+      query.forEach((value, key) => {
+        const prefix = key.startsWith("f2_") ? "f2_" : key.startsWith("f_") ? "f_" : null;
+        const filter =
+          prefix && this.params.filter.find((e) => e.name === key.slice(prefix.length));
+        if (filter && prefix === "f2_") filter.value2 = value;
+        else if (filter) filter.value = value;
+      });
+    },
+
+    writeUrl() {
+      const query = new URLSearchParams(location.search);
+      [...query.keys()]
+        .filter((key) => ["pos", "q", "sort"].includes(key) || /^f2?_/.test(key))
+        .forEach((key) => query.delete(key));
+      if (this.params.pos) query.set("pos", this.params.pos);
+      if (this.params.search) query.set("q", this.params.search);
+      this.sort.forEach((s) => query.append("sort", `${s.col}:${s.sort}`));
+      this.params.filter.forEach((f) => {
+        if (f.value) query.set(`f_${f.name}`, f.value);
+        if (f.value2) query.set(`f2_${f.name}`, f.value2);
+      });
+      const search = query.toString();
+      history.replaceState(
+        null,
+        "",
+        `${location.pathname}${search ? "?" + search : ""}${location.hash}`,
+      );
+    },
+
+    /**
+     * Clear filter and reload
+     */
+    clearFilter() {
+      // Inputs are bound with x-model to params.filter, so clearing the params is what
+      // clears the DOM — and it can no longer wipe another table's filter boxes.
+      this.params.filter.forEach((e) => {
+        e.value = "";
+        e.value2 = "";
+      });
+      this.goFirstPage();
+    },
+
+    doSearch() {
+      this.params.pos = 0;
+      this.fetch();
+    },
+
+    doSort(col) {
+      this.toggleSortColumn(col);
+      this.params.sort = this.sort.map((e) => ({
+        ...e,
+        col: this.table.queryTrans[e.col],
+      }));
+      this.params.pos = 0;
+      this.fetch();
+    },
+
+    /**
+     * Core selection logic - handles all selection behaviors
+     * @param {number} index - The row index
+     * @param {object} options - Selection options
+     * @param {boolean} options.isToggle - Whether this is a toggle operation
+     * @param {boolean} options.isRange - Whether to perform range selection
+     * @param {boolean} options.clearOthers - Whether to clear other selections
+     * @param {boolean} options.dispatch - Whether to dispatch events
+     */
+    _performSelection(
+      index,
+      {
+        isToggle = false,
+        isRange = false,
+        clearOthers = false,
+        dispatch = true,
+      } = {},
+    ) {
+      if (
+        !this.table.selection ||
+        this.table.selection === "none" ||
+        !this.state.rowState[index]
+      )
+        return;
+
+      const rowState = this.state.rowState[index];
+
+      if (this.table.selection === "single") {
+        // Single selection: clear all others and select this one (or deselect if already selected and toggling)
+        if (isToggle && rowState.selected) {
+          rowState.selected = false;
+        } else {
+          this.state.rowState.forEach((s) => (s.selected = false));
+          rowState.selected = true;
+        }
+      } else if (this.table.selection === "multiple") {
+        if (
+          isRange &&
+          this.state.lastSelectedIndex !== -1 &&
+          this.state.lastSelectedIndex !== index
+        ) {
+          // Range selection
+          const start = Math.min(this.state.lastSelectedIndex, index);
+          const end = Math.max(this.state.lastSelectedIndex, index);
+          for (let i = start; i <= end; i++) {
+            if (this.state.rowState[i]) {
+              this.state.rowState[i].selected = true;
+            }
+          }
+        } else if (isToggle) {
+          // Toggle selection
+          rowState.selected = !rowState.selected;
+        } else if (clearOthers) {
+          // Clear all and select this one, or deselect if only this one selected
+          const selectedCount = this.state.rowState.filter(
+            (s) => s.selected,
+          ).length;
+          if (selectedCount === 1 && rowState.selected) {
+            rowState.selected = false;
+          } else {
+            this.state.rowState.forEach((s) => (s.selected = false));
+            rowState.selected = true;
+          }
+        } else {
+          // Default: just select this row (preserve others)
+          rowState.selected = true;
+        }
+      }
+
+      // Update tracking and dispatch events
+      this.state.lastSelectedIndex = rowState.selected ? index : -1;
+      this.updateSelectionData(dispatch);
+    },
+
+    doSelect(index, event = null, dispatch = true) {
+      if (this.table.selection === "single") {
+        // For single selection: toggle if clicking same row without Ctrl/Cmd
+        const isAlreadySelected = this.state.rowState[index]?.selected;
+        const shouldToggle =
+          event?.ctrlKey ||
+          (!event?.shiftKey &&
+            !event?.ctrlKey &&
+            !event?.metaKey &&
+            isAlreadySelected);
+
+        this._performSelection(index, {
+          isToggle: shouldToggle,
+          dispatch,
+        });
+      } else if (this.table.selection === "multiple") {
+        this._performSelection(index, {
+          isRange: event?.shiftKey,
+          isToggle: event?.ctrlKey || event?.metaKey,
+          clearOthers: !event?.shiftKey && !event?.ctrlKey && !event?.metaKey,
+          dispatch,
+        });
+      }
+    },
+
+    /**
+     * Handle row click event - differentiates between checkbox clicks and row clicks
+     * @param {Event} event - The click event
+     * @param {number} index - The row index
+     */
+    handleRowClick(event, index) {
+      // If the click came from a checkbox or input, ignore it (let the checkbox handle it)
+      if (
+        event.target.matches(
+          'input[type="checkbox"], input, select, textarea, button, a',
+        )
+      ) {
+        return;
+      }
+
+      // Normal row click behavior
+      this.moveCursor(index);
+      this.doSelect(index, event);
+    },
+
+    /**
+     * Update selection data and dispatch events based on current shadow row state
+     * @param {boolean} dispatch - Whether to dispatch events
+     */
+    updateSelectionData(dispatch = true) {
+      const selectedIndexes = this.selection;
+      if (selectedIndexes.length) {
+        const lastSelectedIndex = selectedIndexes[selectedIndexes.length - 1];
+        this.data = { ...this.rows[lastSelectedIndex] };
+        dispatch &&
+          this.dispatch("table-event", {
+            event: "select",
+            table: this.table.id,
+            data: this.data,
+            selectedIndexes,
+          });
+      } else {
+        dispatch &&
+          this.dispatch("table-event", {
+            event: "deselect",
+            table: this.table.id,
+          });
+        this.data = {};
+      }
+    },
+
+    /**
+     * Handle checkbox change event for x-model binding
+     * @param {number} index - The row index
+     */
+    handleCheckboxChange(index, event) {
+      if (
+        !this.table.selection ||
+        this.table.selection === "none" ||
+        !this.state.rowState[index]
+      )
+        return;
+
+      const rowState = this.state.rowState[index];
+
+      if (this.table.selection === "single") {
+        if (rowState.selected) {
+          this.state.rowState.forEach((s, i) => {
+            if (i !== index) s.selected = false;
+          });
+        }
+      } else if (this.table.selection === "multiple") {
+        // Read actual checkbox state from DOM event (source of truth)
+        const newState = event ? event.target.checked : !rowState.selected;
+        rowState.selected = newState;
+
+        // A range is Shift+click, the same as on the row itself; a plain click toggles one box.
+        if (
+          newState &&
+          event?.shiftKey &&
+          this.state.lastSelectedIndex !== -1 &&
+          this.state.lastSelectedIndex !== index
+        ) {
+          const start = Math.min(this.state.lastSelectedIndex, index);
+          const end = Math.max(this.state.lastSelectedIndex, index);
+          for (let i = start; i <= end; i++) {
+            if (this.state.rowState[i]) {
+              this.state.rowState[i].selected = true;
+            }
+          }
+        }
+      }
+
+      this.state.lastSelectedIndex = rowState.selected ? index : -1;
+      this.updateSelectionData();
+    },
+
+    toggleSelect() {
+      const selectedCount = this.state.rowState.filter(
+        (state) => state.selected,
+      ).length;
+      const shouldSelectAll = selectedCount < this.rows.length;
+
+      // Toggle all row states
+      this.state.rowState.forEach((state) => {
+        state.selected = shouldSelectAll;
+      });
+
+      // Sync this.data and notify listeners so select-all behaves like a normal selection
+      this.state.lastSelectedIndex = -1;
+      this.updateSelectionData();
+    },
+
+    // Progressive loading
+    async loadMore() {
+      if (this.meta.loading || !this.table.progressiveLoad) return;
+
+      const currentPage = Math.floor(this.rows.length / this.params.size);
+      if (currentPage >= this.state.count) return;
+
+      this.meta.progressiveLoading = true;
+      this.params.pos = currentPage;
+
+      try {
+        await this.fetch();
+      } finally {
+        this.meta.progressiveLoading = false;
+      }
+    },
+
+    // Memory management
+    addObserver(observer) {
+      this.state.observers.add(observer);
+      return () => this.state.observers.delete(observer);
+    },
+
+    addEventListener(element, event, handler) {
+      const wrappedHandler = handler.bind(this);
+      element.addEventListener(event, wrappedHandler);
+
+      const listeners = this.state.eventListeners.get(element) || new Map();
+      const handlers = listeners.get(event) || new Set();
+      handlers.add(wrappedHandler);
+      listeners.set(event, handlers);
+      this.state.eventListeners.set(element, listeners);
+
+      return () => {
+        element.removeEventListener(event, wrappedHandler);
+        handlers.delete(wrappedHandler);
+        if (handlers.size === 0) listeners.delete(event);
+        if (listeners.size === 0) this.state.eventListeners.delete(element);
+      };
+    },
+
+    cleanup() {
+      // Cleanup observers
+      this.state.observers.forEach((observer) => observer.disconnect());
+      this.state.observers.clear();
+
+      // Cleanup event listeners
+      this.state.eventListeners.forEach((listeners, element) => {
+        listeners.forEach((handlers, event) => {
+          handlers.forEach((handler) => {
+            element.removeEventListener(event, handler);
+          });
+        });
+      });
+      this.state.eventListeners.clear();
+
+      // Clear selection state
+      this.state.rowState = [];
+      this.state.lastSelectedIndex = -1;
+    },
+
+    // Validation rules. Regular functions: validateField hands each rule the grid as `this`,
+    // which is where the captions (and the data a `matches` rule compares with) live.
+    validationRules: {
+      required: function (value) {
+        return (
+          (value !== null && value !== undefined && value !== "") || this.form.captions.Required
+        );
+      },
+      email: function (value) {
+        return (
+          !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || this.form.captions.InvalidEmail
+        );
+      },
+      minLength: function (value, min) {
+        return !value || value.length >= min || this.form.captions.MinLength(min);
+      },
+      maxLength: function (value, max) {
+        return !value || value.length <= max || this.form.captions.MaxLength(max);
+      },
+      min: function (value, min) {
+        return !value || Number(value) >= min || this.form.captions.MinValue(min);
+      },
+      max: function (value, max) {
+        return !value || Number(value) <= max || this.form.captions.MaxValue(max);
+      },
+      pattern: function (value, pattern) {
+        return !value || new RegExp(pattern).test(value) || this.form.captions.InvalidFormat;
+      },
+      matches: function (value, field) {
+        return value === this.data[field] || this.form.captions.FieldsMatch;
+      },
+      // No "custom" here: validateField runs a page's own function in its own branch below.
+    },
+
+    getFieldError(fieldName) {
+      if (!this.form?.fields) return null;
+      const field = this.form.fields.find((f) => f.name === fieldName);
+      if (!field?.validation) return null;
+      const error = this.errors?.[fieldName];
+      return error ? String(error) : null;
+    },
+
+    hasErrors() {
+      if (!this.form?.fields) return false;
+      const validationFields = this.form.fields.filter((f) => f.validation);
+      if (validationFields.length === 0) return false;
+      return validationFields.some((field) => this.errors?.[field.name]);
+    },
+
+    async validateField(field, value) {
+      if (!field.validation) return true;
+
+      const errors = [];
+      const asyncValidations = [];
+
+      // Process all validation rules
+      for (const [rule, config] of Object.entries(field.validation)) {
+        // Handle async validation
+        if (rule === "async") {
+          asyncValidations.push(this.validateFieldAsync(field, value));
+          continue;
+        }
+
+        // Handle built-in rules
+        if (this.validationRules[rule]) {
+          const ruleConfig = typeof config === "object" ? config.value : config;
+          const message =
+            typeof config === "object" ? config.message : undefined;
+
+          const result = this.validationRules[rule].call(this, value, ruleConfig);
+          if (result !== true) {
+            errors.push(message || result);
+          }
+          continue;
+        }
+
+        // Handle custom validation
+        if (rule === "custom") {
+          const result = config(value);
+          if (result !== true) {
+            errors.push(typeof result === "string" ? result : this.form.captions.InvalidValue);
+          }
+        }
+      }
+
+      // If there are sync errors, return early
+      if (errors.length) {
+        this.errors[field.name] = errors.join(", ");
+        return false;
+      }
+
+      // If there are async validations, wait for them
+      if (asyncValidations.length > 0) {
+        try {
+          const results = await Promise.all(asyncValidations);
+          if (results.some((result) => !result)) {
+            return false;
+          }
+        } catch (error) {
+          this.errors[field.name] = this.form.captions.ValidationFailed;
+          return false;
+        }
+      }
+
+      // Clear errors if all validations pass
+      delete this.errors[field.name];
+      return true;
+    },
+
+    async validateFieldAsync(field, value) {
+      if (!field.validation?.async) return true;
+
+      try {
+        const response = await fetchData(field.validation.async.url, {
+          field: field.name,
+          value,
+        });
+
+        if (!response.valid) {
+          this.errors[field.name] = response.message || this.form.captions.InvalidValue;
+          return false;
+        }
+
+        delete this.errors[field.name];
+        return true;
+      } catch (error) {
+        this.errors[field.name] = this.form.captions.ValidationFailed;
+        return false;
+      }
+    },
+
+    async validateForm() {
+      // Clear all previous errors
+      this.errors = {};
+
+      // Validate all fields in parallel
+      const validations = this.fields.map((field) =>
+        this.validateField(field, this.data[field.name]),
+      );
+
+      try {
+        const results = await Promise.all(validations);
+        return results.every((result) => result);
+      } catch (error) {
+        return false;
+      }
+    },
+
+    /**
+     * Open Add form
+     */
+    async addForm() {
+      this.data = {};
+      this.fields.forEach((f) => (this.data[f.name] = f.default ?? ""));
+      this.errors = {};
+      this.form.oper = "add";
+
+      // Use custom addFormModal if configured, otherwise use default formModal
+      const modal = this.activeModal();
+      modal.showModal();
+
+      // Focus first input in the active modal
+      const modalBody =
+        modal.querySelector('#modal-body, .modal-body, [class*="body"]') || modal;
+      modalBody?.querySelector("input")?.focus();
+
+      isFunction(this.form.onShow) &&
+        (this.data = await this.form.onShow(
+          this.data,
+          this.form.oper,
+          this.params.filter,
+        ));
+      this.syncFormInputs(modal, "add");
+      this.form.snapshot = JSON.stringify(this.data); // what cancelForm() compares against
+    },
+
+    /**
+     * Open Edit form
+     */
+    async editForm() {
+      if (!this.selection.length) return;
+      this.errors = {};
+      this.form.oper = "edit";
+
+      // Use custom editFormModal if configured, otherwise use default formModal
+      const modal = this.activeModal();
+      modal.showModal();
+
+      // Focus first input in the active modal
+      const modalBody =
+        modal.querySelector('#modal-body, .modal-body, [class*="body"]') || modal;
+      modalBody?.querySelector("input")?.focus();
+
+      this.fields.forEach((f) => {
+        f.type == "date" &&
+          (this.data[f.name] = dayjs(this.data[f.name]).format("YYYY-MM-DD"));
+        f.type == "datetime-local" &&
+          (this.data[f.name] = dayjs(this.data[f.name]).format(
+            "YYYY-MM-DDTHH:mm",
+          ));
+      });
+      isFunction(this.form.onShow) &&
+        (this.data = await this.form.onShow(
+          this.data,
+          this.form.oper,
+          this.params.filter,
+        ));
+      this.syncFormInputs(modal, "edit");
+      this.form.snapshot = JSON.stringify(this.data); // what cancelForm() compares against
+    },
+
+    /**
+     * Open Delete dialog
+     */
+    deleteDialog() {
+      if (!this.selection.length) return;
+      const pk = this.pk();
+      // The popup shows its message as text: no markup around the key, nothing to escape.
+      const delDisplay = isFunction(this.form.deleteDisplay)
+        ? this.form.deleteDisplay(this.data)
+        : Object.values(pk).join(", ");
+      const { Delete, ConfirmDelete } = this.form.captions;
+      this.confirmPopup(Delete, `${ConfirmDelete} ${delDisplay}`, () => {
+        this.form.oper = "del";
+        this.validate();
+      });
+    },
+
+    /** A confirm popup in the grid's own words. onOk runs once the popup has closed. */
+    confirmPopup(title, message, onOk) {
+      showPopup({
+        title,
+        message,
+        type: "confirm",
+        buttons: [
+          {
+            title: "Ok",
+            type: "ok",
+            onclick() {
+              this.close();
+              onOk();
+            },
+          },
+          {
+            title: this.form.captions.Cancel,
+            type: "cancel",
+            onclick() {
+              this.close();
+            },
+          },
+        ],
+      });
+    },
+
+    /**
+     * The modal element hosting the current add/edit form.
+     * Form fields must be looked up *inside* it: several grids can be rendered on
+     * one page, so a global query would hit another table's form.
+     */
+    activeModal() {
+      const modalId =
+        this.form.oper === "add" && this.form.addFormModal
+          ? this.form.addFormModal
+          : this.form.oper === "edit" && this.form.editFormModal
+            ? this.form.editFormModal
+            : null;
+
+      return modalId ? document.getElementById(modalId) : this.formModal;
+    },
+
+    closeForm() {
+      this.activeModal()?.close();
+    },
+
+    /** Esc: a form nothing was typed into closes at once; typed input is asked about first. */
+    cancelForm() {
+      if (JSON.stringify(this.data) === this.form.snapshot) return this.closeForm();
+      const { Discard, DiscardMessage } = this.form.captions;
+      this.confirmPopup(Discard, DiscardMessage, () => this.closeForm());
+    },
+
+    /** Puts the cursor on the first field an error names, so the message is not missed. */
+    focusFirstError() {
+      const name = Object.keys(this.errors)[0];
+      this.activeModal()?.querySelector(`[name="form_${name}"]`)?.focus();
+    },
+    /**
+     * Apply data-driven state to the rendered form: initOptions for select/autocomplete,
+     * and checkbox checked state (Alpine does not sync it through x-model). Shared by add/edit.
+     */
+    syncFormInputs(modal, oper) {
+      this.fields
+        .filter(
+          (e) =>
+            e.type?.match(/select|autocomplete/) && isFunction(e.initOptions),
+        )
+        .forEach((e) => e.initOptions(this.data, oper));
+      this.fields
+        .filter((e) => e.type == "checkbox")
+        .forEach((e) => {
+          const checkbox = modal.querySelector(`[name="form_${e.name}"]`);
+          if (checkbox) checkbox.checked = Boolean(this.data[e.name]);
+        });
+    },
+    /**
+     * Validate data before submission
+     */
+    async validate() {
+      // One request at a time: a click arriving while the form is being validated or saved
+      // is ignored, and the flag only clears once that request has settled.
+      if (this.meta.saving) return;
+      this.meta.saving = true;
+      try {
+        if (this.form.oper !== "del" && !(await this.validateForm())) {
+          this.focusFirstError();
+          return;
+        }
+
+        let requestData = null;
+        const hasFileField = this.fields.some((field) => field.type === "file");
+        isFunction(this.form.preSubmit) &&
+          (this.data = await this.form.preSubmit(this.data, this.form.oper));
+        if (hasFileField) {
+          let formData = new FormData();
+          this.fields
+            .filter((f) => !f.virtual)
+            .forEach((field) => {
+              if (field.type === "file") {
+                let files = Array.isArray(this.data[field.name])
+                  ? this.data[field.name]
+                  : [this.data[field.name]];
+                files.forEach((file, i) => {
+                  formData.append(
+                    field.name + (files.length > 1 ? "#" + i : ""),
+                    file,
+                    file.name,
+                  );
+                });
+              } else {
+                let value = isFunction(field.encoder)
+                  ? field.encoder(this.data[field.name], field.name, this.data)
+                  : (this.data[field.name] ?? "");
+                formData.append(`data[${field.name}]`, value);
+              }
+            });
+          formData.append("oper", this.form.oper);
+          requestData = formData;
+        } else {
+          let dataObject = {};
+          this.fields
+            .filter((f) => !f.virtual)
+            .forEach((field) => {
+              let value = isFunction(field.encoder)
+                ? field.encoder(this.data[field.name], field.name, this.data)
+                : (this.data[field.name] ?? "");
+              dataObject[field.name] = value;
+            });
+          requestData = {
+            oper: this.form.oper,
+            data: dataObject,
+            csrf: this.form?.csrf,
+          };
+        }
+
+        const response = await fetchData(
+          this.form.url,
+          requestData,
+          !hasFileField,
+          this.form?.csrf,
+        );
+        let idx = this.selection[0];
+        let row = response;
+        this.fields
+          .filter((e) => e.decoder)
+          .forEach((f) => {
+            row[f.name] = f.decoder(row[f.name], f.name, row);
+          });
+        // clear file input
+        document
+          .querySelectorAll("#" + this.form.id + ' [type="file"]')
+          .forEach((el) => (el.value = ""));
+        switch (this.form.oper) {
+          case "add":
+            this.rows.unshift(row);
+            // Add new row state at the beginning
+            this.state.rowState.unshift({ selected: false });
+            // Update selections by shifting indices
+            if (this.selection.length) {
+              this.data = { ...this.rows[this.selection[0]] };
+            }
+            isFunction(this.form.onSubmitted) &&
+              (await this.form.onSubmitted(row, this.form.oper));
+            this.state.total++;
+            this.syncPaging();
+            if (this.form.continousInsert) {
+              this.addForm();
+              return; // don't close form
+            }
+            break;
+          case "edit":
+            this.rows[idx] = row;
+            // Row state remains the same since we're just updating the data, not the selection.
+            // A copy, not the row itself: the form edits this object in place, and a cancelled
+            // edit must not change what the grid shows.
+            this.data = { ...row };
+            isFunction(this.form.onSubmitted) &&
+              (this.data = await this.form.onSubmitted(row, this.form.oper));
+            break;
+          case "del":
+            // Remove the row and corresponding row state
+            this.rows.splice(idx, 1);
+            this.state.rowState.splice(idx, 1);
+
+            // Update data to next selected row if any, otherwise clear
+            const remainingSelections = this.selection;
+            if (remainingSelections.length > 0) {
+              this.data = { ...this.rows[remainingSelections[0]] };
+            } else {
+              this.data = {};
+            }
+
+            this.state.total--;
+            this.syncPaging();
+            break;
+          default:
+            break;
+        }
+        // Close the appropriate modal based on current operation
+        this.closeForm();
+      } catch (err) {
+        // Handle error object with message and errors properties
+        const errorObj =
+          typeof err === "object" && err !== null
+            ? err
+            : { message: err, errors: null };
+        const message =
+          errorObj.message || err || this.form.captions.AnErrorOccurred;
+
+        // Set validation errors if available
+        if (errorObj.errors && typeof errorObj.errors === "object") {
+          this.errors = errorObj.errors;
+        } else {
+          this.errors = {};
+        }
+
+        // A message already written under its field needs no popup on top of it.
+        const shownInline = Object.keys(this.errors).some((name) =>
+          (this.form.fields ?? this.fields).some((field) => field.name === name),
+        );
+        if (typeof message === "string" && !shownInline) {
+          showPopup({ message: message, type: "error" });
+        }
+        this.focusFirstError();
+      } finally {
+        this.meta.saving = false;
+      }
+    },
+    // Uploader
+    deleteUrl: "",
+    uploadUrl: "",
+    downloadUrl: "",
+    fileUpload: null,
+    uploadProcess(description, callback, other) {
+      if (!this.uploadUrl) {
+        popupError("Uploader is not initialized");
+        return;
+      }
+      this.fileUpload.click();
+      this.fileUpload.setAttribute("data-description", description);
+      this.fileUpload.setAttribute("data-callback", callback);
+      if (other) this.fileUpload.setAttribute("data-other", other);
+    },
+    /**
+     * Persist the current form data immediately (used by upload/delete auto-save in edit mode).
+     * Sends the same request shape as validate() so the server sees oper + csrf.
+     */
+    async autoSave() {
+      if (this.form.oper !== "edit") return;
+      const dataObject = {};
+      this.fields
+        .filter((f) => !f.virtual)
+        .forEach((field) => {
+          dataObject[field.name] = isFunction(field.encoder)
+            ? field.encoder(this.data[field.name], field.name, this.data)
+            : (this.data[field.name] ?? "");
+        });
+      try {
+        const row = await fetchData(
+          this.form.url,
+          { oper: this.form.oper, data: dataObject, csrf: this.form?.csrf },
+          true,
+          this.form?.csrf,
+        );
+        const idx = this.selection[0];
+        if (idx != null && this.rows[idx]) {
+          this.fields
+            .filter((e) => e.decoder)
+            .forEach((f) => {
+              row[f.name] = f.decoder(row[f.name], f.name, row);
+            });
+          this.rows[idx] = row;
+          this.data = { ...row }; // a copy: the form keeps editing this object
+        }
+      } catch (err) {
+        popupError(err?.message || err);
+      }
+    },
+    UploadCallback(data, section) {
+      this.data[section] = data;
+      // Immediate save data if edit mode, as it's likely have valid data, thus pass validation
+      if (this.form.oper === "edit") this.autoSave();
+      this.fileUpload.value = null;
+    },
+    DeleteFile(section) {
+      if (!this.deleteUrl) {
+        popupError("Uploader is not initialized");
+        return;
+      }
+      const secVal = this.data[section];
+      secVal.downloadkey &&
+        popupDialog("Delete file", `Delete file "${secVal.name}"?`, async () => {
+          try {
+            await fetchData(
+              this.deleteUrl,
+              { downloadkey: secVal.downloadkey },
+              true,
+              this.form?.csrf,
+            );
+          } catch (err) {
+            popupError(err?.message || err);
+            return;
+          }
+          this.data[section] = {};
+          // Immediate save data if edit mode, as it's likely have valid data, thus pass validation
+          if (this.form.oper === "edit") await this.autoSave();
+        });
+    },
+    initUploader(uploadUrl, deleteUrl, downloadUrl, accept) {
+      this.uploadUrl = uploadUrl;
+      this.deleteUrl = deleteUrl;
+      this.downloadUrl = downloadUrl;
+      const fileUpload = document.createElement("input");
+      fileUpload.setAttribute("type", "file");
+      fileUpload.setAttribute("id", "fileUpload" + secureRandom(3));
+      fileUpload.setAttribute("accept", accept);
+      fileUpload.setAttribute("class", "hidden");
+      fileUpload.addEventListener("change", () => {
+        const selectedFile = fileUpload.files[0];
+        if (selectedFile) {
+          const callback = fileUpload.getAttribute("data-callback");
+          const description = fileUpload.getAttribute("data-description");
+          const other = fileUpload.getAttribute("data-other");
+          const formData = new FormData();
+          formData.append("description", description);
+          formData.append("file", selectedFile);
+          fetchData(uploadUrl, formData, false)
+            .then((data) => this[callback](data, other))
+            .catch((err) => popupError(err));
+        }
+      });
+      document.body.append(fileUpload);
+      this.fileUpload = fileUpload;
+    },
+
+    /**
+     * Setter for table footer. This method will search an element which
+     * has `name` property = `prop`, and set `value` property with `newValue`.
+     */
+    setFooterVal(prop, newValue) {
+      this.table.footerData?.forEach((row) => {
+        row.every((item) => {
+          if (item.name === prop) {
+            item.value = newValue;
+            return false;
+          }
+          return true;
+        });
+      });
+    },
+
+    /**
+     * Event handler for "table-event" event
+     * @param {object} event - event object
+     */
+    eventHandler(event) {
+      if (event.table === this.table.id) {
+        this.table.eventHandler?.(event.event, event.data);
+      }
+      if (
+        event.table === this.table.masterId &&
+        isFunction(this.table.masterChanged)
+      ) {
+        this.params.limit =
+          event.event === "select"
+            ? this.table.masterChanged(event.data)
+            : this.table.limit;
+        this.fetch();
+      }
+    },
+
+    valueChange(event) {
+      if (event.table === this.table.id) {
+        this.watcher(event.field).forEach(
+          (f) => isFunction(f.triggerChange) && f.triggerChange(this.data),
+        );
+      }
+    },
+    // Scroll management
+    moveCursor(index, scrollBehavior = "smooth") {
+      if (index < 0 || index >= this.rows.length) return;
+
+      this.state.cursorIndex = index;
+
+      // Ensure the row is visible
+      const container = document.getElementById(this.table.containerId);
+      const row = container?.querySelector(`tr[data-index="${index}"]`);
+      if (container && row) {
+        const containerRect = container.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+
+        if (
+          rowRect.top < containerRect.top ||
+          rowRect.bottom > containerRect.bottom
+        ) {
+          row.scrollIntoView({ behavior: scrollBehavior, block: "nearest" });
+        }
+
+        // Focus the row
+        row.focus({ preventScroll: true });
+      }
+    },
+
+    handleKeyboardShortcut(event) {
+      const container = document.getElementById(this.table.containerId);
+      if (!container) return;
+
+      switch (event.code) {
+        case "Space":
+          // Toggle selection of current cursor position
+          if (this.state.cursorIndex >= 0) {
+            this.doSelect(this.state.cursorIndex, event);
+            event.preventDefault();
+          }
+          // Load more if near bottom
+          else if (
+            container.getAttribute("data-near-bottom") === "true" &&
+            this.table.progressiveLoad &&
+            this.rows.length < this.state.total
+          ) {
+            this.loadMore();
+            event.preventDefault();
+          }
+          break;
+
+        case "ArrowUp":
+          this.moveCursor(Math.max(0, this.state.cursorIndex - 1));
+          event.preventDefault();
+          break;
+
+        case "ArrowDown":
+          this.moveCursor(
+            Math.min(this.rows.length - 1, this.state.cursorIndex + 1),
+          );
+          event.preventDefault();
+          break;
+
+        case "PageUp":
+          const pageUpIndex = Math.max(
+            0,
+            this.state.cursorIndex - Math.floor(container.clientHeight / 48),
+          );
+          this.moveCursor(pageUpIndex);
+          event.preventDefault();
+          break;
+
+        case "PageDown":
+          const pageDownIndex = Math.min(
+            this.rows.length - 1,
+            this.state.cursorIndex + Math.floor(container.clientHeight / 48),
+          );
+          this.moveCursor(pageDownIndex);
+          event.preventDefault();
+          break;
+
+        case "Home":
+          if (event.ctrlKey || event.metaKey) {
+            this.scrollToTop();
+            this.moveCursor(0, "auto");
+            event.preventDefault();
+          }
+          break;
+
+        case "End":
+          if (event.ctrlKey || event.metaKey) {
+            this.moveCursor(this.rows.length - 1, "auto");
+            event.preventDefault();
+          }
+          break;
+
+        case "KeyA":
+          if (
+            (event.ctrlKey || event.metaKey) &&
+            this.table.selection === "multiple"
+          ) {
+            // Select all rows using toggle logic
+            this.toggleSelect();
+            event.preventDefault();
+          }
+          break;
+      }
+    },
+    scrollToTop() {
+      const container = document.getElementById(this.table.containerId);
+      if (container) {
+        container.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+  };
+}
+
