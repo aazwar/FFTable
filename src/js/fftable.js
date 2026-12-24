@@ -3,6 +3,7 @@
 import { pagination } from "./pager.js";
 import { sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
+import { decodeRows, localPage, pageFromResponse } from "./fetching.js";
 
 // Using utility functions from util.js
 // The following functions are imported from util.js:
@@ -404,29 +405,17 @@ function FFTable(settings) {
      */
     async fetch() {
       if (this.table.data) {
-        let data = [...this.table.data];
-        if (this.sort.length) {
-          // are there any sort order?
-          data.sort((a, b) => {
-            for (let sortField of this.sort) {
-              let field = sortField.col;
-              let sortOrder = sortField.sort;
-              if (a[field] < b[field]) return sortOrder === "asc" ? -1 : 1;
-              if (a[field] > b[field]) return sortOrder === "asc" ? 1 : -1;
-            }
-            return 0;
-          });
-        }
-        this.rows = data.slice(
-          this.params.pos * this.params.size,
-          (this.params.pos + 1) * this.params.size,
+        const { rows, total, count } = localPage(
+          this.table.data,
+          this.sort,
+          this.params.pos,
+          this.params.size,
         );
+        this.rows = rows;
         this.syncRowState(); // Sync row state after updating rows
         this.clearSelection(); // Row set replaced — index-keyed selection is stale
-        this.state.total = data.length;
-        this.state.count =
-          Math.floor(data.length / this.params.size) +
-          (data.length % this.params.size ? 1 : 0);
+        this.state.total = total;
+        this.state.count = count;
         this.state.pos = this.params.pos;
         this.paging = pagination(this.currentPage, this.totalPages);
         setTimeout(() => {
@@ -449,16 +438,7 @@ function FFTable(settings) {
         if (seq !== this.state.reqSeq) return;
 
         if (response) {
-          let rows = response.subset || [];
-          if (this.fields.some((e) => e.decoder)) {
-            rows.forEach((r) => {
-              this.fields
-                .filter((e) => e.decoder)
-                .forEach((f) => {
-                  r[f.name] = f.decoder(r[f.name], f.name, r);
-                });
-            });
-          }
+          let rows = decodeRows(response.subset || [], this.fields);
           if (this.table.progressiveLoad) {
             // For progressive loading, append new data
             if (this.params.pos === 0) {
@@ -475,11 +455,16 @@ function FFTable(settings) {
             this.rows = rows;
             this.syncRowState(); // Sync row state after updating rows
             this.clearSelection(); // Row set replaced — index-keyed selection is stale
-            this.state.total = response.total || 0;
-            this.state.count = Math.ceil(this.state.total / this.params.size);
+            const { total, count, pos } = pageFromResponse(
+              response,
+              this.params.size,
+              this.params.pos,
+            );
+            this.state.total = total;
+            this.state.count = count;
             // Adopt the server's clamped position so UI and params stay in
             // sync when the requested page is out of range.
-            this.state.pos = response.pos ?? this.params.pos;
+            this.state.pos = pos;
             this.params.pos = this.state.pos;
             this.paging = pagination(this.state.pos + 1, this.state.count);
           }
