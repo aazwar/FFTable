@@ -2,6 +2,7 @@
 
 import { pagination } from "./pager.js";
 import { sortIndex, toggleSort } from "./sort.js";
+import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 
 // Using utility functions from util.js
 // The following functions are imported from util.js:
@@ -394,7 +395,7 @@ function FFTable(settings) {
      * so the footer and pager don't go stale until the next fetch.
      */
     syncPaging() {
-      this.state.count = Math.ceil(this.state.total / this.params.size);
+      this.state.count = pageCount(this.state.total, this.params.size);
       this.paging = pagination(this.state.pos + 1, this.state.count);
     },
 
@@ -612,16 +613,21 @@ function FFTable(settings) {
 
     get firstDisplayedRow() {
       if (!this.state.total) return 0;
-      return number.format(this.params.size * this.state.pos + 1);
+      return number.format(
+        firstDisplayed(this.params.size, this.state.pos, this.state.total),
+      );
     },
 
     get lastDisplayedRow() {
       if (!this.state.total) return 0;
-      let last =
-        this.currentPage == this.totalPages
-          ? this.state.total
-          : this.params.size * this.currentPage;
-      return number.format(last);
+      return number.format(
+        lastDisplayed(
+          this.params.size,
+          this.state.pos,
+          this.state.count,
+          this.state.total,
+        ),
+      );
     },
 
     get totalDisplayedRow() {
