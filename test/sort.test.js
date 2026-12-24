@@ -82,7 +82,7 @@ test("single mode never shows a marker", () => {
 });
 
 test("multiple: beyond the ninth column the plain number is shown", () => {
-    const sort = Array.from({ length: 9 }, (_, i) => ({
+    const sort = Array.from({ length: 10 }, (_, i) => ({
         col: `c${i + 1}`,
         sort: "asc",
     }));
