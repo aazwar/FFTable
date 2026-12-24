@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FFTable demo — consumer Tailwind build</title>
+    <!-- the consumer compiled this themselves from the preset; no dist css -->
+    <link rel="stylesheet" href="tailwind-built.css" />
+    <script src="../dist/fftable.min.js"></script>
+    <script defer src="../dist/vendor/alpine.min.js"></script>
+</head>
+<body class="p-8 bg-neutral-50 min-h-screen">
+    <div x-data="demo()" class="max-w-3xl mx-auto">
+        <h1 class="text-lg font-bold mb-4">FFTable — consumer Tailwind build (rethemed)</h1>
+        <div data-fftable></div>
+    </div>
+
+    <script>
+        const DATA = Array.from({ length: 23 }, (_, i) => ({
+            name: `Pengguna ${String(i + 1).padStart(2, "0")}`,
+            email: `user${i + 1}@example.com`,
+            amount: (i + 1) * 25000,
+            date: `2026-${String((i % 12) + 1).padStart(2, "0")}-15`,
+        }));
+
+        function demo() {
+            return FFTable({
+                fields: [
+                    { name: "name", title: "Nama" },
+                    { name: "email", title: "Email" },
+                    { name: "amount", title: "Jumlah" },
+                    { name: "date", title: "Tanggal" },
+                ],
+                locale: "en",
+                table: {
+                    data: DATA,
+                    pageSize: 10,
+                },
+            });
+        }
+    </script>
+</body>
+</html>

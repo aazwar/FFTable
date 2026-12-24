@@ -1,0 +1,11 @@
+/* Consumer-style build WITH the consumer's own Tailwind: proves the preset
+   path — FFTable sources + preset tokens compiled by a consumer build, no
+   dist/fftable.css involved. */
+@import "tailwindcss";
+@source "../src/templates/table.html";
+@source "../src/js/*.js";
+@source "./tailwind.html";
+@import "../src/css/preset.css";
+
+/* the consumer's retheme: emerald instead of blue — pure token overrides */
+@import "./retheme.css";

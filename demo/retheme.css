@@ -1,0 +1,10 @@
+/* Retheme proof for the consumer-Tailwind demo: override ff-* tokens and the
+   whole table follows — this is the documented retheming mechanism. */
+@theme {
+    --color-ff-accent: var(--color-emerald-600);
+    --color-ff-accent-soft: var(--color-emerald-50);
+    --color-ff-ring: var(--color-emerald-500);
+    --color-ff-header: var(--color-emerald-50);
+    --color-ff-header-text: var(--color-emerald-700);
+    --color-ff-border: var(--color-emerald-200);
+}

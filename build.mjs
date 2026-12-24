@@ -30,6 +30,13 @@ execSync(
     { stdio: "inherit" },
 );
 
+// Demo proof of the OTHER path: a consumer with their own Tailwind build
+// (emerald retheme via token overrides) — see demo/tailwind.css.
+execSync(
+    "pnpm exec tailwindcss -i demo/tailwind.css -o demo/tailwind-built.css --minify",
+    { stdio: "inherit" },
+);
+
 // Alpine for the demo page (the package's only runtime peer).
 cpSync("node_modules/alpinejs/dist/cdn.min.js", "dist/vendor/alpine.min.js");
 
