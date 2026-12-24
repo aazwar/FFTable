@@ -1,0 +1,13 @@
+/* ff-* design tokens. Defaults replicate the official Tailwind CSS table
+   example; consumers retheme by overriding these variables (works for
+   Tailwind users via their own CSS and for compiled-css users alike). */
+@theme {
+    --color-ff-header: var(--color-neutral-50);
+    --color-ff-header-text: var(--color-neutral-500);
+    --color-ff-border: var(--color-neutral-200);
+    --color-ff-row: var(--color-neutral-700);
+    --color-ff-row-hover: var(--color-neutral-100);
+    --color-ff-subtle: var(--color-neutral-100);
+    --color-ff-input: #ffffff;
+    --color-ff-ring: var(--color-blue-500);
+}

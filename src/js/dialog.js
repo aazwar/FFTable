@@ -19,9 +19,6 @@ const ICONS = {
     confirm: `<svg class="mx-auto text-neutral-500 size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`,
 };
 
-/** @type {HTMLDialogElement | null} */
-let dialog = null;
-
 /**
  * A dialog button definition; `onclick` receives a `{close}` controller as
  * `this`, matching the framework contract.
@@ -44,13 +41,11 @@ let dialog = null;
  */
 function openDialog(opts) {
     return new Promise((resolve) => {
-        let el = dialog;
-        if (!el) {
-            el = /** @type {HTMLDialogElement} */ (document.createElement("dialog"));
-            el.id = "ff-dialog";
-            document.body.append(el);
-            dialog = el;
-        }
+        // one element per call, removed on close: chained dialogs (a confirm
+        // whose onOk opens an info popup) each get their own modal layer.
+        const el = /** @type {HTMLDialogElement} */ (document.createElement("dialog"));
+        el.className = "fixed inset-0 m-auto w-fit h-fit backdrop:bg-black/50";
+        document.body.append(el);
 
         const buttons =
             opts.buttons ??
@@ -62,10 +57,10 @@ function openDialog(opts) {
             ];
 
         el.innerHTML = `
-            <div class="m-auto w-full max-w-md rounded-lg bg-white p-6 text-center shadow-xl dark:bg-neutral-800">
+            <div class="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-xl">
                 ${ICONS[opts.type ?? "info"] ?? ""}
-                <h3 class="py-2 text-xl font-bold text-neutral-700 dark:text-neutral-200">${opts.title ?? ""}</h3>
-                <ul class="mx-2 mb-5 w-full list-disc text-start text-sm font-normal text-neutral-600 dark:text-neutral-300 ${opts.align === "center" ? "text-center" : ""}">${opts.message ?? ""}</ul>
+                <h3 class="py-2 text-xl font-bold text-neutral-700">${opts.title ?? ""}</h3>
+                <ul class="mx-2 mb-5 w-full list-disc text-start text-sm font-normal text-neutral-600 ${opts.align === "center" ? "text-center" : ""}">${opts.message ?? ""}</ul>
                 <div class="mb-4 flex justify-center gap-2">
                     ${buttons
                         .map(
@@ -73,7 +68,7 @@ function openDialog(opts) {
                         <button type="button" data-ff-button="${i}" class="min-w-24 rounded-md border border-neutral-200 px-4 py-2 text-sm ${
                             b.type === "ok"
                                 ? "bg-blue-600 text-white hover:bg-blue-500"
-                                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200 dark:bg-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-600"
+                                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
                         }">${b.title}</button>`,
                         )
                         .join("")}
@@ -102,6 +97,7 @@ function openDialog(opts) {
         el.addEventListener(
             "close",
             () => {
+                el.remove();
                 const value = el.returnValue;
                 resolve(value === "ok" ? true : value === "cancel" ? false : value || undefined);
             },

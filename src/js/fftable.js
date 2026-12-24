@@ -44,7 +44,7 @@ import { popupDialog, popupError, showPopup } from "./dialog.js";
 // Grids built on this page. The URL mirrors the state of a page's only grid (see readUrl).
 let gridsOnPage = 0;
 
-function FFTable(settings) {
+export function FFTable(settings) {
   gridsOnPage += 1;
   // Display numbers follow the `locale` option; the framework's global
   // LOCALE stays the fallback so mixed deployments keep working. Absent both,

@@ -23,7 +23,7 @@ dialogProto.close = function (returnValue) {
 // jsdom keeps timers alive and would hang the test process otherwise.
 after(() => dom.window.close());
 
-const dlg = () => document.getElementById("ff-dialog");
+const dlg = () => document.querySelector("dialog");
 const button = (label) =>
     [...dlg().querySelectorAll("button")].find((b) => b.textContent.trim() === label);
 const closeAll = () => {
@@ -103,12 +103,13 @@ test("showPopup: without buttons a single Ok closes it", async () => {
     assert.equal(await p, true);
 });
 
-test("dialog element is reused across calls", async () => {
-    const first = popupDialog("a", "m");
+test("chained dialogs each get their own layer, removed after close", async () => {
+    const first = popupDialog("a", "m", () => popupDialog("b", "m2"));
     button("Ok").click();
     await first;
-    const second = popupDialog("b", "m");
-    assert.equal(document.querySelectorAll("#ff-dialog").length, 1);
-    button("Ok").click();
-    await second;
+    // the onOk chain opened a second dialog on its own element
+    assert.equal(document.querySelectorAll("dialog").length, 1);
+    await button("Ok").click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(document.querySelectorAll("dialog").length, 0);
 });

@@ -1,0 +1,7 @@
+/* Build entry for consumers without Tailwind: compiles every class FFTable
+   uses into one static stylesheet. Scanned sources stay explicit. */
+@import "tailwindcss" source(none);
+@source "../templates/*.html";
+@source "../js/*.js";
+@source "../demo/*.html";
+@import "./preset.css";

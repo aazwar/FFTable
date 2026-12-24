@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <title>FFTable demo</title>
+    <link rel="stylesheet" href="../dist/fftable.css" />
+    <script src="../dist/fftable.min.js"></script>
+    <script defer src="../dist/vendor/alpine.min.js"></script>
+</head>
+<body class="p-8 bg-neutral-50 min-h-screen">
+    <div x-data="demo()" class="max-w-3xl mx-auto">
+        <h1 class="text-lg font-bold mb-4">FFTable — smoke demo (local data mode)</h1>
+
+        <!-- Minimal skeleton: replaced by the neutral template slice (phase 2). -->
+        <div :id="table.containerId" class="overflow-auto rounded-lg border border-neutral-200 bg-white">
+            <table class="w-full text-sm">
+                <thead class="sticky top-0 z-10 bg-ff-header">
+                    <tr>
+                        <template x-for="col in cols" :key="col">
+                            <th
+                                class="px-4 py-2 text-start font-semibold text-ff-header-text border-b border-ff-border cursor-pointer select-none"
+                                x-on:click="doSort(col)"
+                                x-text="titles[cols.indexOf(col)] + (sidx(col) ? ' ' + sidx(col) : '')"
+                            ></th>
+                        </template>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template x-for="(row, idx) in rows" :key="idx">
+                        <tr class="hover:bg-ff-row-hover border-b border-ff-border">
+                            <template x-for="col in cols" :key="col">
+                                <td class="px-4 py-1.5 text-ff-row" x-text="row[col]"></td>
+                            </template>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+        <div class="flex items-center gap-2 mt-2 text-sm">
+            <button type="button" class="px-2 py-1 rounded border" x-on:click="goPrevPage()" x-text="'< Prev'"></button>
+            <span x-text="'Page ' + currentPage + ' / ' + totalPages + ' — ' + totalDisplayedRow + ' rows'"></span>
+            <button type="button" class="px-2 py-1 rounded border" x-on:click="goNextPage()" x-text="'Next >'"></button>
+        </div>
+
+        <div class="mt-8 flex gap-2">
+            <button type="button" class="px-3 py-1.5 rounded bg-blue-600 text-white" x-on:click="popupDialog('Hapus', 'Hapus data ini?', () => popupInfo('Terhapus'))">Confirm dialog</button>
+            <button type="button" class="px-3 py-1.5 rounded bg-red-600 text-white" x-on:click="popupError({ message: 'Gagal menyimpan', errors: { name: 'wajib' } })">Error dialog</button>
+            <button type="button" class="px-3 py-1.5 rounded bg-neutral-700 text-white" x-on:click="popupInfo('Tersimpan')">Info dialog</button>
+        </div>
+    </div>
+
+    <script>
+        const DATA = Array.from({ length: 37 }, (_, i) => ({
+            name: `Pengguna ${String(i + 1).padStart(2, "0")}`,
+            email: `user${i + 1}@example.com`,
+            amount: (i + 1) * 25000,
+            date: `2026-${String((i % 12) + 1).padStart(2, "0")}-15`,
+        }));
+
+        function demo() {
+            return FFTable({
+                fields: [
+                    { name: "name", title: "Nama" },
+                    { name: "email", title: "Email" },
+                    { name: "amount", title: "Jumlah" },
+                    { name: "date", title: "Tanggal" },
+                ],
+                table: {
+                    data: DATA,
+                    pageSize: 10,
+                    sorting: "multiple",
+                },
+            });
+        }
+    </script>
+</body>
+</html>

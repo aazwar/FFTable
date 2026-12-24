@@ -6,10 +6,15 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "build": "node build.mjs"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "alpinejs": "^3.17.6",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.3.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2"
   },
   "dependencies": {

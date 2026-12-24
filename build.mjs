@@ -1,0 +1,36 @@
+import { build } from "esbuild";
+import { execSync } from "node:child_process";
+import { cpSync, mkdirSync } from "node:fs";
+
+mkdirSync("dist/vendor", { recursive: true });
+
+// IIFE for no-build consumers (demo, CDN): browser.js exposes window.FFTable
+// and the template-expression helpers. HTML templates inline as strings.
+await build({
+    entryPoints: ["src/js/browser.js"],
+    bundle: true,
+    format: "iife",
+    minify: true,
+    outfile: "dist/fftable.min.js",
+    loader: { ".html": "text" },
+});
+
+// ESM for bundler/npm consumers.
+await build({
+    entryPoints: ["src/js/fftable.js"],
+    bundle: true,
+    format: "esm",
+    outfile: "dist/fftable.js",
+    loader: { ".html": "text" },
+});
+
+// Compiled CSS for consumers without Tailwind.
+execSync(
+    "pnpm exec tailwindcss -i src/css/full.css -o dist/fftable.css --minify",
+    { stdio: "inherit" },
+);
+
+// Alpine for the demo page (the package's only runtime peer).
+cpSync("node_modules/alpinejs/dist/cdn.min.js", "dist/vendor/alpine.min.js");
+
+console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/fftable.css, dist/vendor/alpine.min.js");
