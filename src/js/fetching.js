@@ -59,6 +59,125 @@ export function decodeRows(rows, fields) {
 }
 
 /**
+ * Local (client-side) mode: apply the filter panel and the toolbar search to
+ * the dataset, with the operator semantics of protocol 2.1–2.2. An entry with
+ * an empty value is inactive; an operator the backend would reject is skipped
+ * here — the client has no protocol to fail loudly with.
+ * @param {Record<string, any>[]} rows - full local dataset
+ * @param {{ filter?: { col: string, name?: string, op?: string, value?: string, value2?: string }[], search?: string, searchable?: { col: string, op?: string }[] }} params
+ * @param {{ name: string, queryPrefix?: string }[]} fields - for resolving a
+ *   query-prefixed column (`u.note`) to its plain row key (`note`)
+ * @returns {Record<string, any>[]} filtered copy; the input is never mutated
+ */
+export function localMatch(rows, params, fields) {
+    const wireToName = new Map(
+        fields.map((f) => [f.queryPrefix ? `${f.queryPrefix}.${f.name}` : f.name, f.name]),
+    );
+    /** @param {{ col: string, name?: string }} entry */
+    const keyOf = (entry) => entry.name ?? wireToName.get(entry.col) ?? entry.col;
+    /**
+     * @param {any} a
+     * @param {any} b
+     */
+    const numeric = (a, b) => {
+        const na = Number(a);
+        const nb = Number(b);
+        return String(a).trim() !== "" && String(b).trim() !== "" && Number.isFinite(na) && Number.isFinite(nb) ? [na, nb] : null;
+    };
+    /**
+     * @param {any} a
+     * @param {any} b
+     */
+    const cmp = (a, b) => {
+        const pair = numeric(a, b);
+        if (pair) return pair[0] < pair[1] ? -1 : pair[0] > pair[1] ? 1 : 0;
+        const sa = String(a ?? "").toLowerCase();
+        const sb = String(b ?? "").toLowerCase();
+        return sa < sb ? -1 : sa > sb ? 1 : 0;
+    };
+    /**
+     * @param {any} a
+     * @param {any} b
+     */
+    const equals = (a, b) => cmp(a, b) === 0;
+    /** @param {string} s */
+    const literal = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    /**
+     * @param {any} value
+     * @param {string} term
+     * @param {{ front?: boolean, back?: boolean, negate?: boolean }} [o]
+     */
+    const like = (value, term, { front = false, back = false, negate = false } = {}) => {
+        const rx = new RegExp(`${front ? "^" : ""}${literal(term)}${back ? "$" : ""}`, "i");
+        return negate !== rx.test(String(value ?? ""));
+    };
+    /**
+     * Build one row predicate for a protocol entry (or a search entry).
+     * @param {{ col: string, name?: string, op?: string, value?: string, value2?: string }} entry
+     * @returns {(r: Record<string, any>) => boolean}
+     */
+    const condition = (entry) => {
+        const value = String(entry.value ?? "").trim();
+        const value2 = String(entry.value2 ?? "").trim();
+        if (value === "") return () => true; // an entry without a value is inactive (protocol 2.1)
+        const key = keyOf(entry);
+        const op = String(entry.op || "LIKE").toUpperCase();
+        switch (op) {
+            case "LIKE":
+            case "CONTAINS":
+            case "CONTAIN":
+                return (r) => like(r[key], value);
+            case "NOT LIKE":
+            case "NOT CONTAINS":
+            case "NOT CONTAIN":
+                return (r) => like(r[key], value, { negate: true });
+            case "STARTS":
+            case "START":
+                return (r) => like(r[key], value, { front: true });
+            case "ENDS":
+            case "END":
+                return (r) => like(r[key], value, { back: true });
+            case "IS NULL":
+                return (r) => r[key] == null;
+            case "IS NOT NULL":
+                return (r) => r[key] != null;
+            case "BETWEEN":
+                // a half-filled range is inactive (protocol 2.1)
+                return value2 === "" ? () => true : (r) => cmp(r[key], value) >= 0 && cmp(r[key], value2) <= 0;
+            case "IN":
+            case "NOT IN": {
+                const items = value.split("|").map((s) => s.trim()).filter(Boolean);
+                if (items.length === 0) return () => true;
+                return (r) => items.some((item) => equals(r[key], item)) === (op === "IN");
+            }
+        }
+        const c = op === "!=" ? "<>" : op;
+        if (!["=", "<>", "<", "<=", ">", ">="].includes(c)) return () => true;
+        switch (c) {
+            case "=":
+                return (r) => equals(r[key], value) || (value2 !== "" && equals(r[key], value2));
+            case "<>":
+                return (r) => !equals(r[key], value) && (value2 === "" || !equals(r[key], value2));
+            case "<":
+                return (r) => cmp(r[key], value) < 0 || (value2 !== "" && cmp(r[key], value2) > 0);
+            case "<=":
+                return (r) => cmp(r[key], value) <= 0 || (value2 !== "" && cmp(r[key], value2) >= 0);
+            case ">":
+                return (r) => cmp(r[key], value) > 0 && (value2 === "" || cmp(r[key], value2) < 0);
+            default:
+                return (r) => cmp(r[key], value) >= 0 && (value2 === "" || cmp(r[key], value2) <= 0);
+        }
+    };
+    let out = rows.filter((r) => (params.filter ?? []).every((entry) => condition(entry)(r)));
+    const search = String(params.search ?? "").trim();
+    if (search !== "") {
+        const parts = (params.searchable ?? []).map((entry) => condition({ ...entry, value: search }));
+        if (parts.length > 0) out = out.filter((r) => parts.some((part) => part(r)));
+    }
+    return out;
+}
+
+/**
  * Compute page state from a server response. The server's clamped position
  * wins over the requested one, so UI and params stay in sync when the
  * requested page is out of range. pos 0 is a valid clamp and is adopted.

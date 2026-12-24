@@ -4,7 +4,7 @@ import dayjs from "dayjs";
 import { pagination } from "./pager.js";
 import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
-import { decodeRows, localPage, pageFromResponse } from "./fetching.js";
+import { decodeRows, localMatch, localPage, pageFromResponse } from "./fetching.js";
 import { toCsv, toJson, toXlsHtml } from "./exporting.js";
 import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
 import { fetchData } from "./http.js";
@@ -419,8 +419,10 @@ export function FFTable(settings) {
      */
     async fetch() {
       if (this.table.data) {
+        // search and filter first (protocol 2.1–2.2), then sort and slice one page
+        const matched = localMatch(this.table.data, this.params, this.fields);
         const { rows, total, count } = localPage(
-          this.table.data,
+          matched,
           this.sort,
           this.params.pos,
           this.params.size,

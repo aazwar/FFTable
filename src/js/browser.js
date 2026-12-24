@@ -2,11 +2,14 @@
 // component and the helpers that Alpine template expressions resolve via the
 // window scope. ESM consumers import from fftable.js directly instead.
 import { FFTable } from "./fftable.js";
+import { messages } from "./i18n.js";
 import { alpining, functioning, valuing } from "./util.js";
 import { popupDialog, popupError, popupInfo, popupWarning, showPopup } from "./dialog.js";
 import tableHtml from "../templates/table.html";
 
 window.FFTable = FFTable;
+// ESM consumers import { messages } instead; this is the script-tag path
+FFTable.messages = messages;
 // template-expression helpers (phase-2 templates call these directly)
 window.functioning = functioning;
 window.valuing = valuing;

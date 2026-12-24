@@ -1,6 +1,93 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { localPage, decodeRows, pageFromResponse } from "../src/js/fetching.js";
+import { localPage, decodeRows, pageFromResponse, localMatch } from "../src/js/fetching.js";
+
+// --- localMatch (local search and filter, protocol 2.1–2.2 semantics) ---
+
+const MATCH_ROWS = [
+    { id: 1, name: "User 01", amount: 100, note: null },
+    { id: 2, name: "User 02", amount: 250, note: "x" },
+    { id: 3, name: "Alpha", amount: 500, note: "100" },
+];
+const MATCH_FIELDS = [
+    { name: "name" },
+    { name: "amount" },
+    { name: "note", queryPrefix: "u" },
+];
+const P = (filter, search = "", searchable = []) => ({ filter, search, searchable });
+const ids = (rows) => rows.map((r) => r.id);
+
+test("localMatch: LIKE contains, case-insensitive", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "name", op: "LIKE", value: "user" }]), MATCH_FIELDS)), [1, 2]);
+});
+
+test("localMatch: wildcards typed in a filter value are literal", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "name", op: "LIKE", value: "user_0" }]), MATCH_FIELDS)), []);
+});
+
+test("localMatch: STARTS anchors the front, ENDS the back", () => {
+    const f = P([{ col: "name", op: "STARTS", value: "user" }]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, f, MATCH_FIELDS)), [1, 2]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "name", op: "ends", value: "a" }]), MATCH_FIELDS)), [3]);
+});
+
+test("localMatch: numbers compare as numbers, text case-insensitively", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "=", value: "250" }]), MATCH_FIELDS)), [2]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "name", op: "=", value: "alpha" }]), MATCH_FIELDS)), [3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "<>", value: "100" }]), MATCH_FIELDS)), [2, 3]);
+});
+
+test("localMatch: two-value forms match the protocol (inside vs outside)", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: ">", value: "150", value2: "450" }]), MATCH_FIELDS)), [2]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "<", value: "150", value2: "450" }]), MATCH_FIELDS)), [1, 3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: ">=", value: "150", value2: "450" }]), MATCH_FIELDS)), [2]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "<=", value: "150", value2: "450" }]), MATCH_FIELDS)), [1, 3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "=", value: "100", value2: "250" }]), MATCH_FIELDS)), [1, 2]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "<>", value: "100", value2: "250" }]), MATCH_FIELDS)), [3]);
+});
+
+test("localMatch: BETWEEN is inclusive, a half-filled range is inactive", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "BETWEEN", value: "100", value2: "250" }]), MATCH_FIELDS)), [1, 2]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "BETWEEN", value: "100" }]), MATCH_FIELDS)), [1, 2, 3]);
+});
+
+test("localMatch: IN is pipe-separated and trimmed, NOT IN negates", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "IN", value: "100 | 500|" }]), MATCH_FIELDS)), [1, 3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "NOT IN", value: "100|500" }]), MATCH_FIELDS)), [2]);
+});
+
+test("localMatch: null tests, switched on by a non-empty value", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "note", op: "IS NULL", value: "1" }]), MATCH_FIELDS)), [1]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "note", op: "IS NOT NULL", value: "1" }]), MATCH_FIELDS)), [2, 3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "note", op: "IS NULL", value: "" }]), MATCH_FIELDS)), [1, 2, 3]);
+});
+
+test("localMatch: an empty value leaves every row (inactive entry)", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "name", op: "LIKE", value: "" }]), MATCH_FIELDS)), [1, 2, 3]);
+});
+
+test("localMatch: an operator the adapter does not know is skipped client-side", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "REGEXP", value: "1" }]), MATCH_FIELDS)), [1, 2, 3]);
+});
+
+test("localMatch: search ORs the searchable columns with their own operator", () => {
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([], "100", [{ col: "amount", op: "LIKE" }]), MATCH_FIELDS)), [1]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([], "100", [{ col: "u.note", op: "=" }]), MATCH_FIELDS)), [3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([], "user 0", [{ col: "name", op: "LIKE" }, { col: "note", op: "LIKE" }]), MATCH_FIELDS)), [1, 2]);
+});
+
+test("localMatch: filter and search combine with AND", () => {
+    assert.deepEqual(
+        ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: ">", value: "150" }], "user", [{ col: "name", op: "LIKE" }]), MATCH_FIELDS)),
+        [2],
+    );
+});
+
+test("localMatch: never mutates its input", () => {
+    const before = JSON.stringify(MATCH_ROWS);
+    localMatch(MATCH_ROWS, P([{ col: "amount", op: "LIKE", value: "5" }]), MATCH_FIELDS);
+    assert.equal(JSON.stringify(MATCH_ROWS), before);
+});
 
 // Characterization tests (phase 0): pin the pure seams of fetch() exactly as
 // inherited from the .NET fork merge base.
