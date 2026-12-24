@@ -1,7 +1,7 @@
 "use strict";
 
 import { pagination } from "./pager.js";
-import { sortIndex, toggleSort } from "./sort.js";
+import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localPage, pageFromResponse } from "./fetching.js";
 import { toCsv, toJson, toXlsHtml } from "./exporting.js";
@@ -173,6 +173,7 @@ function FFTable(settings) {
     data: {},
     errors: {},
     formModal: null,
+    formInitDone: false, // formInit runs once, after the first fetch succeeds
 
     // initial setup before interaction
     init() {
@@ -307,6 +308,12 @@ function FFTable(settings) {
       // header is clicked. Copies keep the caller's config array pristine.
       this.sort = this.table.sort.map((e) => ({ ...e }));
 
+      // formInit runs after the first fetch succeeds (see _runFormInitOnce);
+      // with deferLoading there is no fetch, so run it immediately.
+      if (isFunction(this.form.formInit) && this.table.deferLoading) {
+        this.data = this.form.formInit(this.data);
+      }
+
       // The URL carries the state of the page's only paged grid, and a reload picks it up again.
       this.urlState = gridsOnPage === 1 && !this.table.progressiveLoad;
       this.urlState && this.readUrl();
@@ -318,8 +325,10 @@ function FFTable(settings) {
 
       // 10. Progressive loading: the observer is attached in afterConstruct() (see 3)
 
-      // 11. Setup cleanup
+      // 11. Setup cleanup. pagehide also fires on mobile navigation, where
+      // unload is unreliable.
       window.addEventListener("unload", () => this.cleanup());
+      window.addEventListener("pagehide", () => this.cleanup());
 
       // 12. Initial data fetch
       if (!this.table.deferLoading) {
@@ -425,6 +434,7 @@ function FFTable(settings) {
             .getElementById(this.table.containerId)
             .scroll({ top: 0, left: 0, behavior: "auto" });
         }, 100);
+        this._runFormInitOnce();
         isFunction(this.table.afterFetch) && this.table.afterFetch(this.params);
         this.urlState && this.writeUrl();
         return;
@@ -470,6 +480,7 @@ function FFTable(settings) {
             this.params.pos = this.state.pos;
             this.paging = pagination(this.state.pos + 1, this.state.count);
           }
+          this._runFormInitOnce();
           // Called once the grid holds the new rows: a hook totalling a column reads this.rows.
           isFunction(this.table.afterFetch) &&
             this.table.afterFetch(this.params);
@@ -482,6 +493,22 @@ function FFTable(settings) {
       } finally {
         // Only the newest request owns the loading flag.
         if (seq === this.state.reqSeq) this.meta.loading = false;
+      }
+    },
+
+    // Ported from the PHP fork: recover from a failed fetch by clearing the
+    // error state and trying again.
+    retry() {
+      this.meta.error = null;
+      this.fetch();
+    },
+
+    // Runs formInit exactly once, after the first fetch succeeds; init() calls
+    // it immediately instead when deferLoading skips fetching.
+    _runFormInitOnce() {
+      if (isFunction(this.form.formInit) && !this.formInitDone) {
+        this.formInitDone = true;
+        this.data = this.form.formInit(this.data);
       }
     },
 
@@ -542,6 +569,20 @@ function FFTable(settings) {
      */
     sidx(field) {
       return sortIndex(this.sort, field, this.table.sorting);
+    },
+
+    /**
+     * aria-sort attribute value for a column header
+     * @param {string} col - column name
+     * @returns {string | undefined} 'ascending', 'descending', 'none', or undefined
+     */
+    ariaSort(col) {
+      return ariaSortValue(
+        this.sort,
+        col,
+        this.table.sorting,
+        this.table.sortable,
+      );
     },
 
     /**

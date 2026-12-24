@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toggleSort, sortIndex } from "../src/js/sort.js";
+import { toggleSort, sortIndex, ariaSortValue } from "../src/js/sort.js";
 
 // Characterization tests (phase 0): pin sort-state behavior exactly as
 // inherited from the .NET fork merge base (toggleSortColumn / sidx).
@@ -87,4 +87,36 @@ test("multiple: beyond the ninth column the plain number is shown", () => {
         sort: "asc",
     }));
     assert.equal(sortIndex(sort, "c10", "multiple"), "10");
+});
+
+// --- ariaSortValue (ported from the PHP fork) ---
+
+// init() fills the sortable map for every field (default true), so every
+// column under test must appear here.
+const sortable = { date: true, name: false, other: true, year: true };
+
+test("ariaSort: sorted column announces its direction", () => {
+    const sort = [
+        { col: "date", sort: "asc" },
+        { col: "other", sort: "desc" },
+    ];
+    assert.equal(ariaSortValue(sort, "date", "multiple", sortable), "ascending");
+    assert.equal(ariaSortValue(sort, "other", "multiple", sortable), "descending");
+});
+
+test("ariaSort: sortable column without active sort reports none", () => {
+    const sort = [{ col: "date", sort: "asc" }];
+    assert.equal(ariaSortValue(sort, "year", "multiple", sortable), "none");
+});
+
+test("ariaSort: unsortable column is undefined", () => {
+    const sort = [{ col: "name", sort: "asc" }];
+    assert.equal(ariaSortValue(sort, "name", "multiple", sortable), undefined);
+});
+
+test("ariaSort: missing or none sorting mode is undefined", () => {
+    const sort = [{ col: "date", sort: "asc" }];
+    assert.equal(ariaSortValue(sort, "date", "", sortable), undefined);
+    assert.equal(ariaSortValue(sort, "date", "none", sortable), undefined);
+    assert.equal(ariaSortValue(sort, "date", undefined, sortable), undefined);
 });

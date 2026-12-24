@@ -67,3 +67,20 @@ export function sortIndex(sort, field, sorting) {
         return "";
     }
 }
+
+/**
+ * Value for the aria-sort attribute of a column header. Undefined when the
+ * header must not announce sorting (no sorting mode, mode 'none', or the
+ * column is not sortable).
+ * Verbatim from the PHP fork (ariaSort).
+ * @param {SortEntry[]} sort - current sort state
+ * @param {string} col - column name
+ * @param {string} sorting - 'single', 'multiple', 'none', or empty
+ * @param {Record<string, boolean>} sortable - per-column sortable map
+ * @returns {"ascending" | "descending" | "none" | undefined}
+ */
+export function ariaSortValue(sort, col, sorting, sortable) {
+    if (!sorting || sorting === "none" || !sortable[col]) return undefined;
+    const row = sort.find((e) => e.col == col);
+    return row ? (row.sort === "asc" ? "ascending" : "descending") : "none";
+}
