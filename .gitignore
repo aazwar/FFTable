@@ -1,9 +1,3 @@
 node_modules/
 dist/
 *.log
-
-# dokumen bisnis internal — tidak ikut repo publik
-docs/*.docx
-docs/laporan-sumber/
-docs/riset/
-docs/generator/
