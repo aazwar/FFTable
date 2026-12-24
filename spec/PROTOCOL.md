@@ -29,7 +29,9 @@ code wins and the document gets fixed in the same commit.
 {
   "pos": 0,             // zero-based page index requested
   "size": 10,           // page size
-  "limit": 0,           // hard row cap; 0 = unlimited
+  "limit": [            // standing conditions the user cannot clear (master-detail)
+    { "col": "orders.customer_id", "op": "=", "value": "42" }
+  ],
   "fields": [           // columns to select, query-prefixed when configured
     "users.id", "users.name", "orders.total"
   ],
@@ -64,10 +66,21 @@ Empty `value` (and empty `value2`) means the filter is inactive — the adapter
 skips it. Values arrive as strings; adapters cast by the field's declared
 type.
 
+An operator outside this table, or a `col` the adapter has not registered, is
+an error: the adapter rejects the request with 400 and a message naming it. It
+never drops the condition — a silently skipped `limit` entry would expose rows
+the application meant to restrict.
+
 ### 2.2 Search semantics
 
 `search` applies to every `searchable` column with `LIKE`, combined with OR;
 the result set is then narrowed by AND-ing all active `filter` entries.
+
+`limit` entries have the same shape and operators as `filter` and are AND-ed
+the same way. They come from the application, not the filter panel: the client
+sends `table.limit`, or what `masterChanged` returns for a detail table. An
+entry with an empty `value` is inactive exactly like a filter entry, so never
+build a limit from empty input.
 
 ### 2.3 Response
 
