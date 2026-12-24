@@ -1,15 +1,17 @@
 "use strict";
 
+import dayjs from "dayjs";
 import { pagination } from "./pager.js";
 import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localPage, pageFromResponse } from "./fetching.js";
 import { toCsv, toJson, toXlsHtml } from "./exporting.js";
-import { escapeHtml, ffOptions, isFunction, secureRandom } from "./util.js";
+import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
 import { fetchData } from "./http.js";
 
-// Still consumed from the framework runtime, replaced in later phase-1
-// slices: saveAs, showPopup/popupError/popupDialog, dayjs, LOCALE.
+// Still consumed from the framework runtime, replaced in the dialog-adapter
+// slice: showPopup/popupError/popupDialog. LOCALE also remains a page global
+// for template expressions until the neutral templates land (phase 2).
 
 // Main FFTable function
 /**
@@ -44,11 +46,17 @@ let gridsOnPage = 0;
 
 function FFTable(settings) {
   gridsOnPage += 1;
-  const number = new Intl.NumberFormat(LOCALE, {
-    style: "decimal",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
+  // Display numbers follow the `locale` option; the framework's global
+  // LOCALE stays the fallback so mixed deployments keep working. Absent both,
+  // the browser default applies.
+  const number = new Intl.NumberFormat(
+    settings.locale ?? /** @type {any} */ (globalThis).LOCALE,
+    {
+      style: "decimal",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    },
+  );
 
   return {
     meta: {

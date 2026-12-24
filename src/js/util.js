@@ -119,3 +119,21 @@ export function escapeHtml(value) {
     const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
     return String(value ?? "").replace(/[&<>"']/g, (c) => MAP[c]);
 }
+/**
+ * Trigger a client-side file download of a Blob. Native replacement for the
+ * FileSaver.js dependency the framework bundled: create + click + remove an
+ * anchor, then revoke the object URL a tick later (Safari revokes too early
+ * otherwise). DOM glue — exercised by the demo page, not unit-tested.
+ * @param {Blob} blob
+ * @param {string} filename
+ */
+export function saveAs(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
