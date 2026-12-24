@@ -1,6 +1,12 @@
 /* ff-* design tokens. Defaults replicate the official Tailwind CSS table
    example; consumers retheme by overriding these variables (works for
    Tailwind users via their own CSS and for compiled-css users alike). */
+/* Alpine's x-cloak has no default style; without this rule pre-injected
+   markup flashes before Alpine hides it. */
+[x-cloak] {
+    display: none !important;
+}
+
 @theme {
     --color-ff-header: var(--color-neutral-50);
     --color-ff-header-text: var(--color-neutral-500);

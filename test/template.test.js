@@ -14,6 +14,17 @@ test("grid template carries no server-framework residue", () => {
     }
 });
 
+test("toolbar and filter markup is wired to component state", () => {
+    assert.ok(table.includes('x-show="table.showToolbar"'));
+    assert.ok(table.includes("saveCsv()"));
+    assert.ok(table.includes("saveExcel()"));
+    assert.ok(table.includes("saveJson()"));
+    assert.ok(table.includes("saveCsvSelected()"));
+    assert.ok(table.includes('x-on:input.debounce="doSearch()"'));
+    assert.ok(table.includes('x-show="table.showFilter"'));
+    assert.ok(table.includes('x-for="(field, index) in params.filter"'));
+});
+
 test("grid template drives rows and columns from component state", () => {
     assert.ok(table.includes('x-for="(row, idx) in rows"'));
     assert.ok(table.includes('x-for="(col, index) in cols"'));

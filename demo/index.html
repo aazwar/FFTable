@@ -38,9 +38,9 @@
         function demo() {
             return FFTable({
                 fields: [
-                    { name: "name", title: "Nama" },
+                    { name: "name", title: "Nama", searchable: "like", filter: "LIKE" },
                     { name: "email", title: "Email" },
-                    { name: "amount", title: "Jumlah" },
+                    { name: "amount", title: "Jumlah", filter: { op: "BETWEEN" } },
                     { name: "date", title: "Tanggal" },
                 ],
                 locale: "id",
@@ -48,6 +48,7 @@
                     data: DATA,
                     pageSize: 10,
                     sorting: "multiple",
+                    exportable: true,
                 },
             });
         }
