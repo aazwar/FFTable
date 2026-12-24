@@ -4,6 +4,7 @@ import { pagination } from "./pager.js";
 import { sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localPage, pageFromResponse } from "./fetching.js";
+import { toCsv, toJson, toXlsHtml } from "./exporting.js";
 
 // Using utility functions from util.js
 // The following functions are imported from util.js:
@@ -127,6 +128,7 @@ function FFTable(settings) {
       deletable: true,
       searchable: true,
       printable: false,
+      exportable: false, // CSV, JSON, XLS export dropdown in the toolbar (PHP fork feature)
       selection: "single", // none, single, multiple
       selectionCheckbox: false,
       sorting: "multiple", // single, multiple
@@ -1606,6 +1608,41 @@ function FFTable(settings) {
           return true;
         });
       });
+    },
+
+    // Export: CSV, JSON, XLS-as-HTML. Ported from the PHP fork; the toolbar
+    // dropdown wiring (table.exportable, table.functions overrides) lands
+    // with the neutral templates in phase 2.
+    saveCsv() {
+      const csv = toCsv(this.titles, this.cols, this.rows);
+      const blob = new Blob([csv], { type: "text/plain;charset=utf-8" });
+      saveAs(blob, (this.form.object || "Data") + ".csv");
+    },
+
+    getSelectedData() {
+      return this.selection.map((idx) => this.rows[idx]);
+    },
+
+    saveJson() {
+      const data = toJson(this.titles, this.cols, this.rows);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+      saveAs(blob, (this.form.object || "Data") + ".json");
+    },
+
+    saveCsvSelected() {
+      const selectedRows = this.getSelectedData();
+      if (!selectedRows.length) return;
+      const csv = toCsv(this.titles, this.cols, selectedRows);
+      const blob = new Blob([csv], { type: "text/plain;charset=utf-8" });
+      saveAs(blob, (this.form.object || "Data") + "_selected.csv");
+    },
+
+    saveExcel() {
+      const selected = this.getSelectedData();
+      const rows = selected.length ? selected : this.rows;
+      const html = toXlsHtml(this.titles, this.cols, rows);
+      const blob = new Blob([html], { type: "application/vnd.ms-excel" });
+      saveAs(blob, (this.form.object || "Data") + ".xls");
     },
 
     /**
