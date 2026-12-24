@@ -71,26 +71,33 @@ the result set is then narrowed by AND-ing all active `filter` entries.
 
 ### 2.3 Response
 
+Every response carries the envelope, and the grid payload rides inside
+`data` — the client transport unwraps it before the grid reads a field. A
+top-level `subset` is ignored and the table renders empty without an error.
+
 ```jsonc
 // 200 OK
 {
   "success": true,
-  "subset": [                       // rows for the returned page, object per row
-    { "id": 1, "name": "Azrul", "total": 100 },
-    { "id": 2, "name": "Budi", "total": 200 }
-  ],
-  "total": 37,                      // rows matching filter+search (for paging UI)
-  "count": 4,                       // page count; optional — falls back to ceil(total/size)
-  "pos": 0                          // optional; server-clamped page index
+  "data": {
+    "subset": [                     // rows for the returned page, object per row
+      { "id": 1, "name": "Azrul", "total": 100 },
+      { "id": 2, "name": "Budi", "total": 200 }
+    ],
+    "total": 37,                    // rows matching filter+search (for paging UI)
+    "count": 4,                     // page count; optional — falls back to ceil(total/size)
+    "pos": 0                        // optional; server-clamped page index
+  }
 }
 ```
 
 - `total` must count the **filtered** set, not the table size.
 - If the requested `pos` is past the end, the adapter returns the last valid
   page and its own `pos`; the client adopts the server's position.
-- Row objects: keys are the unprefixed field names, values already decoded
-  scalars (dates as `YYYY-MM-DD` strings, numbers as JSON numbers, null as
-  `null`).
+- Row objects: keys are the **unprefixed** field names — the client requests
+  `users.name` but reads `row["name"]`, so everything before the last dot is
+  dropped. Values are already decoded scalars (dates as `YYYY-MM-DD` strings,
+  numbers as JSON numbers, null as `null`).
 
 ## 3. Stale-response guard (client-side, informational)
 
@@ -185,3 +192,5 @@ prefer section 4 envelopes for everything the user can act on.
 - `test/fetching.test.js` — local pipeline, decoder, position adoption.
 - `test/sort.test.js`, `test/pager.test.js`, `test/paging.test.js` —
   client-side state machines consuming these payloads.
+- Reference implementations (PDO, Dapper) ship with FFTable Pro and are
+  verified against this document there.
