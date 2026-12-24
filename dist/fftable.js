@@ -1,0 +1,2284 @@
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJS = (cb, mod) => function __require() {
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// node_modules/.pnpm/dayjs@1.11.23/node_modules/dayjs/dayjs.min.js
+var require_dayjs_min = __commonJS({
+  "node_modules/.pnpm/dayjs@1.11.23/node_modules/dayjs/dayjs.min.js"(exports, module) {
+    !(function(t, e) {
+      "object" == typeof exports && "undefined" != typeof module ? module.exports = e() : "function" == typeof define && define.amd ? define(e) : (t = "undefined" != typeof globalThis ? globalThis : t || self).dayjs = e();
+    })(exports, (function() {
+      "use strict";
+      var t = 1e3, e = 6e4, n = 36e5, r = "millisecond", i = "second", s = "minute", u = "hour", a = "day", o = "week", c = "month", f = "quarter", h = "year", d = "date", l = "Invalid Date", $ = /^(\d{4})[-/]?(\d{1,2})?[-/]?(\d{0,2})[Tt\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?$/, y = /\[([^\]]+)]|YYYY|YY|M{1,4}|D{1,2}|d{1,4}|H{1,2}|h{1,2}|a|A|m{1,2}|s{1,2}|Z{1,2}|SSS/g, M = { name: "en", weekdays: "Sunday_Monday_Tuesday_Wednesday_Thursday_Friday_Saturday".split("_"), months: "January_February_March_April_May_June_July_August_September_October_November_December".split("_"), ordinal: function(t2) {
+        var e2 = ["th", "st", "nd", "rd"], n2 = t2 % 100;
+        return "[" + t2 + (e2[(n2 - 20) % 10] || e2[n2] || e2[0]) + "]";
+      } }, m = function(t2, e2, n2) {
+        var r2 = String(t2);
+        return !r2 || r2.length >= e2 ? t2 : "" + Array(e2 + 1 - r2.length).join(n2) + t2;
+      }, v = { s: m, z: function(t2) {
+        var e2 = -t2.utcOffset(), n2 = Math.abs(e2), r2 = Math.floor(n2 / 60), i2 = n2 % 60;
+        return (e2 <= 0 ? "+" : "-") + m(r2, 2, "0") + ":" + m(i2, 2, "0");
+      }, m: function t2(e2, n2) {
+        if (e2.date() < n2.date()) return -t2(n2, e2);
+        var r2 = 12 * (n2.year() - e2.year()) + (n2.month() - e2.month()), i2 = e2.clone().add(r2, c), s2 = n2 - i2 < 0, u2 = e2.clone().add(r2 + (s2 ? -1 : 1), c);
+        return +(-(r2 + (n2 - i2) / (s2 ? i2 - u2 : u2 - i2)) || 0);
+      }, a: function(t2) {
+        return t2 < 0 ? Math.ceil(t2) || 0 : Math.floor(t2);
+      }, p: function(t2) {
+        return { M: c, y: h, w: o, d: a, D: d, h: u, m: s, s: i, ms: r, Q: f }[t2] || String(t2 || "").toLowerCase().replace(/s$/, "");
+      }, u: function(t2) {
+        return void 0 === t2;
+      } }, g = "en", D = {};
+      D[g] = M;
+      var p = "$isDayjsObject", S = function(t2) {
+        return t2 instanceof _ || !(!t2 || !t2[p]);
+      }, w = function t2(e2, n2, r2) {
+        var i2;
+        if (!e2) return g;
+        if ("string" == typeof e2) {
+          var s2 = e2.toLowerCase();
+          D[s2] && (i2 = s2), n2 && (D[s2] = n2, i2 = s2);
+          var u2 = e2.split("-");
+          if (!i2 && u2.length > 1) return t2(u2[0]);
+        } else {
+          var a2 = e2.name;
+          D[a2] = e2, i2 = a2;
+        }
+        return !r2 && i2 && (g = i2), i2 || !r2 && g;
+      }, O = function(t2, e2) {
+        if (S(t2)) return t2.clone();
+        var n2 = "object" == typeof e2 ? e2 : {};
+        return n2.date = t2, n2.args = arguments, new _(n2);
+      }, b = v;
+      b.l = w, b.i = S, b.w = function(t2, e2) {
+        return O(t2, { locale: e2.$L, utc: e2.$u, x: e2.$x, $offset: e2.$offset });
+      };
+      var _ = (function() {
+        function M2(t2) {
+          this.$L = w(t2.locale, null, true), this.parse(t2), this.$x = this.$x || t2.x || {}, this[p] = true;
+        }
+        var m2 = M2.prototype;
+        return m2.parse = function(t2) {
+          this.$d = (function(t3) {
+            var e2 = t3.date, n2 = t3.utc;
+            if (null === e2) return /* @__PURE__ */ new Date(NaN);
+            if (b.u(e2)) return /* @__PURE__ */ new Date();
+            if (e2 instanceof Date) return new Date(e2);
+            if ("string" == typeof e2 && !/Z$/i.test(e2)) {
+              var r2 = e2.match($);
+              if (r2) {
+                var i2 = r2[2] - 1 || 0, s2 = (r2[7] || "0").substring(0, 3);
+                return n2 ? new Date(Date.UTC(r2[1], i2, r2[3] || 1, r2[4] || 0, r2[5] || 0, r2[6] || 0, s2)) : new Date(r2[1], i2, r2[3] || 1, r2[4] || 0, r2[5] || 0, r2[6] || 0, s2);
+              }
+            }
+            return new Date(e2);
+          })(t2), this.init();
+        }, m2.init = function() {
+          var t2 = this.$d;
+          this.$y = t2.getFullYear(), this.$M = t2.getMonth(), this.$D = t2.getDate(), this.$W = t2.getDay(), this.$H = t2.getHours(), this.$m = t2.getMinutes(), this.$s = t2.getSeconds(), this.$ms = t2.getMilliseconds();
+        }, m2.$utils = function() {
+          return b;
+        }, m2.isValid = function() {
+          return !(this.$d.toString() === l);
+        }, m2.isSame = function(t2, e2) {
+          var n2 = O(t2);
+          return this.startOf(e2) <= n2 && n2 <= this.endOf(e2);
+        }, m2.isAfter = function(t2, e2) {
+          return O(t2) < this.startOf(e2);
+        }, m2.isBefore = function(t2, e2) {
+          return this.endOf(e2) < O(t2);
+        }, m2.$g = function(t2, e2, n2) {
+          return b.u(t2) ? this[e2] : this.set(n2, t2);
+        }, m2.unix = function() {
+          return Math.floor(this.valueOf() / 1e3);
+        }, m2.valueOf = function() {
+          return this.$d.getTime();
+        }, m2.startOf = function(t2, e2) {
+          var n2 = this, r2 = !!b.u(e2) || e2, f2 = b.p(t2), l2 = function(t3, e3) {
+            var i2 = b.w(n2.$u ? Date.UTC(n2.$y, e3, t3) : new Date(n2.$y, e3, t3), n2);
+            return r2 ? i2 : i2.endOf(a);
+          }, $2 = function(t3, e3) {
+            return b.w(n2.toDate()[t3].apply(n2.toDate("s"), (r2 ? [0, 0, 0, 0] : [23, 59, 59, 999]).slice(e3)), n2);
+          }, y2 = this.$W, M3 = this.$M, m3 = this.$D, v2 = "set" + (this.$u ? "UTC" : "");
+          switch (f2) {
+            case h:
+              return r2 ? l2(1, 0) : l2(31, 11);
+            case c:
+              return r2 ? l2(1, M3) : l2(0, M3 + 1);
+            case o:
+              var g2 = this.$locale().weekStart || 0, D2 = (y2 < g2 ? y2 + 7 : y2) - g2;
+              return l2(r2 ? m3 - D2 : m3 + (6 - D2), M3);
+            case a:
+            case d:
+              return $2(v2 + "Hours", 0);
+            case u:
+              return $2(v2 + "Minutes", 1);
+            case s:
+              return $2(v2 + "Seconds", 2);
+            case i:
+              return $2(v2 + "Milliseconds", 3);
+            default:
+              return this.clone();
+          }
+        }, m2.endOf = function(t2) {
+          return this.startOf(t2, false);
+        }, m2.$set = function(t2, e2) {
+          var n2, o2 = b.p(t2), f2 = "set" + (this.$u ? "UTC" : ""), l2 = (n2 = {}, n2[a] = f2 + "Date", n2[d] = f2 + "Date", n2[c] = f2 + "Month", n2[h] = f2 + "FullYear", n2[u] = f2 + "Hours", n2[s] = f2 + "Minutes", n2[i] = f2 + "Seconds", n2[r] = f2 + "Milliseconds", n2)[o2], $2 = o2 === a ? this.$D + (e2 - this.$W) : e2;
+          if (o2 === c || o2 === h) {
+            var y2 = this.clone().set(d, 1);
+            y2.$d[l2]($2), y2.init(), this.$d = y2.set(d, Math.min(this.$D, y2.daysInMonth())).$d;
+          } else l2 && this.$d[l2]($2);
+          return this.init(), this;
+        }, m2.set = function(t2, e2) {
+          return this.clone().$set(t2, e2);
+        }, m2.get = function(t2) {
+          return this[b.p(t2)]();
+        }, m2.add = function(r2, f2) {
+          var d2, l2 = this;
+          r2 = Number(r2);
+          var $2 = b.p(f2), y2 = function(t2) {
+            var e2 = O(l2);
+            return b.w(e2.date(e2.date() + Math.round(t2 * r2)), l2);
+          };
+          if ($2 === c) return this.set(c, this.$M + r2);
+          if ($2 === h) return this.set(h, this.$y + r2);
+          if ($2 === a) return y2(1);
+          if ($2 === o) return y2(7);
+          var M3 = (d2 = {}, d2[s] = e, d2[u] = n, d2[i] = t, d2)[$2] || 1, m3 = this.$d.getTime() + r2 * M3;
+          return b.w(m3, this);
+        }, m2.subtract = function(t2, e2) {
+          return this.add(-1 * t2, e2);
+        }, m2.format = function(t2) {
+          var e2 = this, n2 = this.$locale();
+          if (!this.isValid()) return n2.invalidDate || l;
+          var r2 = t2 || "YYYY-MM-DDTHH:mm:ssZ", i2 = b.z(this), s2 = this.$H, u2 = this.$m, a2 = this.$M, o2 = n2.weekdays, c2 = n2.months, f2 = n2.meridiem, h2 = function(t3, n3, i3, s3) {
+            return t3 && (t3[n3] || t3(e2, r2)) || i3[n3].slice(0, s3);
+          }, d2 = function(t3) {
+            return b.s(s2 % 12 || 12, t3, "0");
+          }, $2 = f2 || function(t3, e3, n3) {
+            var r3 = t3 < 12 ? "AM" : "PM";
+            return n3 ? r3.toLowerCase() : r3;
+          };
+          return r2.replace(y, (function(t3, r3) {
+            return r3 || (function(t4) {
+              switch (t4) {
+                case "YY":
+                  return String(e2.$y).slice(-2);
+                case "YYYY":
+                  return b.s(e2.$y, 4, "0");
+                case "M":
+                  return a2 + 1;
+                case "MM":
+                  return b.s(a2 + 1, 2, "0");
+                case "MMM":
+                  return h2(n2.monthsShort, a2, c2, 3);
+                case "MMMM":
+                  return h2(c2, a2);
+                case "D":
+                  return e2.$D;
+                case "DD":
+                  return b.s(e2.$D, 2, "0");
+                case "d":
+                  return String(e2.$W);
+                case "dd":
+                  return h2(n2.weekdaysMin, e2.$W, o2, 2);
+                case "ddd":
+                  return h2(n2.weekdaysShort, e2.$W, o2, 3);
+                case "dddd":
+                  return o2[e2.$W];
+                case "H":
+                  return String(s2);
+                case "HH":
+                  return b.s(s2, 2, "0");
+                case "h":
+                  return d2(1);
+                case "hh":
+                  return d2(2);
+                case "a":
+                  return $2(s2, u2, true);
+                case "A":
+                  return $2(s2, u2, false);
+                case "m":
+                  return String(u2);
+                case "mm":
+                  return b.s(u2, 2, "0");
+                case "s":
+                  return String(e2.$s);
+                case "ss":
+                  return b.s(e2.$s, 2, "0");
+                case "SSS":
+                  return b.s(e2.$ms, 3, "0");
+                case "Z":
+                  return i2;
+              }
+              return null;
+            })(t3) || i2.replace(":", "");
+          }));
+        }, m2.utcOffset = function() {
+          return 15 * -Math.round(this.$d.getTimezoneOffset() / 15);
+        }, m2.diff = function(r2, d2, l2) {
+          var $2, y2 = this, M3 = b.p(d2), m3 = O(r2), v2 = (m3.utcOffset() - this.utcOffset()) * e, g2 = this - m3, D2 = function() {
+            return b.m(y2, m3);
+          };
+          switch (M3) {
+            case h:
+              $2 = D2() / 12;
+              break;
+            case c:
+              $2 = D2();
+              break;
+            case f:
+              $2 = D2() / 3;
+              break;
+            case o:
+              $2 = (g2 - v2) / 6048e5;
+              break;
+            case a:
+              $2 = (g2 - v2) / 864e5;
+              break;
+            case u:
+              $2 = g2 / n;
+              break;
+            case s:
+              $2 = g2 / e;
+              break;
+            case i:
+              $2 = g2 / t;
+              break;
+            default:
+              $2 = g2;
+          }
+          return l2 ? $2 : b.a($2);
+        }, m2.daysInMonth = function() {
+          return this.endOf(c).$D;
+        }, m2.$locale = function() {
+          return D[this.$L];
+        }, m2.locale = function(t2, e2) {
+          if (!t2) return this.$L;
+          var n2 = this.clone(), r2 = w(t2, e2, true);
+          return r2 && (n2.$L = r2), n2;
+        }, m2.clone = function() {
+          return b.w(this.$d, this);
+        }, m2.toDate = function() {
+          return new Date(this.valueOf());
+        }, m2.toJSON = function() {
+          return this.isValid() ? this.toISOString() : null;
+        }, m2.toISOString = function() {
+          return this.$d.toISOString();
+        }, m2.toString = function() {
+          return this.$d.toUTCString();
+        }, M2;
+      })(), Y = _.prototype;
+      return O.prototype = Y, [["$ms", r], ["$s", i], ["$m", s], ["$H", u], ["$W", a], ["$M", c], ["$y", h], ["$D", d]].forEach((function(t2) {
+        Y[t2[1]] = function(e2) {
+          return this.$g(e2, t2[0], t2[1]);
+        };
+      })), O.extend = function(t2, e2) {
+        return t2.$i || (t2(e2, _, O), t2.$i = true), O;
+      }, O.locale = w, O.isDayjs = S, O.unix = function(t2) {
+        return O(1e3 * t2);
+      }, O.en = D[g], O.Ls = D, O.p = {}, O;
+    }));
+  }
+});
+
+// src/js/fftable.js
+var import_dayjs = __toESM(require_dayjs_min(), 1);
+
+// src/js/pager.js
+function pagination(c, m) {
+  let current = c;
+  let last = m;
+  let delta = 1;
+  let left = current - delta;
+  let right = current + delta + 1;
+  let range = [];
+  let rangeWithDots = [];
+  let i;
+  for (i = 1; i <= last; i++) {
+    if (i == 1 || i == last || i >= left && i < right) {
+      range.push(i);
+    }
+  }
+  let l = 0;
+  range.forEach((i2) => {
+    if (l) {
+      if (i2 - l === 2) {
+        rangeWithDots.push(l + 1);
+      } else if (i2 - l !== 1) {
+        rangeWithDots.push("...");
+      }
+    }
+    rangeWithDots.push(i2);
+    l = i2;
+  });
+  return rangeWithDots;
+}
+
+// src/js/sort.js
+var smallNumber = ["", "\xB9", "\xB2", "\xB3", "\u2074", "\u2075", "\u2076", "\u2077", "\u2078", "\u2079"];
+function toggleSort(sort, col, sorting) {
+  if (sorting == "multiple") {
+    let idx = sort.findIndex((e) => e.col == col);
+    if (idx > -1) {
+      if (sort[idx].sort == "asc") {
+        sort[idx].sort = "desc";
+      } else {
+        sort.splice(idx, 1);
+      }
+    } else {
+      sort.push({ col, sort: "asc" });
+    }
+  } else if (sorting == "single") {
+    if (sort[0]?.col == col) {
+      if (sort[0].sort == "asc") {
+        sort[0].sort = "desc";
+      } else {
+        sort = [];
+      }
+    } else {
+      sort = [{ col, sort: "asc" }];
+    }
+  }
+  return sort;
+}
+function sortIndex(sort, field, sorting) {
+  if (sorting == "multiple") {
+    let idx = sort.findIndex((e) => e.col == field) + 1;
+    return smallNumber[idx] ?? String(idx);
+  } else {
+    return "";
+  }
+}
+function ariaSortValue(sort, col, sorting, sortable) {
+  if (!sorting || sorting === "none" || !sortable[col]) return void 0;
+  const row = sort.find((e) => e.col == col);
+  return row ? row.sort === "asc" ? "ascending" : "descending" : "none";
+}
+
+// src/js/paging.js
+function pageCount(total, size) {
+  return Math.ceil(total / size);
+}
+function firstDisplayed(size, pos, total) {
+  if (!total) return 0;
+  return size * pos + 1;
+}
+function lastDisplayed(size, pos, count, total) {
+  if (!total) return 0;
+  let last = pos + 1 == count ? total : size * (pos + 1);
+  return last;
+}
+
+// src/js/fetching.js
+function localPage(data, sort, pos, size) {
+  let rows = [...data];
+  if (sort.length) {
+    rows.sort((a, b) => {
+      for (let sortField of sort) {
+        let field = sortField.col;
+        let sortOrder = sortField.sort;
+        if (a[field] < b[field]) return sortOrder === "asc" ? -1 : 1;
+        if (a[field] > b[field]) return sortOrder === "asc" ? 1 : -1;
+      }
+      return 0;
+    });
+  }
+  rows = rows.slice(pos * size, (pos + 1) * size);
+  let total = data.length;
+  let count = Math.floor(total / size) + (total % size ? 1 : 0);
+  return { rows, total, count };
+}
+function decodeRows(rows, fields) {
+  if (fields.some((e) => e.decoder)) {
+    rows.forEach((r) => {
+      fields.filter((e) => e.decoder).forEach((f) => {
+        const decoder = f.decoder;
+        if (decoder) r[f.name] = decoder(r[f.name], f.name, r);
+      });
+    });
+  }
+  return rows;
+}
+function localMatch(rows, params, fields) {
+  const wireToName = new Map(
+    fields.map((f) => [f.queryPrefix ? `${f.queryPrefix}.${f.name}` : f.name, f.name])
+  );
+  const keyOf = (entry) => entry.name ?? wireToName.get(entry.col) ?? entry.col;
+  const numeric = (a, b) => {
+    const na = Number(a);
+    const nb = Number(b);
+    return String(a).trim() !== "" && String(b).trim() !== "" && Number.isFinite(na) && Number.isFinite(nb) ? [na, nb] : null;
+  };
+  const cmp = (a, b) => {
+    const pair = numeric(a, b);
+    if (pair) return pair[0] < pair[1] ? -1 : pair[0] > pair[1] ? 1 : 0;
+    const sa = String(a ?? "").toLowerCase();
+    const sb = String(b ?? "").toLowerCase();
+    return sa < sb ? -1 : sa > sb ? 1 : 0;
+  };
+  const equals = (a, b) => cmp(a, b) === 0;
+  const literal = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const like = (value, term, { front = false, back = false, negate = false } = {}) => {
+    const rx = new RegExp(`${front ? "^" : ""}${literal(term)}${back ? "$" : ""}`, "i");
+    return negate !== rx.test(String(value ?? ""));
+  };
+  const condition = (entry) => {
+    const value = String(entry.value ?? "").trim();
+    const value2 = String(entry.value2 ?? "").trim();
+    if (value === "") return () => true;
+    const key = keyOf(entry);
+    const op = String(entry.op || "LIKE").toUpperCase();
+    switch (op) {
+      case "LIKE":
+      case "CONTAINS":
+      case "CONTAIN":
+        return (r) => like(r[key], value);
+      case "NOT LIKE":
+      case "NOT CONTAINS":
+      case "NOT CONTAIN":
+        return (r) => like(r[key], value, { negate: true });
+      case "STARTS":
+      case "START":
+        return (r) => like(r[key], value, { front: true });
+      case "ENDS":
+      case "END":
+        return (r) => like(r[key], value, { back: true });
+      case "IS NULL":
+        return (r) => r[key] == null;
+      case "IS NOT NULL":
+        return (r) => r[key] != null;
+      case "BETWEEN":
+        return value2 === "" ? () => true : (r) => cmp(r[key], value) >= 0 && cmp(r[key], value2) <= 0;
+      case "IN":
+      case "NOT IN": {
+        const items = value.split("|").map((s) => s.trim()).filter(Boolean);
+        if (items.length === 0) return () => true;
+        return (r) => items.some((item) => equals(r[key], item)) === (op === "IN");
+      }
+    }
+    const c = op === "!=" ? "<>" : op;
+    if (!["=", "<>", "<", "<=", ">", ">="].includes(c)) return () => true;
+    switch (c) {
+      case "=":
+        return (r) => equals(r[key], value) || value2 !== "" && equals(r[key], value2);
+      case "<>":
+        return (r) => !equals(r[key], value) && (value2 === "" || !equals(r[key], value2));
+      case "<":
+        return (r) => cmp(r[key], value) < 0 || value2 !== "" && cmp(r[key], value2) > 0;
+      case "<=":
+        return (r) => cmp(r[key], value) <= 0 || value2 !== "" && cmp(r[key], value2) >= 0;
+      case ">":
+        return (r) => cmp(r[key], value) > 0 && (value2 === "" || cmp(r[key], value2) < 0);
+      default:
+        return (r) => cmp(r[key], value) >= 0 && (value2 === "" || cmp(r[key], value2) <= 0);
+    }
+  };
+  let out = rows.filter((r) => (params.filter ?? []).every((entry) => condition(entry)(r)));
+  const search = String(params.search ?? "").trim();
+  if (search !== "") {
+    const parts = (params.searchable ?? []).map((entry) => condition({ ...entry, value: search }));
+    if (parts.length > 0) out = out.filter((r) => parts.some((part) => part(r)));
+  }
+  return out;
+}
+function pageFromResponse(response, size, requestedPos) {
+  let total = response.total || 0;
+  let count = Math.ceil(total / size);
+  let pos = response.pos ?? requestedPos;
+  return { total, count, pos };
+}
+
+// src/js/exporting.js
+function toCsv(titles, cols, rows) {
+  const header = titles.map((e) => JSON.stringify(e)).join(",");
+  const lines = rows.map((row) => {
+    const values = cols.map((col) => row[col]);
+    return values.map((v) => JSON.stringify(v)).join(",");
+  });
+  return header + "\n" + lines.join("\n");
+}
+function toJson(titles, cols, rows) {
+  return rows.map((row) => {
+    const obj = {};
+    cols.forEach((col, i) => {
+      obj[titles[i] || col] = row[col];
+    });
+    return obj;
+  });
+}
+function toXlsHtml(titles, cols, rows) {
+  let html = "<table><thead><tr>";
+  titles.forEach((t) => {
+    html += "<th>" + t + "</th>";
+  });
+  html += "</tr></thead><tbody>";
+  rows.forEach((row) => {
+    html += "<tr>";
+    cols.forEach((col) => {
+      const val = row[col];
+      html += "<td>" + (val != null ? String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "") + "</td>";
+    });
+    html += "</tr>";
+  });
+  html += "</tbody></table>";
+  return html;
+}
+
+// src/js/util.js
+var isFunction = (f) => Boolean(f && typeof f === "function");
+function secureRandom(max) {
+  const array = new Uint32Array(1);
+  crypto.getRandomValues(array);
+  const maxUint32 = 4294967295;
+  if (array[0] >= maxUint32 - maxUint32 % max) {
+    return secureRandom(max);
+  }
+  return array[0] % max;
+}
+function ffOptions(option) {
+  if (Array.isArray(option)) return option;
+  if (!option) return [];
+  let opts = option.split("|");
+  if (opts[0].match(/#/)) {
+    return opts.map((e) => {
+      let [label, value] = e.split("#", 2);
+      return { label, value };
+    });
+  } else {
+    return opts.map((e) => ({ value: e, label: e }));
+  }
+}
+function escapeHtml(value) {
+  const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(value ?? "").replace(/[&<>"']/g, (c) => MAP[c]);
+}
+function saveAs(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1e3);
+}
+
+// src/js/http.js
+function fetchData(url, data, json = true, csrfToken = null) {
+  return new Promise((resolve, reject) => {
+    let config = {
+      method: "POST",
+      body: data instanceof FormData ? data : JSON.stringify(data),
+      headers: {}
+    };
+    if (json) {
+      config.headers["Content-Type"] = "application/json";
+    }
+    csrfToken ??= /** @type {any} */
+    globalThis.csrfToken;
+    if (!csrfToken) {
+      reject("CSRF token is missing; request was not sent");
+      return;
+    }
+    config.headers["X-CSRF-TOKEN"] = csrfToken;
+    if (data instanceof FormData && !data.has("__RequestVerificationToken")) {
+      data.append("__RequestVerificationToken", csrfToken);
+    }
+    fetch(url, config).then(async (response) => {
+      const text = await response.text();
+      try {
+        const json2 = JSON.parse(text);
+        return json2;
+      } catch (err) {
+        switch (response.status) {
+          case 401:
+            reject(
+              `Unauthorized access. Your session may be expired, please relogin`
+            );
+            break;
+          case 403:
+            reject(`Access denied!`);
+            break;
+          case 400:
+            if (text.includes("antiforgery")) {
+              reject(
+                `Invalid CSRF token. Your session may have expired, please refresh the page.`
+              );
+            } else {
+              reject(`Bad request: ${text}`);
+            }
+            break;
+          default:
+            let match;
+            if (match = text.match(/Your support ID is: (\w+)/)) {
+              reject(`WAF rejection<br>${match[0]}`);
+            } else if (match = text.match(
+              /<span class="text-xl font-bold">Forbidden<\/span>/
+            )) {
+              reject(`403 - Access forbidden`);
+            } else if (match = text.match(/input name="password" id="password"/)) {
+              reject(`Session expired - please relogin`);
+            } else if (match = text.match(/Error: (.*)/)) {
+              reject(match[0]);
+            } else {
+              reject(`${response.status} - ${response.statusText}`);
+            }
+        }
+      }
+    }).then((json2) => {
+      if (json2.code) {
+        reject(json2.status + "<br/><br/>" + json2.text);
+      } else if (json2.success) {
+        resolve(json2.data);
+      } else {
+        const error = {
+          message: json2.message || (typeof json2.data === "string" ? json2.data : "Request failed"),
+          errors: json2.data && typeof json2.data === "object" && !Array.isArray(json2.data) ? json2.data : null,
+          toString() {
+            return this.message;
+          }
+        };
+        reject(error);
+      }
+    }).catch((e) => reject(e));
+  });
+}
+
+// src/js/dialog.js
+var ICONS = {
+  info: `<svg class="mx-auto text-ff-accent size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
+  warning: `<svg class="mx-auto text-amber-500 size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`,
+  error: `<svg class="mx-auto text-ff-danger size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>`,
+  confirm: `<svg class="mx-auto text-neutral-500 size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`
+};
+function openDialog(opts) {
+  return new Promise((resolve) => {
+    const el = (
+      /** @type {HTMLDialogElement} */
+      document.createElement("dialog")
+    );
+    el.className = "fixed inset-0 m-auto w-fit h-fit backdrop:bg-black/50";
+    document.body.append(el);
+    const buttons = opts.buttons ?? [
+      { title: opts.okTitle ?? "Ok", type: "ok", onclick: opts.onOk },
+      ...opts.cancelTitle ? [{ title: opts.cancelTitle, type: "cancel" }] : []
+    ];
+    el.innerHTML = `
+            <div class="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-xl">
+                ${ICONS[opts.type ?? "info"] ?? ""}
+                <h3 class="py-2 text-xl font-bold text-neutral-700">${opts.title ?? ""}</h3>
+                <ul class="mx-2 mb-5 w-full list-disc text-start text-sm font-normal text-neutral-600 ${opts.align === "center" ? "text-center" : ""}">${opts.message ?? ""}</ul>
+                <div class="mb-4 flex justify-center gap-2">
+                    ${buttons.map(
+      (b, i) => `
+                        <button type="button" data-ff-button="${i}" class="min-w-24 rounded-md border border-neutral-200 px-4 py-2 text-sm ${b.type === "ok" ? "bg-ff-accent text-white hover:bg-ff-accent/90" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}">${b.title}</button>`
+    ).join("")}
+                </div>
+            </div>`;
+    const ctrl = {
+      close(value) {
+        el.close(value === void 0 ? "" : value);
+      }
+    };
+    el.querySelectorAll("button[data-ff-button]").forEach((btn) => {
+      const def = buttons[Number(btn.getAttribute("data-ff-button"))];
+      btn.addEventListener("click", () => {
+        if (typeof def.onclick === "function") {
+          def.onclick.call(ctrl);
+        }
+        if (!el.open) return;
+        ctrl.close(def.type === "ok" ? "ok" : "cancel");
+      });
+    });
+    el.addEventListener(
+      "close",
+      () => {
+        el.remove();
+        const value = el.returnValue;
+        resolve(value === "ok" ? true : value === "cancel" ? false : value || void 0);
+      },
+      { once: true }
+    );
+    el.showModal();
+  });
+}
+function showPopup(opt) {
+  return openDialog(opt);
+}
+function popupDialog(title, message, onOk, _inputs) {
+  return (
+    /** @type {Promise<boolean | undefined>} */
+    openDialog({
+      title: title || "Konfirmasi",
+      message,
+      type: "confirm",
+      okTitle: "Ok",
+      cancelTitle: "Cancel",
+      onOk
+    })
+  );
+}
+function renderMessage(message) {
+  if (message && typeof message === "object") return message.message ?? "";
+  return message ?? "";
+}
+function notice(type, fallbackTitle, message, title, onOk) {
+  return (
+    /** @type {Promise<boolean | undefined>} */
+    openDialog({
+      title: title || fallbackTitle,
+      message: renderMessage(message),
+      type,
+      okTitle: type === "error" ? "Ok" : "Ok",
+      onOk
+    })
+  );
+}
+function popupError(message, title, onOk) {
+  return notice("error", "Error", message, title, onOk);
+}
+
+// src/js/i18n.js
+var messages = {
+  en: {
+    "table.showing": "Showing",
+    "table.of": "of",
+    "table.loading": "Loading",
+    "table.load_more": "Load more",
+    "table.no_data": "No data available",
+    "table.no_data_description": "Try adjusting your search or filter criteria",
+    "table.error_title": "Unable to load data",
+    "table.error_generic": "An unexpected error occurred while loading the table data",
+    "table.retry": "Retry",
+    "table.dismiss": "Dismiss",
+    "table.new_btn": "New",
+    "table.edit_btn": "Edit",
+    "table.delete_btn": "Delete",
+    "table.print_btn": "Print",
+    "table.search": "Search",
+    "table.filter": "Filter",
+    "table.enter": "Enter",
+    "table.from": "From",
+    "table.to": "To",
+    "table.select": "Select",
+    "table.select_option": "Select an option",
+    "table.export_btn": "Export",
+    "table.export_csv": "Export as CSV",
+    "table.export_excel": "Export as Excel",
+    "table.export_json": "Export as JSON",
+    "table.export_selected": "Export Selected",
+    "table.apply_filter": "Apply Filter",
+    "table.clear_filter": "Clear"
+  },
+  id: {
+    "table.showing": "Menampilkan",
+    "table.of": "dari",
+    "table.loading": "Memuat",
+    "table.load_more": "Muat lagi",
+    "table.no_data": "Tidak ada data yang tersedia",
+    "table.no_data_description": "Coba sesuaikan kriteria pencarian atau filter Anda",
+    "table.error_title": "Tidak dapat memuat data",
+    "table.error_generic": "Terjadi kesalahan tak terduga saat memuat data tabel",
+    "table.retry": "Coba Lagi",
+    "table.dismiss": "Tutup",
+    "table.new_btn": "Baru",
+    "table.edit_btn": "Edit",
+    "table.delete_btn": "Hapus",
+    "table.print_btn": "Cetak",
+    "table.search": "Cari",
+    "table.filter": "Filter",
+    "table.enter": "Masukkan",
+    "table.from": "Dari",
+    "table.to": "Ke",
+    "table.select": "Pilih",
+    "table.select_option": "Pilih opsi",
+    "table.export_btn": "Ekspor",
+    "table.export_csv": "Ekspor sebagai CSV",
+    "table.export_excel": "Ekspor sebagai Excel",
+    "table.export_json": "Ekspor sebagai JSON",
+    "table.export_selected": "Ekspor yang Dipilih",
+    "table.apply_filter": "Terapkan",
+    "table.clear_filter": "Bersihkan"
+  }
+};
+function translate(key, locale) {
+  const set = messages[locale ?? "en"] ?? messages.en;
+  return set[key] ?? messages.en[key] ?? key;
+}
+
+// src/js/fftable.js
+var gridsOnPage = 0;
+function FFTable(settings) {
+  gridsOnPage += 1;
+  const number = new Intl.NumberFormat(
+    settings.locale ?? /** @type {any} */
+    globalThis.LOCALE,
+    {
+      style: "decimal",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }
+  );
+  return {
+    meta: {
+      loading: false,
+      saving: false,
+      progressiveLoading: false
+    },
+    state: {
+      total: 0,
+      count: 0,
+      pos: 0,
+      lastSelectedIndex: -1,
+      rowState: [],
+      // UI state for each row - objects like {selected: boolean, highlighted: boolean, etc.}
+      observers: /* @__PURE__ */ new Set(),
+      eventListeners: /* @__PURE__ */ new Map(),
+      cursorIndex: -1,
+      // Track cursor position separately from selection
+      reqSeq: 0
+      // id of the newest dispatched request; older responses are discarded
+    },
+    params: {
+      pos: 0,
+      size: 10,
+      limit: 0,
+      sort: [],
+      searchable: [],
+      filter: [],
+      fields: []
+    },
+    // settings for the developer to override
+    fields: [],
+    form: {
+      id: "form_" + crypto.randomUUID(),
+      modalId: "modal" + crypto.randomUUID(),
+      class: {},
+      size: "small",
+      // small, normal, large, huge
+      columns: 1,
+      // 2, 3, 4
+      formInit: null,
+      onShow: null,
+      // before show event
+      onSubmitted: null,
+      // after submit event
+      watch: [],
+      // watch list of select/radio for cascading select purpose, e.g. list of city is depend on province value
+      // Every word the grid shows. A page overrides any entry: form: { captions: { Ok: 'Save' } }
+      captions: {
+        Add: "Baru",
+        Edit: "Edit",
+        Delete: "Hapus",
+        Print: "Cetak",
+        Search: "Cari",
+        Filter: "Filter",
+        Apply: "Terapkan",
+        Clear: "Bersihkan",
+        Select: "-- Pilih --",
+        SelectAll: "Pilih semua",
+        SelectRow: "Pilih baris",
+        From: "Dari",
+        To: "Sampai",
+        Enter: "Isi ",
+        Ok: "Simpan",
+        Cancel: "Batal",
+        Previous: "Sebelumnya",
+        Next: "Berikutnya",
+        Retry: "Coba lagi",
+        Dismiss: "Tutup",
+        LoadError: "Gagal memuat data",
+        LoadErrorHint: "Terjadi kesalahan saat memuat data",
+        NoData: "Tidak ada data",
+        Showing: "Menampilkan",
+        Of: "dari",
+        // Messages of the built-in validation rules. Those with a number take it as an argument.
+        Required: "Wajib diisi",
+        InvalidEmail: "Format email tidak valid",
+        InvalidFormat: "Format tidak valid",
+        FieldsMatch: "Isian harus sama",
+        InvalidValue: "Isian tidak valid",
+        ValidationFailed: "Validasi gagal",
+        MinLength: (n) => `Minimal ${n} karakter`,
+        MaxLength: (n) => `Maksimal ${n} karakter`,
+        MinValue: (n) => `Minimal ${n}`,
+        MaxValue: (n) => `Maksimal ${n}`,
+        ConfirmDelete: "Hapus data ini?",
+        Discard: "Buang perubahan?",
+        DiscardMessage: "Perubahan pada form ini belum disimpan. Tutup form?",
+        AnErrorOccurred: "Terjadi kesalahan"
+      }
+    },
+    table: {
+      id: "table" + crypto.randomUUID(),
+      masterId: "",
+      // master table id, for master-slave tables
+      masterChanged: null,
+      // master change event handler, return sql limiter condition
+      afterFetch: null,
+      // after fetch event handler
+      containerId: "tabCont_" + crypto.randomUUID(),
+      addable: true,
+      editable: true,
+      deletable: true,
+      searchable: true,
+      printable: false,
+      exportable: false,
+      // CSV, JSON, XLS export dropdown in the toolbar (PHP fork feature)
+      selection: "single",
+      // none, single, multiple
+      selectionCheckbox: false,
+      sorting: "multiple",
+      // single, multiple
+      toolbar: [],
+      limit: [],
+      showToolbar: true,
+      showFilter: false,
+      sort: [],
+      // initial sorting [{ col: colname, sort: 'asc' }]
+      pageSize: 30,
+      class: {},
+      formatter: {},
+      sortable: {},
+      // default true, set this property to false to set unsortable
+      noDataMessage: "",
+      // empty → t('table.no_data') supplies the localized text
+      noDataDescription: "",
+      // empty → t('table.no_data_description')
+      display: "normal",
+      // compact
+      displayClass: "max-h-[60vh]",
+      // additional table css class; a short table stays short
+      rowClass: "",
+      size: "large",
+      // small, normal, large, full
+      queryTrans: {},
+      functions: {},
+      // add, edit(data), del(data), print(rows)
+      deferLoading: false,
+      progressiveLoad: false
+    },
+    // built-in formatter
+    // stores the ui state
+    // stores the parameters passed in query string
+    // table state
+    cols: [],
+    // table columns
+    titles: [],
+    paging: [],
+    rows: [],
+    // stores the table rows
+    sort: [],
+    // of { col, sort } e.g. { col: 'date', sort: 'asc' }
+    // Get array of selected row indices for backward compatibility
+    get selection() {
+      return this.state.rowState.map((state, index) => state.selected ? index : null).filter((index) => index !== null);
+    },
+    // form
+    data: {},
+    errors: {},
+    formModal: null,
+    formInitDone: false,
+    // formInit runs once, after the first fetch succeeds
+    // initial setup before interaction
+    init() {
+      let coreField = ["fields", "table", "form"];
+      const captions = { ...this.form.captions, ...settings.form?.captions };
+      coreField.forEach(
+        (section) => Object.assign(this[section], settings[section])
+      );
+      this.form.captions = captions;
+      Object.keys(settings).filter((k) => !coreField.includes(k)).forEach((k) => this[k] = settings[k]);
+      this.data = {};
+      this.errors = {};
+      this.state.rowState = [];
+      if (!this.form.pk) {
+        this.table.deletable && console.warn(
+          `FFTable: form.pk is not set, so the Delete button stays hidden (table ${this.table.id})`
+        );
+        this.table.deletable = false;
+      } else if (typeof this.form.pk === "string") {
+        this.form.pk = this.form.pk.split(/[\s,\|]+/);
+      }
+      this.fields.forEach((f) => {
+        if (f.fclass) this.form.class[f.name] = f.fclass;
+        if (f.watch) this.form.watch.push(...f.watch);
+        if (f.class) this.table.class[f.name] = f.class;
+        if (f.type?.match(/select|radio/) && !isFunction(f.formatter) && f.options) {
+          f.formatter = (v) => ffOptions(f.options).find((e) => e.value == v)?.label;
+        }
+        if (f.type?.match(/uploader/)) {
+          Object.assign(f, {
+            raw: true,
+            formatter: (v) => v?.downloadkey ? `<a href="/download?downloadkey=${encodeURIComponent(v.downloadkey)}" target="_blank">${escapeHtml(v.name)}</a>` : "",
+            encoder: (v) => JSON.stringify(v),
+            decoder: (v) => JSON.parse(v),
+            default: {}
+          });
+        }
+        if (f.formatter) this.table.formatter[f.name] = f.formatter;
+        this.table.sortable[f.name] = typeof f.sortable === "boolean" ? f.sortable : true;
+        f.visible = typeof f.visible === "boolean" ? f.visible : true;
+        const prefix = f.queryPrefix ? `${f.queryPrefix}.` : "";
+        this.table.queryTrans[f.name] = prefix + f.name;
+        if (f.searchable) {
+          this.params.searchable.push({
+            col: prefix + f.name,
+            op: f.searchable
+          });
+        }
+        if (f.filter) {
+          this.params.filter.push({
+            title: f.title,
+            col: prefix + f.name,
+            name: f.name,
+            op: f.filter?.op || "LIKE",
+            value: ""
+          });
+        }
+        if (f.validation && typeof f.validation === "string") {
+          f.validation = f.validation.split("|").reduce((acc, e) => {
+            const [key, value] = e.split(":");
+            acc[key] = key === "async" ? { url: value } : value;
+            return acc;
+          }, {});
+        }
+      });
+      let fwOrder = this.fields.filter((e) => e.order);
+      if (fwOrder.length) {
+        let fwoOrder = this.fields.filter((e) => !e.order);
+        if (fwoOrder) {
+          let maxOrder = Math.max(...fwOrder.map((e) => e.order));
+          fwoOrder.forEach((e, i) => e.order = maxOrder + i + 1);
+        }
+      }
+      this.form.watch = [...new Set(this.form.watch)];
+      this.cols = this.fields.filter((e) => e.visible && !e.hidden).toSorted((a, b) => a.order - b.order).map((e) => e.name);
+      this.titles = this.fields.filter((e) => e.visible && !e.hidden).toSorted((a, b) => a.order - b.order).map((e) => e.title);
+      this.form.fields = this.fields.filter((e) => !(e.virtual || e.hidden));
+      this.params.fields = this.fields.filter((e) => !e.virtual).map((e) => e.queryPrefix ? e.queryPrefix + "." + e.name : e.name);
+      this.params.size = this.table.pageSize;
+      this.params.limit = this.table.limit;
+      this.params.sort = this.table.sort;
+      this.sort = this.table.sort.map((e) => ({ ...e }));
+      if (isFunction(this.form.formInit) && this.table.deferLoading) {
+        this.data = this.form.formInit(this.data);
+      }
+      this.urlState = gridsOnPage === 1 && !this.table.progressiveLoad;
+      this.urlState && this.readUrl();
+      if (isFunction(this.table.tableInit)) {
+        this.table.tableInit(this.$data);
+      }
+      window.addEventListener("pagehide", () => this.cleanup());
+      if (!this.table.deferLoading) {
+        this.fetch();
+      }
+      if (this.rows.length > 0) {
+        this.state.cursorIndex = 0;
+        this.syncRowState();
+      }
+    },
+    dispatch(name, detail = {}) {
+      window.dispatchEvent(
+        new CustomEvent(name, {
+          detail,
+          bubbles: true,
+          // Allows events to pass the shadow DOM barrier.
+          composed: true,
+          cancelable: true
+        })
+      );
+    },
+    /**
+     * Synchronize row state with actual rows for UI properties
+     * Preserves existing UI state when possible
+     */
+    syncRowState() {
+      const currentLength = this.state.rowState.length;
+      const newLength = this.rows.length;
+      if (newLength < currentLength) {
+        this.state.rowState = this.state.rowState.slice(0, newLength);
+      } else if (newLength > currentLength) {
+        const newRowStates = Array(newLength - currentLength).fill(null).map(() => ({ selected: false }));
+        this.state.rowState.push(...newRowStates);
+      }
+      for (let i = 0; i < newLength; i++) {
+        if (!this.state.rowState[i]) {
+          this.state.rowState[i] = { selected: false };
+        } else if (typeof this.state.rowState[i].selected === "undefined") {
+          this.state.rowState[i].selected = false;
+        }
+      }
+    },
+    /**
+     * Clear all row selections. Selection is keyed by row index, so it must not
+     * survive a fetch that replaces the row set (page/sort/filter changes).
+     */
+    clearSelection(dispatch = true) {
+      const hadSelection = this.state.rowState.some((s) => s.selected);
+      this.state.rowState.forEach((s) => s.selected = false);
+      this.state.lastSelectedIndex = -1;
+      if (hadSelection) {
+        this.data = {};
+        dispatch && this.dispatch("table-event", {
+          event: "deselect",
+          table: this.table.id
+        });
+      }
+    },
+    /**
+     * Recompute page count and pagination after a local row mutation (add/delete)
+     * so the footer and pager don't go stale until the next fetch.
+     */
+    syncPaging() {
+      this.state.count = pageCount(this.state.total, this.params.size);
+      this.paging = pagination(this.state.pos + 1, this.state.count);
+    },
+    /**
+     * fetch and populate data using current state
+     */
+    async fetch() {
+      if (this.table.data) {
+        const matched = localMatch(this.table.data, this.params, this.fields);
+        const { rows, total, count } = localPage(
+          matched,
+          this.sort,
+          this.params.pos,
+          this.params.size
+        );
+        this.rows = rows;
+        this.syncRowState();
+        this.clearSelection();
+        this.state.total = total;
+        this.state.count = count;
+        this.state.pos = this.params.pos;
+        this.paging = pagination(this.currentPage, this.totalPages);
+        setTimeout(() => {
+          document.getElementById(this.table.containerId).scroll({ top: 0, left: 0, behavior: "auto" });
+        }, 100);
+        this._runFormInitOnce();
+        isFunction(this.table.afterFetch) && this.table.afterFetch(this.params);
+        this.urlState && this.writeUrl();
+        return;
+      }
+      this.meta.loading = true;
+      this.meta.error = null;
+      const seq = ++this.state.reqSeq;
+      try {
+        const response = await fetchData(this.table.url, this.params);
+        if (seq !== this.state.reqSeq) return;
+        if (response) {
+          let rows = decodeRows(response.subset || [], this.fields);
+          if (this.table.progressiveLoad) {
+            if (this.params.pos === 0) {
+              this.rows = response.subset || [];
+              this.state.total = response.total || 0;
+              this.state.count = Math.ceil(this.state.total / this.params.size);
+              this.clearSelection();
+            } else {
+              this.rows.push(...rows);
+            }
+            this.syncRowState();
+          } else {
+            this.rows = rows;
+            this.syncRowState();
+            this.clearSelection();
+            const { total, count, pos } = pageFromResponse(
+              response,
+              this.params.size,
+              this.params.pos
+            );
+            this.state.total = total;
+            this.state.count = count;
+            this.state.pos = pos;
+            this.params.pos = this.state.pos;
+            this.paging = pagination(this.state.pos + 1, this.state.count);
+          }
+          this._runFormInitOnce();
+          isFunction(this.table.afterFetch) && this.table.afterFetch(this.params);
+          this.urlState && this.writeUrl();
+        }
+      } catch (error) {
+        if (seq !== this.state.reqSeq) return;
+        this.meta.error = { message: error?.message || String(error) };
+        console.error("Error fetching data:", error);
+      } finally {
+        if (seq === this.state.reqSeq) this.meta.loading = false;
+      }
+    },
+    // Ported from the PHP fork: recover from a failed fetch by clearing the
+    // error state and trying again.
+    retry() {
+      this.meta.error = null;
+      this.fetch();
+    },
+    // Runs formInit exactly once, after the first fetch succeeds; init() calls
+    // it immediately instead when deferLoading skips fetching.
+    _runFormInitOnce() {
+      if (isFunction(this.form.formInit) && !this.formInitDone) {
+        this.formInitDone = true;
+        this.data = this.form.formInit(this.data);
+      }
+    },
+    /**
+     * Setup after FFTable construction
+     */
+    afterConstruct() {
+      let modal = document.getElementById(this.form.modalId);
+      if (modal) {
+        this.formModal = modal;
+      }
+      const container = document.getElementById(this.table.containerId);
+      if (container) {
+        this.addEventListener(container, "scroll", () => {
+          const nearBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 100;
+          container.setAttribute(
+            "data-near-bottom",
+            nearBottom ? "true" : "false"
+          );
+          if (nearBottom && this.table.progressiveLoad && !this.meta.loading && !this.meta.progressiveLoading) {
+            this.loadMore();
+          }
+        });
+        if (this.table.progressiveLoad) {
+          const observer = new IntersectionObserver(
+            (entries) => {
+              if (entries[0].isIntersecting && !this.meta.progressiveLoading) {
+                this.loadMore();
+              }
+            },
+            { threshold: 0.5 }
+          );
+          observer.observe(container);
+          this.addObserver(observer);
+        }
+      }
+      if (isFunction(this.form.formInit)) {
+        this.data = this.form.formInit(this.data);
+      }
+    },
+    /**
+     * Get small number of index order to be displayed in the table
+     * @param {string} field - name of the field
+     * @returns {string} The small number index order
+     */
+    sidx(field) {
+      return sortIndex(this.sort, field, this.table.sorting);
+    },
+    /**
+     * Translate an i18n key with this table's locale (settings.locale).
+     * @param {string} key
+     * @returns {string}
+     */
+    t(key) {
+      return translate(key, settings.locale);
+    },
+    /**
+     * aria-sort attribute value for a column header
+     * @param {string} col - column name
+     * @returns {string | undefined} 'ascending', 'descending', 'none', or undefined
+     */
+    ariaSort(col) {
+      return ariaSortValue(
+        this.sort,
+        col,
+        this.table.sorting,
+        this.table.sortable
+      );
+    },
+    /**
+     * Primary Key values
+     * @returns {Object} The primary key values from current row
+     */
+    pk() {
+      return this.form.pk && this.form.pk.reduce((obj, key) => {
+        obj[key] = this.data[key];
+        return obj;
+      }, {});
+    },
+    /**
+     * Get column definitions
+     * @param {string} col - column name
+     * @returns {Object} The field property for the given column
+     */
+    fprop(col) {
+      return this.fields.find((e) => e.name == col);
+    },
+    /**
+     * Is this column watched?
+     * @param {string} col - column name
+     * @returns {boolean} True if the column is watched, false otherwise
+     */
+    isWatched(col) {
+      return this.form.watch.indexOf(col) > -1;
+    },
+    /**
+     * Which columns are watching this column
+     * @param {string} col - column name
+     * @returns {Array} The fields that are watching the given column
+     */
+    watcher(col) {
+      return this.fields.filter((e) => e.watch?.includes(col));
+    },
+    get currentPage() {
+      return this.state.pos + 1;
+    },
+    get totalPages() {
+      return this.state.count;
+    },
+    get totalRows() {
+      return this.state.total;
+    },
+    get firstDisplayedRow() {
+      if (!this.state.total) return 0;
+      return number.format(
+        firstDisplayed(this.params.size, this.state.pos, this.state.total)
+      );
+    },
+    get lastDisplayedRow() {
+      if (!this.state.total) return 0;
+      return number.format(
+        lastDisplayed(
+          this.params.size,
+          this.state.pos,
+          this.state.count,
+          this.state.total
+        )
+      );
+    },
+    get totalDisplayedRow() {
+      return number.format(this.totalRows);
+    },
+    /**
+     * Sorting icon to be displayed in table header
+     * @param {string} field - field name
+     * @returns {string} The SVG icon element
+     */
+    getSortIcon(field) {
+      const icons = {
+        none: `<svg class="ml-1 w-3 h-3" fill="currentColor" viewBox="0 0 320 512">
+  <path d="M27.66 224h264.7c24.6 0 36.89-29.78 19.54-47.12l-132.3-136.8c-5.406-5.406-12.47-8.107-19.53-8.107c-7.055 0-14.09 2.701-19.45 8.107L8.119 176.9C-9.229 194.2 3.055 224 27.66 224zM292.3 288H27.66c-24.6 0-36.89 29.77-19.54 47.12l132.5 136.8C145.9 477.3 152.1 480 160 480c7.053 0 14.12-2.703 19.53-8.109l132.3-136.8C329.2 317.8 316.9 288 292.3 288z"/>
+</svg>`,
+        asc: `<svg class="ml-1 w-3 h-3" fill="currentColor" viewBox="0 0 320 512">
+  <path d="M27.66 224h264.7c24.6 0 36.89-29.78 19.54-47.12l-132.3-136.8c-5.406-5.406-12.47-8.107-19.53-8.107c-7.055 0-14.09 2.701-19.45 8.107L8.119 176.9C-9.229 194.2 3.055 224 27.66 224z"/>
+</svg>`,
+        desc: `<svg class="ml-1 w-3 h-3" fill="currentColor" viewBox="0 0 320 512">
+  <path d="M292.3 288H27.66c-24.6 0-36.89 29.77-19.54 47.12l132.5 136.8C145.9 477.3 152.1 480 160 480c7.053 0 14.12-2.703 19.53-8.109l132.3-136.8C329.2 317.8 316.9 288 292.3 288z"/>
+</svg>`
+      };
+      let icon = "none";
+      let row = this.sort.filter((e) => e.col == field)[0];
+      icon = row ? row.sort : "none";
+      return icons[icon];
+    },
+    // toggle the sort state between 'null', 'asc' and 'desc'
+    toggleSortColumn(col) {
+      this.sort = toggleSort(this.sort, col, this.table.sorting);
+    },
+    goFirstPage() {
+      this.params.pos = 0;
+      this.fetch();
+    },
+    goLastPage() {
+      this.params.pos = this.state.count - 1;
+      this.fetch();
+    },
+    goNextPage() {
+      if (this.currentPage < this.totalPages) {
+        this.params.pos = this.state.pos + 1;
+        this.fetch();
+      }
+    },
+    goPrevPage() {
+      if (this.state.pos) {
+        this.params.pos = this.state.pos - 1;
+        this.fetch();
+      }
+    },
+    goToPage(page) {
+      if (page > 0 && page <= this.totalPages) {
+        this.params.pos = page - 1;
+        this.fetch();
+      }
+    },
+    /**
+     * The URL carries the page, sort, search and filter values (pos, q, sort=col:dir, f_<field>,
+     * f2_<field>); other query parameters belong to the page and stay. Only the page's single
+     * grid does this: one URL could not say which grid's state it holds.
+     */
+    readUrl() {
+      const query = new URLSearchParams(location.search);
+      this.params.pos = Number(query.get("pos")) || 0;
+      this.params.search = query.get("q") || "";
+      const sorts = query.getAll("sort").map((entry) => {
+        const [col, sort] = entry.split(":");
+        return { col, sort: sort === "desc" ? "desc" : "asc" };
+      }).filter(({ col }) => this.fields.some((field) => field.name === col));
+      if (sorts.length) {
+        this.sort = sorts;
+        this.params.sort = sorts.map((e) => ({
+          ...e,
+          col: this.table.queryTrans[e.col] ?? e.col
+        }));
+      }
+      query.forEach((value, key) => {
+        const prefix = key.startsWith("f2_") ? "f2_" : key.startsWith("f_") ? "f_" : null;
+        const filter = prefix && this.params.filter.find((e) => e.name === key.slice(prefix.length));
+        if (filter && prefix === "f2_") filter.value2 = value;
+        else if (filter) filter.value = value;
+      });
+    },
+    writeUrl() {
+      const query = new URLSearchParams(location.search);
+      [...query.keys()].filter((key) => ["pos", "q", "sort"].includes(key) || /^f2?_/.test(key)).forEach((key) => query.delete(key));
+      if (this.params.pos) query.set("pos", this.params.pos);
+      if (this.params.search) query.set("q", this.params.search);
+      this.sort.forEach((s) => query.append("sort", `${s.col}:${s.sort}`));
+      this.params.filter.forEach((f) => {
+        if (f.value) query.set(`f_${f.name}`, f.value);
+        if (f.value2) query.set(`f2_${f.name}`, f.value2);
+      });
+      const search = query.toString();
+      history.replaceState(
+        null,
+        "",
+        `${location.pathname}${search ? "?" + search : ""}${location.hash}`
+      );
+    },
+    /**
+     * Clear filter and reload
+     */
+    clearFilter() {
+      this.params.filter.forEach((e) => {
+        e.value = "";
+        e.value2 = "";
+      });
+      this.goFirstPage();
+    },
+    doSearch() {
+      this.params.pos = 0;
+      this.fetch();
+    },
+    doSort(col) {
+      this.toggleSortColumn(col);
+      this.params.sort = this.sort.map((e) => ({
+        ...e,
+        col: this.table.queryTrans[e.col]
+      }));
+      this.params.pos = 0;
+      this.fetch();
+    },
+    /**
+     * Core selection logic - handles all selection behaviors
+     * @param {number} index - The row index
+     * @param {object} options - Selection options
+     * @param {boolean} options.isToggle - Whether this is a toggle operation
+     * @param {boolean} options.isRange - Whether to perform range selection
+     * @param {boolean} options.clearOthers - Whether to clear other selections
+     * @param {boolean} options.dispatch - Whether to dispatch events
+     */
+    _performSelection(index, {
+      isToggle = false,
+      isRange = false,
+      clearOthers = false,
+      dispatch = true
+    } = {}) {
+      if (!this.table.selection || this.table.selection === "none" || !this.state.rowState[index])
+        return;
+      const rowState = this.state.rowState[index];
+      if (this.table.selection === "single") {
+        if (isToggle && rowState.selected) {
+          rowState.selected = false;
+        } else {
+          this.state.rowState.forEach((s) => s.selected = false);
+          rowState.selected = true;
+        }
+      } else if (this.table.selection === "multiple") {
+        if (isRange && this.state.lastSelectedIndex !== -1 && this.state.lastSelectedIndex !== index) {
+          const start = Math.min(this.state.lastSelectedIndex, index);
+          const end = Math.max(this.state.lastSelectedIndex, index);
+          for (let i = start; i <= end; i++) {
+            if (this.state.rowState[i]) {
+              this.state.rowState[i].selected = true;
+            }
+          }
+        } else if (isToggle) {
+          rowState.selected = !rowState.selected;
+        } else if (clearOthers) {
+          const selectedCount = this.state.rowState.filter(
+            (s) => s.selected
+          ).length;
+          if (selectedCount === 1 && rowState.selected) {
+            rowState.selected = false;
+          } else {
+            this.state.rowState.forEach((s) => s.selected = false);
+            rowState.selected = true;
+          }
+        } else {
+          rowState.selected = true;
+        }
+      }
+      this.state.lastSelectedIndex = rowState.selected ? index : -1;
+      this.updateSelectionData(dispatch);
+    },
+    doSelect(index, event = null, dispatch = true) {
+      if (this.table.selection === "single") {
+        const isAlreadySelected = this.state.rowState[index]?.selected;
+        const shouldToggle = event?.ctrlKey || !event?.shiftKey && !event?.ctrlKey && !event?.metaKey && isAlreadySelected;
+        this._performSelection(index, {
+          isToggle: shouldToggle,
+          dispatch
+        });
+      } else if (this.table.selection === "multiple") {
+        this._performSelection(index, {
+          isRange: event?.shiftKey,
+          isToggle: event?.ctrlKey || event?.metaKey,
+          clearOthers: !event?.shiftKey && !event?.ctrlKey && !event?.metaKey,
+          dispatch
+        });
+      }
+    },
+    /**
+     * Handle row click event - differentiates between checkbox clicks and row clicks
+     * @param {Event} event - The click event
+     * @param {number} index - The row index
+     */
+    handleRowClick(event, index) {
+      if (event.target.matches(
+        'input[type="checkbox"], input, select, textarea, button, a'
+      )) {
+        return;
+      }
+      this.moveCursor(index);
+      this.doSelect(index, event);
+    },
+    /**
+     * Update selection data and dispatch events based on current shadow row state
+     * @param {boolean} dispatch - Whether to dispatch events
+     */
+    updateSelectionData(dispatch = true) {
+      const selectedIndexes = this.selection;
+      if (selectedIndexes.length) {
+        const lastSelectedIndex = selectedIndexes[selectedIndexes.length - 1];
+        this.data = { ...this.rows[lastSelectedIndex] };
+        dispatch && this.dispatch("table-event", {
+          event: "select",
+          table: this.table.id,
+          data: this.data,
+          selectedIndexes
+        });
+      } else {
+        dispatch && this.dispatch("table-event", {
+          event: "deselect",
+          table: this.table.id
+        });
+        this.data = {};
+      }
+    },
+    /**
+     * Handle checkbox change event for x-model binding
+     * @param {number} index - The row index
+     */
+    handleCheckboxChange(index, event) {
+      if (!this.table.selection || this.table.selection === "none" || !this.state.rowState[index])
+        return;
+      const rowState = this.state.rowState[index];
+      if (this.table.selection === "single") {
+        if (rowState.selected) {
+          this.state.rowState.forEach((s, i) => {
+            if (i !== index) s.selected = false;
+          });
+        }
+      } else if (this.table.selection === "multiple") {
+        const newState = event ? event.target.checked : !rowState.selected;
+        rowState.selected = newState;
+        if (newState && event?.shiftKey && this.state.lastSelectedIndex !== -1 && this.state.lastSelectedIndex !== index) {
+          const start = Math.min(this.state.lastSelectedIndex, index);
+          const end = Math.max(this.state.lastSelectedIndex, index);
+          for (let i = start; i <= end; i++) {
+            if (this.state.rowState[i]) {
+              this.state.rowState[i].selected = true;
+            }
+          }
+        }
+      }
+      this.state.lastSelectedIndex = rowState.selected ? index : -1;
+      this.updateSelectionData();
+    },
+    toggleSelect() {
+      const selectedCount = this.state.rowState.filter(
+        (state) => state.selected
+      ).length;
+      const shouldSelectAll = selectedCount < this.rows.length;
+      this.state.rowState.forEach((state) => {
+        state.selected = shouldSelectAll;
+      });
+      this.state.lastSelectedIndex = -1;
+      this.updateSelectionData();
+    },
+    // Progressive loading
+    async loadMore() {
+      if (this.meta.loading || !this.table.progressiveLoad) return;
+      const currentPage = Math.floor(this.rows.length / this.params.size);
+      if (currentPage >= this.state.count) return;
+      this.meta.progressiveLoading = true;
+      this.params.pos = currentPage;
+      try {
+        await this.fetch();
+      } finally {
+        this.meta.progressiveLoading = false;
+      }
+    },
+    // Memory management
+    addObserver(observer) {
+      this.state.observers.add(observer);
+      return () => this.state.observers.delete(observer);
+    },
+    addEventListener(element, event, handler) {
+      const wrappedHandler = handler.bind(this);
+      element.addEventListener(event, wrappedHandler);
+      const listeners = this.state.eventListeners.get(element) || /* @__PURE__ */ new Map();
+      const handlers = listeners.get(event) || /* @__PURE__ */ new Set();
+      handlers.add(wrappedHandler);
+      listeners.set(event, handlers);
+      this.state.eventListeners.set(element, listeners);
+      return () => {
+        element.removeEventListener(event, wrappedHandler);
+        handlers.delete(wrappedHandler);
+        if (handlers.size === 0) listeners.delete(event);
+        if (listeners.size === 0) this.state.eventListeners.delete(element);
+      };
+    },
+    cleanup() {
+      this.state.observers.forEach((observer) => observer.disconnect());
+      this.state.observers.clear();
+      this.state.eventListeners.forEach((listeners, element) => {
+        listeners.forEach((handlers, event) => {
+          handlers.forEach((handler) => {
+            element.removeEventListener(event, handler);
+          });
+        });
+      });
+      this.state.eventListeners.clear();
+      this.state.rowState = [];
+      this.state.lastSelectedIndex = -1;
+    },
+    // Validation rules. Regular functions: validateField hands each rule the grid as `this`,
+    // which is where the captions (and the data a `matches` rule compares with) live.
+    validationRules: {
+      required: function(value) {
+        return value !== null && value !== void 0 && value !== "" || this.form.captions.Required;
+      },
+      email: function(value) {
+        return !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || this.form.captions.InvalidEmail;
+      },
+      minLength: function(value, min) {
+        return !value || value.length >= min || this.form.captions.MinLength(min);
+      },
+      maxLength: function(value, max) {
+        return !value || value.length <= max || this.form.captions.MaxLength(max);
+      },
+      min: function(value, min) {
+        return !value || Number(value) >= min || this.form.captions.MinValue(min);
+      },
+      max: function(value, max) {
+        return !value || Number(value) <= max || this.form.captions.MaxValue(max);
+      },
+      pattern: function(value, pattern) {
+        return !value || new RegExp(pattern).test(value) || this.form.captions.InvalidFormat;
+      },
+      matches: function(value, field) {
+        return value === this.data[field] || this.form.captions.FieldsMatch;
+      }
+      // No "custom" here: validateField runs a page's own function in its own branch below.
+    },
+    getFieldError(fieldName) {
+      if (!this.form?.fields) return null;
+      const field = this.form.fields.find((f) => f.name === fieldName);
+      if (!field?.validation) return null;
+      const error = this.errors?.[fieldName];
+      return error ? String(error) : null;
+    },
+    hasErrors() {
+      if (!this.form?.fields) return false;
+      const validationFields = this.form.fields.filter((f) => f.validation);
+      if (validationFields.length === 0) return false;
+      return validationFields.some((field) => this.errors?.[field.name]);
+    },
+    async validateField(field, value) {
+      if (!field.validation) return true;
+      const errors = [];
+      const asyncValidations = [];
+      for (const [rule, config] of Object.entries(field.validation)) {
+        if (rule === "async") {
+          asyncValidations.push(this.validateFieldAsync(field, value));
+          continue;
+        }
+        if (this.validationRules[rule]) {
+          const ruleConfig = typeof config === "object" ? config.value : config;
+          const message = typeof config === "object" ? config.message : void 0;
+          const result = this.validationRules[rule].call(this, value, ruleConfig);
+          if (result !== true) {
+            errors.push(message || result);
+          }
+          continue;
+        }
+        if (rule === "custom") {
+          const result = config(value);
+          if (result !== true) {
+            errors.push(typeof result === "string" ? result : this.form.captions.InvalidValue);
+          }
+        }
+      }
+      if (errors.length) {
+        this.errors[field.name] = errors.join(", ");
+        return false;
+      }
+      if (asyncValidations.length > 0) {
+        try {
+          const results = await Promise.all(asyncValidations);
+          if (results.some((result) => !result)) {
+            return false;
+          }
+        } catch (error) {
+          this.errors[field.name] = this.form.captions.ValidationFailed;
+          return false;
+        }
+      }
+      delete this.errors[field.name];
+      return true;
+    },
+    async validateFieldAsync(field, value) {
+      if (!field.validation?.async) return true;
+      try {
+        const response = await fetchData(field.validation.async.url, {
+          field: field.name,
+          value
+        });
+        if (!response.valid) {
+          this.errors[field.name] = response.message || this.form.captions.InvalidValue;
+          return false;
+        }
+        delete this.errors[field.name];
+        return true;
+      } catch (error) {
+        this.errors[field.name] = this.form.captions.ValidationFailed;
+        return false;
+      }
+    },
+    async validateForm() {
+      this.errors = {};
+      const validations = this.fields.map(
+        (field) => this.validateField(field, this.data[field.name])
+      );
+      try {
+        const results = await Promise.all(validations);
+        return results.every((result) => result);
+      } catch (error) {
+        return false;
+      }
+    },
+    /**
+     * Open Add form
+     */
+    async addForm() {
+      this.data = {};
+      this.fields.forEach((f) => this.data[f.name] = f.default ?? "");
+      this.errors = {};
+      this.form.oper = "add";
+      const modal = this.activeModal();
+      modal.showModal();
+      const modalBody = modal.querySelector('#modal-body, .modal-body, [class*="body"]') || modal;
+      modalBody?.querySelector("input")?.focus();
+      isFunction(this.form.onShow) && (this.data = await this.form.onShow(
+        this.data,
+        this.form.oper,
+        this.params.filter
+      ));
+      this.syncFormInputs(modal, "add");
+      this.form.snapshot = JSON.stringify(this.data);
+    },
+    /**
+     * Open Edit form
+     */
+    async editForm() {
+      if (!this.selection.length) return;
+      this.errors = {};
+      this.form.oper = "edit";
+      const modal = this.activeModal();
+      modal.showModal();
+      const modalBody = modal.querySelector('#modal-body, .modal-body, [class*="body"]') || modal;
+      modalBody?.querySelector("input")?.focus();
+      this.fields.forEach((f) => {
+        f.type == "date" && (this.data[f.name] = (0, import_dayjs.default)(this.data[f.name]).format("YYYY-MM-DD"));
+        f.type == "datetime-local" && (this.data[f.name] = (0, import_dayjs.default)(this.data[f.name]).format(
+          "YYYY-MM-DDTHH:mm"
+        ));
+      });
+      isFunction(this.form.onShow) && (this.data = await this.form.onShow(
+        this.data,
+        this.form.oper,
+        this.params.filter
+      ));
+      this.syncFormInputs(modal, "edit");
+      this.form.snapshot = JSON.stringify(this.data);
+    },
+    /**
+     * Open Delete dialog
+     */
+    deleteDialog() {
+      if (!this.selection.length) return;
+      const pk = this.pk();
+      const delDisplay = isFunction(this.form.deleteDisplay) ? this.form.deleteDisplay(this.data) : Object.values(pk).join(", ");
+      const { Delete, ConfirmDelete } = this.form.captions;
+      this.confirmPopup(Delete, `${ConfirmDelete} ${delDisplay}`, () => {
+        this.form.oper = "del";
+        this.validate();
+      });
+    },
+    /** A confirm popup in the grid's own words. onOk runs once the popup has closed. */
+    confirmPopup(title, message, onOk) {
+      showPopup({
+        title,
+        message,
+        type: "confirm",
+        buttons: [
+          {
+            title: "Ok",
+            type: "ok",
+            onclick() {
+              this.close();
+              onOk();
+            }
+          },
+          {
+            title: this.form.captions.Cancel,
+            type: "cancel",
+            onclick() {
+              this.close();
+            }
+          }
+        ]
+      });
+    },
+    /**
+     * The modal element hosting the current add/edit form.
+     * Form fields must be looked up *inside* it: several grids can be rendered on
+     * one page, so a global query would hit another table's form.
+     */
+    activeModal() {
+      const modalId = this.form.oper === "add" && this.form.addFormModal ? this.form.addFormModal : this.form.oper === "edit" && this.form.editFormModal ? this.form.editFormModal : null;
+      return modalId ? document.getElementById(modalId) : this.formModal;
+    },
+    closeForm() {
+      this.activeModal()?.close();
+    },
+    /** Esc: a form nothing was typed into closes at once; typed input is asked about first. */
+    cancelForm() {
+      if (JSON.stringify(this.data) === this.form.snapshot) return this.closeForm();
+      const { Discard, DiscardMessage } = this.form.captions;
+      this.confirmPopup(Discard, DiscardMessage, () => this.closeForm());
+    },
+    /** Puts the cursor on the first field an error names, so the message is not missed. */
+    focusFirstError() {
+      const name = Object.keys(this.errors)[0];
+      this.activeModal()?.querySelector(`[name="form_${name}"]`)?.focus();
+    },
+    /**
+     * Apply data-driven state to the rendered form: initOptions for select/autocomplete,
+     * and checkbox checked state (Alpine does not sync it through x-model). Shared by add/edit.
+     */
+    syncFormInputs(modal, oper) {
+      this.fields.filter(
+        (e) => e.type?.match(/select|autocomplete/) && isFunction(e.initOptions)
+      ).forEach((e) => e.initOptions(this.data, oper));
+      this.fields.filter((e) => e.type == "checkbox").forEach((e) => {
+        const checkbox = modal.querySelector(`[name="form_${e.name}"]`);
+        if (checkbox) checkbox.checked = Boolean(this.data[e.name]);
+      });
+    },
+    /**
+     * Validate data before submission
+     */
+    async validate() {
+      if (this.meta.saving) return;
+      this.meta.saving = true;
+      try {
+        if (this.form.oper !== "del" && !await this.validateForm()) {
+          this.focusFirstError();
+          return;
+        }
+        let requestData = null;
+        const hasFileField = this.fields.some((field) => field.type === "file");
+        isFunction(this.form.preSubmit) && (this.data = await this.form.preSubmit(this.data, this.form.oper));
+        if (hasFileField) {
+          let formData = new FormData();
+          this.fields.filter((f) => !f.virtual).forEach((field) => {
+            if (field.type === "file") {
+              let files = Array.isArray(this.data[field.name]) ? this.data[field.name] : [this.data[field.name]];
+              files.forEach((file, i) => {
+                formData.append(
+                  field.name + (files.length > 1 ? "#" + i : ""),
+                  file,
+                  file.name
+                );
+              });
+            } else {
+              let value = isFunction(field.encoder) ? field.encoder(this.data[field.name], field.name, this.data) : this.data[field.name] ?? "";
+              formData.append(`data[${field.name}]`, value);
+            }
+          });
+          formData.append("oper", this.form.oper);
+          requestData = formData;
+        } else {
+          let dataObject = {};
+          this.fields.filter((f) => !f.virtual).forEach((field) => {
+            let value = isFunction(field.encoder) ? field.encoder(this.data[field.name], field.name, this.data) : this.data[field.name] ?? "";
+            dataObject[field.name] = value;
+          });
+          requestData = {
+            oper: this.form.oper,
+            data: dataObject,
+            csrf: this.form?.csrf
+          };
+        }
+        const response = await fetchData(
+          this.form.url,
+          requestData,
+          !hasFileField,
+          this.form?.csrf
+        );
+        let idx = this.selection[0];
+        let row = response;
+        this.fields.filter((e) => e.decoder).forEach((f) => {
+          row[f.name] = f.decoder(row[f.name], f.name, row);
+        });
+        document.querySelectorAll("#" + this.form.id + ' [type="file"]').forEach((el) => el.value = "");
+        switch (this.form.oper) {
+          case "add":
+            this.rows.unshift(row);
+            this.state.rowState.unshift({ selected: false });
+            if (this.selection.length) {
+              this.data = { ...this.rows[this.selection[0]] };
+            }
+            isFunction(this.form.onSubmitted) && await this.form.onSubmitted(row, this.form.oper);
+            this.state.total++;
+            this.syncPaging();
+            if (this.form.continousInsert) {
+              this.addForm();
+              return;
+            }
+            break;
+          case "edit":
+            this.rows[idx] = row;
+            this.data = { ...row };
+            isFunction(this.form.onSubmitted) && (this.data = await this.form.onSubmitted(row, this.form.oper));
+            break;
+          case "del":
+            this.rows.splice(idx, 1);
+            this.state.rowState.splice(idx, 1);
+            const remainingSelections = this.selection;
+            if (remainingSelections.length > 0) {
+              this.data = { ...this.rows[remainingSelections[0]] };
+            } else {
+              this.data = {};
+            }
+            this.state.total--;
+            this.syncPaging();
+            break;
+          default:
+            break;
+        }
+        this.closeForm();
+      } catch (err) {
+        const errorObj = typeof err === "object" && err !== null ? err : { message: err, errors: null };
+        const message = errorObj.message || err || this.form.captions.AnErrorOccurred;
+        if (errorObj.errors && typeof errorObj.errors === "object") {
+          this.errors = errorObj.errors;
+        } else {
+          this.errors = {};
+        }
+        const shownInline = Object.keys(this.errors).some(
+          (name) => (this.form.fields ?? this.fields).some((field) => field.name === name)
+        );
+        if (typeof message === "string" && !shownInline) {
+          showPopup({ message, type: "error" });
+        }
+        this.focusFirstError();
+      } finally {
+        this.meta.saving = false;
+      }
+    },
+    // Uploader
+    deleteUrl: "",
+    uploadUrl: "",
+    downloadUrl: "",
+    fileUpload: null,
+    uploadProcess(description, callback, other) {
+      if (!this.uploadUrl) {
+        popupError("Uploader is not initialized");
+        return;
+      }
+      this.fileUpload.click();
+      this.fileUpload.setAttribute("data-description", description);
+      this.fileUpload.setAttribute("data-callback", callback);
+      if (other) this.fileUpload.setAttribute("data-other", other);
+    },
+    /**
+     * Persist the current form data immediately (used by upload/delete auto-save in edit mode).
+     * Sends the same request shape as validate() so the server sees oper + csrf.
+     */
+    async autoSave() {
+      if (this.form.oper !== "edit") return;
+      const dataObject = {};
+      this.fields.filter((f) => !f.virtual).forEach((field) => {
+        dataObject[field.name] = isFunction(field.encoder) ? field.encoder(this.data[field.name], field.name, this.data) : this.data[field.name] ?? "";
+      });
+      try {
+        const row = await fetchData(
+          this.form.url,
+          { oper: this.form.oper, data: dataObject, csrf: this.form?.csrf },
+          true,
+          this.form?.csrf
+        );
+        const idx = this.selection[0];
+        if (idx != null && this.rows[idx]) {
+          this.fields.filter((e) => e.decoder).forEach((f) => {
+            row[f.name] = f.decoder(row[f.name], f.name, row);
+          });
+          this.rows[idx] = row;
+          this.data = { ...row };
+        }
+      } catch (err) {
+        popupError(err?.message || err);
+      }
+    },
+    UploadCallback(data, section) {
+      this.data[section] = data;
+      if (this.form.oper === "edit") this.autoSave();
+      this.fileUpload.value = null;
+    },
+    DeleteFile(section) {
+      if (!this.deleteUrl) {
+        popupError("Uploader is not initialized");
+        return;
+      }
+      const secVal = this.data[section];
+      secVal.downloadkey && popupDialog("Delete file", `Delete file "${secVal.name}"?`, async () => {
+        try {
+          await fetchData(
+            this.deleteUrl,
+            { downloadkey: secVal.downloadkey },
+            true,
+            this.form?.csrf
+          );
+        } catch (err) {
+          popupError(err?.message || err);
+          return;
+        }
+        this.data[section] = {};
+        if (this.form.oper === "edit") await this.autoSave();
+      });
+    },
+    initUploader(uploadUrl, deleteUrl, downloadUrl, accept) {
+      this.uploadUrl = uploadUrl;
+      this.deleteUrl = deleteUrl;
+      this.downloadUrl = downloadUrl;
+      const fileUpload = document.createElement("input");
+      fileUpload.setAttribute("type", "file");
+      fileUpload.setAttribute("id", "fileUpload" + secureRandom(3));
+      fileUpload.setAttribute("accept", accept);
+      fileUpload.setAttribute("class", "hidden");
+      fileUpload.addEventListener("change", () => {
+        const selectedFile = fileUpload.files[0];
+        if (selectedFile) {
+          const callback = fileUpload.getAttribute("data-callback");
+          const description = fileUpload.getAttribute("data-description");
+          const other = fileUpload.getAttribute("data-other");
+          const formData = new FormData();
+          formData.append("description", description);
+          formData.append("file", selectedFile);
+          fetchData(uploadUrl, formData, false).then((data) => this[callback](data, other)).catch((err) => popupError(err));
+        }
+      });
+      document.body.append(fileUpload);
+      this.fileUpload = fileUpload;
+    },
+    /**
+     * Setter for table footer. This method will search an element which
+     * has `name` property = `prop`, and set `value` property with `newValue`.
+     */
+    setFooterVal(prop, newValue) {
+      this.table.footerData?.forEach((row) => {
+        row.every((item) => {
+          if (item.name === prop) {
+            item.value = newValue;
+            return false;
+          }
+          return true;
+        });
+      });
+    },
+    // Export: CSV, JSON, XLS-as-HTML. Ported from the PHP fork; the toolbar
+    // dropdown wiring (table.exportable, table.functions overrides) lands
+    // with the neutral templates in phase 2.
+    saveCsv() {
+      const csv = toCsv(this.titles, this.cols, this.rows);
+      const blob = new Blob([csv], { type: "text/plain;charset=utf-8" });
+      saveAs(blob, (this.form.object || "Data") + ".csv");
+    },
+    getSelectedData() {
+      return this.selection.map((idx) => this.rows[idx]);
+    },
+    saveJson() {
+      const data = toJson(this.titles, this.cols, this.rows);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+      saveAs(blob, (this.form.object || "Data") + ".json");
+    },
+    saveCsvSelected() {
+      const selectedRows = this.getSelectedData();
+      if (!selectedRows.length) return;
+      const csv = toCsv(this.titles, this.cols, selectedRows);
+      const blob = new Blob([csv], { type: "text/plain;charset=utf-8" });
+      saveAs(blob, (this.form.object || "Data") + "_selected.csv");
+    },
+    saveExcel() {
+      const selected = this.getSelectedData();
+      const rows = selected.length ? selected : this.rows;
+      const html = toXlsHtml(this.titles, this.cols, rows);
+      const blob = new Blob([html], { type: "application/vnd.ms-excel" });
+      saveAs(blob, (this.form.object || "Data") + ".xls");
+    },
+    /**
+     * Event handler for "table-event" event
+     * @param {object} event - event object
+     */
+    eventHandler(event) {
+      if (event.table === this.table.id) {
+        this.table.eventHandler?.(event.event, event.data);
+      }
+      if (event.table === this.table.masterId && isFunction(this.table.masterChanged)) {
+        this.params.limit = event.event === "select" ? this.table.masterChanged(event.data) : this.table.limit;
+        this.fetch();
+      }
+    },
+    valueChange(event) {
+      if (event.table === this.table.id) {
+        this.watcher(event.field).forEach(
+          (f) => isFunction(f.triggerChange) && f.triggerChange(this.data)
+        );
+      }
+    },
+    // Scroll management
+    moveCursor(index, scrollBehavior = "smooth") {
+      if (index < 0 || index >= this.rows.length) return;
+      this.state.cursorIndex = index;
+      const container = document.getElementById(this.table.containerId);
+      const row = container?.querySelector(`tr[data-index="${index}"]`);
+      if (container && row) {
+        const containerRect = container.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        if (rowRect.top < containerRect.top || rowRect.bottom > containerRect.bottom) {
+          row.scrollIntoView({ behavior: scrollBehavior, block: "nearest" });
+        }
+        row.focus({ preventScroll: true });
+      }
+    },
+    handleKeyboardShortcut(event) {
+      const container = document.getElementById(this.table.containerId);
+      if (!container) return;
+      switch (event.code) {
+        case "Space":
+          if (this.state.cursorIndex >= 0) {
+            this.doSelect(this.state.cursorIndex, event);
+            event.preventDefault();
+          } else if (container.getAttribute("data-near-bottom") === "true" && this.table.progressiveLoad && this.rows.length < this.state.total) {
+            this.loadMore();
+            event.preventDefault();
+          }
+          break;
+        case "ArrowUp":
+          this.moveCursor(Math.max(0, this.state.cursorIndex - 1));
+          event.preventDefault();
+          break;
+        case "ArrowDown":
+          this.moveCursor(
+            Math.min(this.rows.length - 1, this.state.cursorIndex + 1)
+          );
+          event.preventDefault();
+          break;
+        case "PageUp":
+          const pageUpIndex = Math.max(
+            0,
+            this.state.cursorIndex - Math.floor(container.clientHeight / 48)
+          );
+          this.moveCursor(pageUpIndex);
+          event.preventDefault();
+          break;
+        case "PageDown":
+          const pageDownIndex = Math.min(
+            this.rows.length - 1,
+            this.state.cursorIndex + Math.floor(container.clientHeight / 48)
+          );
+          this.moveCursor(pageDownIndex);
+          event.preventDefault();
+          break;
+        case "Home":
+          if (event.ctrlKey || event.metaKey) {
+            this.scrollToTop();
+            this.moveCursor(0, "auto");
+            event.preventDefault();
+          }
+          break;
+        case "End":
+          if (event.ctrlKey || event.metaKey) {
+            this.moveCursor(this.rows.length - 1, "auto");
+            event.preventDefault();
+          }
+          break;
+        case "KeyA":
+          if ((event.ctrlKey || event.metaKey) && this.table.selection === "multiple") {
+            this.toggleSelect();
+            event.preventDefault();
+          }
+          break;
+      }
+    },
+    scrollToTop() {
+      const container = document.getElementById(this.table.containerId);
+      if (container) {
+        container.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+  };
+}
+export {
+  FFTable
+};

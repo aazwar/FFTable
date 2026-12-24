@@ -1,6 +1,6 @@
 {
   "name": "fftable",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "CRUD table kit for Alpine and Tailwind — server-side processing, modal forms, validation, uploads, master-detail.",
   "license": "MIT",
   "type": "module",
