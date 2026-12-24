@@ -5,18 +5,10 @@ import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localPage, pageFromResponse } from "./fetching.js";
 import { toCsv, toJson, toXlsHtml } from "./exporting.js";
+import { escapeHtml, ffOptions, isFunction, secureRandom } from "./util.js";
 
-// Using utility functions from util.js
-// The following functions are imported from util.js:
-// - secureRandom: For generating random IDs
-// - fetchData: For making API requests
-// - deepEqual: For deep object comparison
-// - isFunction: For checking if a value is a function
-// - functioning: For handling function or constant values
-// - valuing: For evaluating function or constant values
-// - alpining: For Alpine.js classes
-// - deepAssign: For merging objects
-// - ffOptions: For parsing option strings
+// Still consumed from the framework runtime, replaced in later phase-1
+// slices: fetchData, saveAs, showPopup/popupError/popupDialog, dayjs, LOCALE.
 
 // Main FFTable function
 /**
