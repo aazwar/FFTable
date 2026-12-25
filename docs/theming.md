@@ -55,9 +55,9 @@ It contains exactly the utilities the template uses plus the token values, so yo
 ```css
 /* your stylesheet */
 @import "tailwindcss";
-@source "../node_modules/fftable/src/templates/table.html";
-@source "../node_modules/fftable/src/js/*.js";
-@import "../node_modules/fftable/src/css/preset.css";
+@source "../node_modules/@aazwar/fftable/src/templates/table.html";
+@source "../node_modules/@aazwar/fftable/src/js/*.js";
+@import "../node_modules/@aazwar/fftable/src/css/preset.css";
 ```
 
 This is what the demo's `tailwind.html` proves — same markup, compiled by the consumer, zero `!important` fights with a shipped theme.

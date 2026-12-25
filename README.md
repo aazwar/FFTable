@@ -28,7 +28,11 @@ Most grid libraries build their DOM in JavaScript, which makes the markup hard t
 
 ## Quick start
 
-Grab `fftable.css`, `fftable.min.js` and `vendor/alpine.min.js` from the [latest release](../../releases) (an npm package is planned), then:
+```sh
+npm install @aazwar/fftable
+```
+
+Or grab `fftable.css`, `fftable.min.js` and `vendor/alpine.min.js` from the [latest release](../../releases), then:
 
 ```html
 <!doctype html>
