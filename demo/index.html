@@ -6,9 +6,13 @@
     <link rel="stylesheet" href="../dist/fftable.css" />
     <script src="../dist/fftable.min.js"></script>
     <script defer src="../dist/vendor/alpine.min.js"></script>
+    <style>
+        body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+        .page { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    </style>
 </head>
-<body class="p-8 bg-neutral-50 min-h-screen">
-    <div x-data="demo()" class="max-w-3xl mx-auto">
+<body class="bg-neutral-50 min-h-screen">
+    <div x-data="demo()" class="page">
         <h1 class="text-lg font-bold mb-4">FFTable — smoke demo (local data mode)</h1>
 
         <!-- the real grid template, injected by the bundle into [data-fftable] -->
@@ -47,6 +51,5 @@
             });
         }
     </script>
-  </div>
 </body>
 </html>
