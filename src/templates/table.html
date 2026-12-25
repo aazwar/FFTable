@@ -477,11 +477,22 @@
                                             class="max-w-xs px-3 text-sm truncate border-b border-ff-border lg:text-base"
                                             role="cell"
                                             :title="row[col] && (typeof row[col] === 'string' || typeof row[col] === 'number') && row[col].toString().length > 20 ? row[col] : null"
+                                        x-on:dblclick="startInlineEdit?.(idx, col, row)"
                                         >
-                                            <template x-if="!fprop(col)?.raw">
+                                            <template x-if="state.editingCell && state.editingCell.key === idx + ':' + col">
+                                                <div class="w-full">
+                                                    <template x-if="fprop(col)?.type === 'textarea'">
+                                                        <textarea data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, idx, col, row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, idx, col, row)"></textarea>
+                                                    </template>
+                                                    <template x-if="fprop(col)?.type !== 'textarea'">
+                                                        <input data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-bind:type="['number', 'email', 'date'].includes(fprop(col)?.type) ? fprop(col).type : 'text'" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, idx, col, row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, idx, col, row)" />
+                                                    </template>
+                                                </div>
+                                            </template>
+                                            <template x-if="!(state.editingCell && state.editingCell.key === idx + ':' + col) && !fprop(col)?.raw">
                                                 <div x-text="valuing(table.formatter[col], row[col], col, row)"></div>
                                             </template>
-                                            <template x-if="fprop(col)?.raw">
+                                            <template x-if="!(state.editingCell && state.editingCell.key === idx + ':' + col) && fprop(col)?.raw">
                                                 <div x-html="valuing(table.formatter[col], row[col], col, row)"></div>
                                             </template>
                                         </td>

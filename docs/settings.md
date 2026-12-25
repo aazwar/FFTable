@@ -73,6 +73,7 @@ Each entry of `fields` is one column:
 | `decoder` / `encoder` | value transforms around load/save, `(value, name, row) => value` |
 | `order` | explicit column order |
 | `queryPrefix` | namespace for nested wire columns (`"user"` → `user.name`) |
+| `inline` | `true` enables double-click inline editing of this cell (Pro); text/number/email/date/textarea types. Commits on Enter or blur, cancels on Escape; server grids post the §4 CRUD shape with a partial `data` |
 
 ## Filter and search semantics
 

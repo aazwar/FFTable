@@ -50,3 +50,13 @@ test("tr delegates its class to the rowClasses() component method", () => {
     assert.equal(line.trim(), 'x-bind:class="rowClasses(idx, row)"');
     assert.ok(!table.includes("rowClass?.("));
 });
+
+test("inline edit seam: dblclick hook + editor gated on state.editingCell", () => {
+    // the td delegates to an optional startInlineEdit hook (Pro provides it;
+    // core-only installs render dead markup that never matches)
+    assert.ok(table.includes('x-on:dblclick="startInlineEdit?.(idx, col, row)"'));
+    assert.ok(table.includes("state.editingCell && state.editingCell.key === idx + ':' + col"));
+    // editor inputs commit/cancel through optional hooks too
+    assert.ok(table.includes("commitInlineEdit?.($event.target"));
+    assert.ok(table.includes("cancelInlineEdit?.()"));
+});

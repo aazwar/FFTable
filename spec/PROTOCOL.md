@@ -166,6 +166,10 @@ Which columns identify a row is app configuration (`form.pk`): one name, or
 several split by space/pipe/comma for composite keys. The adapter derives the
 row from the PK columns inside `data`; a `del` ignores the rest.
 
+Inline cell edits (Pro) post the same shape with a **partial** `data` — the PK
+columns plus only the changed field. Servers that read known fields from
+`data` need no changes; treat absent keys as unchanged.
+
 ### 4.1 Validation failure
 
 ```jsonc

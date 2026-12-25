@@ -28,6 +28,12 @@ window.showPopup = showPopup;
 function injectTemplates() {
     for (const el of document.querySelectorAll("[data-fftable]")) {
         el.innerHTML = tableHtml;
+        // the template's scroll container takes over the placeholder's id via
+        // x-bind — strip it here so the document never carries it twice
+        // (querySelector('#id') must reach the live grid, not the shell).
+        if (el.id) {
+            el.removeAttribute("id");
+        }
     }
 }
 if (document.readyState === "loading") {
