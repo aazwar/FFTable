@@ -1733,7 +1733,7 @@ export function FFTable(settings) {
     // with the neutral templates in phase 2.
     saveCsv() {
       const csv = toCsv(this.titles, this.cols, this.rows);
-      const blob = new Blob([csv], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       saveAs(blob, (this.form.object || "Data") + ".csv");
     },
 
@@ -1751,7 +1751,7 @@ export function FFTable(settings) {
       const selectedRows = this.getSelectedData();
       if (!selectedRows.length) return;
       const csv = toCsv(this.titles, this.cols, selectedRows);
-      const blob = new Blob([csv], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       saveAs(blob, (this.form.object || "Data") + "_selected.csv");
     },
 

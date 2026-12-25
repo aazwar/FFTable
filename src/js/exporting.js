@@ -1,23 +1,38 @@
 // @ts-check
 
 /**
- * Rows exported as CSV. Cells are escaped by JSON.stringify, so commas,
- * quotes, and newlines inside values stay inside their quotes. Note the two
- * inherited quirks, pinned by tests: null becomes the literal text "null",
- * undefined becomes an empty field.
- * Verbatim from the PHP fork (saveCsv / saveCsvSelected).
+ * Rows exported as CSV, as a UTF-8 document with a leading BOM so Excel
+ * detects the encoding. Cells are CSV-escaped (quoted, quotes doubled), not
+ * JSON-escaped: Excel and Google Sheets read "" but not \" — the JSON form
+ * shifted every following column as soon as a value contained a quote.
+ * String cells that look like formulas (= + @) get a leading apostrophe so
+ * Excel shows them as text; numbers are untouched, so negatives stay
+ * numeric. Two quirks inherited from the PHP fork, pinned by tests: null
+ * becomes the unquoted literal null, undefined becomes an empty field.
+ * Ported from the PHP fork (saveCsv / saveCsvSelected); escaping and BOM
+ * deliberately diverge from the fork for Excel compatibility.
  * @param {string[]} titles - column captions
  * @param {string[]} cols - column keys into each row
  * @param {Record<string, any>[]} rows
  * @returns {string} the CSV document
  */
 export function toCsv(titles, cols, rows) {
-    const header = titles.map((e) => JSON.stringify(e)).join(",");
+    const cell = (/** @type {any} */ v) => {
+        if (v === undefined) return "";
+        if (v === null) return "null";
+        if (typeof v === "string") {
+            if (/^[=+@]/.test(v)) v = "'" + v;
+            return '"' + v.replace(/"/g, '""') + '"';
+        }
+        if (typeof v === "number" || typeof v === "boolean") return String(v);
+        return '"' + JSON.stringify(v).replace(/"/g, '""') + '"';
+    };
+    const header = titles.map(cell).join(",");
     const lines = rows.map((row) => {
-        const values = cols.map((col) => row[col]);
-        return values.map((v) => JSON.stringify(v)).join(",");
+        const values = cols.map((col) => cell(row[col]));
+        return values.join(",");
     });
-    return header + "\n" + lines.join("\n");
+    return "\uFEFF" + header + "\n" + lines.join("\n");
 }
 
 /**
@@ -43,35 +58,37 @@ export function toJson(titles, cols, rows) {
 /**
  * Rows exported as an HTML table — the classic .xls-as-HTML trick Excel
  * opens without any library. Values are HTML-escaped (&, <, >); null and
- * undefined become empty cells.
- * Verbatim from the PHP fork (saveExcel).
+ * undefined become empty cells. The document starts with a UTF-8 BOM so
+ * Excel detects the charset (bare HTML made it guess ANSI).
+ * Structure verbatim from the PHP fork (saveExcel).
  * @param {string[]} titles - column captions
  * @param {string[]} cols - column keys into each row
  * @param {Record<string, any>[]} rows
  * @returns {string} the HTML table document
  */
 export function toXlsHtml(titles, cols, rows) {
-    let html = "<table><thead><tr>";
+    const parts = ["\uFEFF<table><thead><tr>"];
     titles.forEach((t) => {
-        html += "<th>" + t + "</th>";
+        parts.push("<th>" + t + "</th>");
     });
-    html += "</tr></thead><tbody>";
+    parts.push("</tr></thead><tbody>");
     rows.forEach((row) => {
-        html += "<tr>";
+        parts.push("<tr>");
         cols.forEach((col) => {
             const val = row[col];
-            html +=
+            parts.push(
                 "<td>" +
-                (val != null
-                    ? String(val)
-                          .replace(/&/g, "&amp;")
-                          .replace(/</g, "&lt;")
-                          .replace(/>/g, "&gt;")
-                    : "") +
-                "</td>";
+                    (val != null
+                        ? String(val)
+                              .replace(/&/g, "&amp;")
+                              .replace(/</g, "&lt;")
+                              .replace(/>/g, "&gt;")
+                        : "") +
+                    "</td>",
+            );
         });
-        html += "</tr>";
+        parts.push("</tr>");
     });
-    html += "</tbody></table>";
-    return html;
+    parts.push("</tbody></table>");
+    return parts.join("");
 }
