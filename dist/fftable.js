@@ -1333,9 +1333,9 @@ function FFTable(settings) {
      * @returns {string}
      */
     rowClasses(idx, row) {
-      const base = this.state.rowState[idx]?.selected ? "bg-ff-accent-soft border-table-selected" : "bg-white border-ff-border";
       const rc = this.table.rowClass;
       const extra = typeof rc === "function" ? String(rc(idx, row) ?? "") : String(rc ?? "");
+      const base = this.state.rowState[idx]?.selected ? "bg-ff-accent-soft border-table-selected" : extra ? "border-ff-border" : "bg-white border-ff-border";
       return extra ? `${base} ${extra}` : base;
     },
     fprop(col) {

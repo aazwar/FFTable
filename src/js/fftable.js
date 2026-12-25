@@ -620,15 +620,19 @@ export function FFTable(settings) {
      * @returns {string}
      */
     rowClasses(idx, row) {
-        const base = this.state.rowState[idx]?.selected
-            ? "bg-ff-accent-soft border-table-selected"
-            : "bg-white border-ff-border";
         // rowClass is a static string or a function of (idx, row); valuing()
         // would return the row index for non-functions, so handle it here.
         const rc = this.table.rowClass;
         const extra = typeof rc === "function"
             ? String(rc(idx, row) ?? "")
             : String(rc ?? "");
+        // when rowClass supplies a background it wins over bg-white
+        // (merge-base intent); selected rows always keep the accent.
+        const base = this.state.rowState[idx]?.selected
+            ? "bg-ff-accent-soft border-table-selected"
+            : extra
+              ? "border-ff-border"
+              : "bg-white border-ff-border";
         return extra ? `${base} ${extra}` : base;
     },
 

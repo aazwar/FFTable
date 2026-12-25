@@ -72,14 +72,14 @@ test("rowClasses: base by selection, rowClass result appended once", () => {
     assert.equal(c.rowClasses(1, {}), "bg-ff-accent-soft border-table-selected");
 
     c.table.rowClass = (idx) => (idx === 0 ? "bg-red-50" : "");
-    assert.equal(c.rowClasses(0, {}), "bg-white border-ff-border bg-red-50");
+    assert.equal(c.rowClasses(0, {}), "border-ff-border bg-red-50"); // rowClass background wins over bg-white
     assert.equal(c.rowClasses(1, {}), "bg-ff-accent-soft border-table-selected");
 
     c.table.rowClass = undefined; // no rowClass at all
     assert.equal(c.rowClasses(0, {}), "bg-white border-ff-border");
 
-    c.table.rowClass = "italic"; // static string applies as-is
-    assert.equal(c.rowClasses(0, {}), "bg-white border-ff-border italic");
+    c.table.rowClass = "italic"; // static string applies as-is, wins over bg-white
+    assert.equal(c.rowClasses(0, {}), "border-ff-border italic");
     assert.equal(c.rowClasses(1, {}), "bg-ff-accent-soft border-table-selected italic");
 });
 
