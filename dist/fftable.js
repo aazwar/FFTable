@@ -1357,7 +1357,14 @@ function FFTable(settings) {
       }
       window.addEventListener("pagehide", () => this.cleanup());
       if (!this.table.deferLoading) {
-        this.fetch();
+        queueMicrotask(() => {
+          const root = [...document.querySelectorAll("[data-fftable]")].find((el) => {
+            const p = window.Alpine && window.Alpine.$data(el);
+            return p && p.meta && p.table && p.table.containerId === this.table.containerId;
+          });
+          const proxy = root ? window.Alpine.$data(root) : this;
+          proxy.fetch();
+        });
       }
       if (this.rows.length > 0) {
         this.state.cursorIndex = 0;

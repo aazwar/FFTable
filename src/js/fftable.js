@@ -335,9 +335,20 @@ export function FFTable(settings) {
       // Chrome throttles it.
       window.addEventListener("pagehide", () => this.cleanup());
 
-      // 12. Initial data fetch
+      // 12. Initial data fetch.
+      // Alpine may run init() outside the mounted reactive scope; the async
+      // fetch continuation then mutates a non-reactive `this` and the grid
+      // never repaints (skeleton stays forever). Defer one microtask and
+      // route the first fetch through the mounted component proxy instead.
       if (!this.table.deferLoading) {
-        this.fetch();
+        queueMicrotask(() => {
+          const root = [...document.querySelectorAll("[data-fftable]")].find((el) => {
+            const p = window.Alpine && window.Alpine.$data(el);
+            return p && p.meta && p.table && p.table.containerId === this.table.containerId;
+          });
+          const proxy = root ? window.Alpine.$data(root) : this;
+          proxy.fetch();
+        });
       }
 
       // 13. Set initial cursor position
