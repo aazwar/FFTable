@@ -73,6 +73,7 @@ Each entry of `fields` is one column:
 | `sortable` | `false` disables sorting this column |
 | `visible` | `false` starts the column hidden |
 | `hidden` | `true` keeps the column out of the table but available to forms and formatters |
+| `pin` | `"left"` or `"right"` — freeze the column at that edge; pinned columns sort into a contiguous run there (order within the run follows `order`), `order` itself is never mutated; needs widths, which are captured automatically |
 | `decoder` / `encoder` | value transforms around load/save, `(value, name, row) => value` |
 | `order` | explicit column order |
 | `queryPrefix` | namespace for nested wire columns (`"user"` → `user.name`) |

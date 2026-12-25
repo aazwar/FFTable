@@ -534,6 +534,7 @@ export function FFTable(settings) {
      * Setup after FFTable construction
      */
     afterConstruct() {
+      this.capturePinWidths();
       let modal = document.getElementById(this.form.modalId);
       if (modal) {
         // this.formModal = new Modal(modal, { placement: 'center-center' });
@@ -848,10 +849,16 @@ export function FFTable(settings) {
     buildCols() {
       const visible = this.fields
         .filter((e) => e.visible && !e.hidden)
-        .toSorted((a, b) => a.order - b.order);
+        // pin is a sort band: lefts first, then the rest, then rights — pinned
+        // columns end up contiguous at the edges without mutating order
+        .toSorted((a, b) => this.pinBand(a) - this.pinBand(b) || a.order - b.order);
       this.cols = visible.map((e) => e.name);
       this.titles = visible.map((e) => e.title);
       this.pruneSort();
+    },
+
+    pinBand(e) {
+      return e.pin === "left" ? 0 : e.pin === "right" ? 2 : 1;
     },
 
     pruneSort() {
@@ -864,7 +871,9 @@ export function FFTable(settings) {
       // comparator is a no-op sort otherwise
       return this.fields
         .filter((e) => !e.hidden)
-        .toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        .toSorted(
+          (a, b) => this.pinBand(a) - this.pinBand(b) || (a.order ?? 0) - (b.order ?? 0),
+        );
     },
 
     toggleColumn(name) {
@@ -906,6 +915,12 @@ export function FFTable(settings) {
             this.colWidths[name] = Number(width);
           }
         }
+        for (const [name, side] of Object.entries(saved.pins ?? {})) {
+          const field = this.fields.find((e) => e.name === name);
+          if (field && !field.hidden && (side === "left" || side === "right")) {
+            field.pin = side;
+          }
+        }
       } catch {
         // corrupted entry behaves like no saved layout
       }
@@ -914,10 +929,14 @@ export function FFTable(settings) {
     saveLayout() {
       if (!this.table.stateKey) return;
       const hidden = this.fields.filter((e) => !e.hidden && !e.visible).map((e) => e.name);
+      const pins = {};
+      for (const e of this.fields) {
+        if (!e.hidden && e.pin) pins[e.name] = e.pin;
+      }
       try {
         localStorage.setItem(
           "fftable.layout." + this.table.stateKey,
-          JSON.stringify({ v: 1, widths: this.colWidths, hidden }),
+          JSON.stringify({ v: 1, widths: this.colWidths, hidden, pins }),
         );
       } catch {
         // quota exceeded: layout just does not persist
@@ -932,6 +951,14 @@ export function FFTable(settings) {
         .forEach((th) => {
           if (th.offsetWidth > 0) this.colWidths[th.dataset.col] = th.offsetWidth;
         });
+    },
+
+    // pinned columns need px widths; called from afterConstruct, where the DOM
+    // is already rendered ($nextTick in the template)
+    capturePinWidths() {
+      if ((this.hasLeftPin || this.hasRightPin) && !Object.keys(this.colWidths).length) {
+        this.captureWidths();
+      }
     },
 
     startColumnResize(event, col) {
@@ -963,6 +990,70 @@ export function FFTable(settings) {
     resetColumnWidth(col) {
       delete this.colWidths[col];
       this.saveLayout();
+    },
+
+    // ---- pinned columns ----------------------------------------------------
+    // sticky cells need contiguous runs at the edges: pin is applied as a sort
+    // band in buildCols, so offsets just sum the widths inside the run.
+
+    get selectionColumn() {
+      return !!(this.table.selection?.match(/single|multiple/) && this.table.selectionCheckbox);
+    },
+
+    get hasLeftPin() {
+      return this.cols.some((c) => this.pinSide(c) === "left");
+    },
+
+    get hasRightPin() {
+      return this.cols.some((c) => this.pinSide(c) === "right");
+    },
+
+    pinSide(col) {
+      if (col === "__selection") return this.hasLeftPin ? "left" : "";
+      return this.fields.find((e) => e.name === col)?.pin || "";
+    },
+
+    cyclePin(field) {
+      field.pin = field.pin === "left" ? "right" : field.pin === "right" ? "" : "left";
+      this.buildCols();
+      this.saveLayout();
+    },
+
+    // sticky inset plus the seam shadow on the block's inner edge; "" when unpinned
+    pinStyle(col) {
+      const side = this.pinSide(col);
+      if (!side) return "";
+      // the selection column is the first column: nothing sits before it
+      if (col === "__selection") return "inset-inline-start: 0px";
+      const widths = this.colWidths;
+      const cols = this.cols;
+      let px = 0;
+      if (side === "left") {
+        for (const c of cols) {
+          if (c === col) break;
+          if (this.pinSide(c) === "left") px += widths[c] ?? 0;
+        }
+        // the selection column sits before every data column and pins implicitly
+        if (col !== "__selection" && this.selectionColumn) px += widths.__selection ?? 0;
+      } else {
+        let after = false;
+        for (const c of cols) {
+          if (c === col) after = true;
+          else if (after && this.pinSide(c) === "right") px += widths[c] ?? 0;
+        }
+      }
+      const at = cols.indexOf(col);
+      const lastLeft =
+        side === "left" && (at === -1 || !cols.slice(at + 1).some((c) => this.pinSide(c) === "left"));
+      const firstRight =
+        side === "right" && !cols.slice(0, Math.max(at, 0)).some((c) => this.pinSide(c) === "right");
+      let style = side === "left" ? `inset-inline-start: ${px}px` : `inset-inline-end: ${px}px`;
+      if (lastLeft || firstRight) {
+        const dir = isRtl(this.locale) ? -1 : 1;
+        const dx = side === "left" ? dir * 4 : dir * -4;
+        style += `; box-shadow: ${dx}px 0 8px -4px rgba(0,0,0,0.15)`;
+      }
+      return style;
     },
 
     resizeColumnByKey(event, col) {

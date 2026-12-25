@@ -19,7 +19,8 @@
     <h1>Columns</h1>
     <p class="lead">Per-column <code>formatter</code>, the <code>.ff-badge-*</code> status pills,
       a <code>hidden</code> column still available to the form, a <code>raw</code> HTML column,
-      number formatting via <code>decoder/encoder</code>, and <code>cellClass</code> tinting rows by value.</p>
+      number formatting via <code>decoder/encoder</code>, <code>cellClass</code> tinting rows by value,
+      and pinned columns — pin any column with the 📌 button in the Columns menu, it freezes at the edge.</p>
 
     <div x-data="grid()">
       <div id="cols" data-fftable></div>
@@ -51,7 +52,7 @@
           },
         },
         fields: [
-          { name: "name", title: "Customer", searchable: "like" },
+          { name: "name", title: "Customer", searchable: "like", pin: "left" },
           {
             name: "status", title: "Status", raw: true,
             // the pill markup comes from the preset: .ff-badge-ok / -warn / -err

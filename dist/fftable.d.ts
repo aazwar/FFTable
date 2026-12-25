@@ -87,6 +87,9 @@ export interface FFTableField {
     visible?: boolean;
     /** Out of the table, but available to forms and formatters. */
     hidden?: boolean;
+    /** Freeze the column at the start or end edge; pinned columns sort into a
+     *  contiguous run there, order within the run follows `order`. */
+    pin?: "left" | "right";
     /** Render the cell value as HTML. */
     raw?: boolean;
     formatter?: Formatter;
@@ -289,6 +292,12 @@ export interface FFTableComponent {
     toggleColumn(name: string): void;
     /** Make every non-hidden column visible. */
     showAllColumns(): void;
+    /** Cycle a field's pin: left → right → off. */
+    cyclePin(field: FFTableField): void;
+    /** Sticky inset + seam shadow style for a column ("" when unpinned). */
+    pinStyle(col: string): string;
+    /** Effective pin side of a column ("__selection" pins with the left run). */
+    pinSide(col: string): "" | "left" | "right";
     /** Set a footer summary cell. */
     setFooterVal(prop: string, newValue: any): void;
     [key: string]: any;

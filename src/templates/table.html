@@ -295,16 +295,30 @@
                     >
                         <div class="py-1 max-h-72 overflow-y-auto">
                             <template x-for="f in menuFields" :key="f.name">
-                                <label class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-ff-row hover:bg-ff-row-hover">
-                                    <input
-                                        type="checkbox"
-                                        :checked="f.visible"
-                                        :disabled="f.visible && cols.length <= 1"
-                                        x-on:change="toggleColumn(f.name)"
-                                        class="rounded-sm outline-hidden size-4 bg-ff-input border-ff-border outline-0 focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
-                                    />
-                                    <span x-text="f.title || f.name"></span>
-                                </label>
+                                <div class="flex items-center gap-1 px-3 py-2 text-sm hover:bg-ff-row-hover">
+                                    <label class="flex flex-1 cursor-pointer items-center gap-2 text-ff-row">
+                                        <input
+                                            type="checkbox"
+                                            :checked="f.visible"
+                                            :disabled="f.visible && cols.length <= 1"
+                                            x-on:change="toggleColumn(f.name)"
+                                            class="rounded-sm outline-hidden size-4 bg-ff-input border-ff-border outline-0 focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
+                                        />
+                                        <span x-text="f.title || f.name"></span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        :title="t('table.pin')"
+                                        :aria-label="t('table.pin') + ' ' + (f.title || f.name)"
+                                        x-on:click="cyclePin(f)"
+                                        class="rounded p-0.5 outline-0 focus-visible:ring-2 focus-visible:ring-ff-ring"
+                                        x-bind:class="f.pin ? 'text-ff-ring' : 'text-neutral-400 hover:text-ff-row'"
+                                    >
+                                        <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" x-bind:class="f.pin === 'right' ? '-scale-x-100' : ''">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a1 1 0 0 0 0-2H8a1 1 0 0 0 0 2h1z" />
+                                        </svg>
+                                    </button>
+                                </div>
                             </template>
                             <div class="my-1 border-t border-ff-border"></div>
                             <button
@@ -380,6 +394,9 @@
                         x-bind:class="Object.keys(colWidths).length ? 'table-fixed' : ''"
                     >
                         <colgroup>
+                            <template x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox">
+                                <col x-bind:style="colWidths.__selection ? `width: ${colWidths.__selection}px` : undefined" />
+                            </template>
                             <template x-for="col in cols" :key="col">
                                 <col x-bind:style="colWidths[col] ? `width: ${colWidths[col]}px` : undefined" />
                             </template>
@@ -391,7 +408,10 @@
                                         x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
                                     >
                                         <th
+                                            data-col="__selection"
                                             class="ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
+                                            x-bind:class="hasLeftPin ? 'sticky z-30' : ''"
+                                            x-bind:style="pinStyle('__selection')"
                                             role="columnheader"
                                             scope="col"
                                         >
@@ -408,7 +428,8 @@
                                         <th
                                             :data-col="col"
                                             class="relative ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
-                                            x-bind:class="table.density == 'compact' ? 'py-1.5' : 'py-3.5'"
+                                            x-bind:class="[table.density == 'compact' ? 'py-1.5' : 'py-3.5', pinSide(col) ? 'sticky z-30' : '']"
+                                            x-bind:style="pinStyle(col)"
                                             role="columnheader"
                                             scope="col"
                                             :aria-sort="table.sorting && table.sorting != 'none' && table.sortable[col] ? ariaSort(col) : undefined"
@@ -478,7 +499,8 @@
                                         >
                                             <td
                                                 role="cell"
-                                                x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact' }"
+                                                x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': hasLeftPin }"
+                                                x-bind:style="pinStyle('__selection')"
                                                 class="px-3 text-sm border-b border-ff-border lg:text-base"
                                             >
                                                 <div class="w-4 h-4 rounded bg-ff-subtle"></div>
@@ -487,7 +509,8 @@
                                         <template x-for="(col, index) in cols" :key="col">
                                             <td
                                                 role="cell"
-                                                x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact' }"
+                                                x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': pinSide(col) }"
+                                                x-bind:style="pinStyle(col)"
                                                 class="px-3 text-sm border-b border-ff-border lg:text-base"
                                             >
                                                 <div
@@ -511,14 +534,15 @@
                                     x-on:click="handleRowClick($event, idx)"
                                     x-on:keydown="handleKeyboardShortcut"
                                     tabindex="0"
-                                    class="relative transition-colors duration-150 border-b focus:outline-hidden focus:ring-2 focus:ring-ff-ring focus:ring-inset hover:bg-ff-subtle"
+                                    class="group relative transition-colors duration-150 border-b focus:outline-hidden focus:ring-2 focus:ring-ff-ring focus:ring-inset hover:bg-ff-subtle"
                                     role="row"
                                 >
                                     <template
                                         x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
                                     >
                                         <td
-                                            x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact' }"
+                                            x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': hasLeftPin }"
+                                            x-bind:style="pinStyle('__selection')"
                                             class="px-3 text-sm border-b border-ff-border lg:text-base"
                                             role="cell"
                                         >
@@ -537,9 +561,11 @@
                                             'py-2': table.density == 'compact',
                                             'py-4': table.density != 'compact',
                                             'text-end': !fprop(col).class && fprop(col)?.type == 'number',
+                                            'sticky z-10 bg-white group-hover:bg-ff-subtle': pinSide(col),
                                             ...alpining(functioning(table.cellClass)(idx, cidx, row, col), functioning(fprop(col).class)(col[row]))
                                         }"
                                             valign="top"
+                                            x-bind:style="pinStyle(col)"
                                             class="max-w-xs px-3 text-sm truncate border-b border-ff-border lg:text-base"
                                             role="cell"
                                             :title="row[col] && (typeof row[col] === 'string' || typeof row[col] === 'number') && row[col].toString().length > 20 ? row[col] : null"
