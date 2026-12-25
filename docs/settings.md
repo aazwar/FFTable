@@ -48,6 +48,11 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `deferLoading` | `false` | skip the first fetch until told |
 | `progressiveLoad` | `false` | load the next page when the scroll nears the bottom |
 
+**Event naming.** `on<Verb>` fires at or before the moment (`onShow`,
+`table.onInit`); `on<Verbed>` fires after it completed (`onFetched`,
+`form.onSubmitted`). Before-events are added only when a real need appears —
+a missing "before" half is not filled in speculatively.
+
 ## Field properties
 
 Each entry of `fields` is one column:
