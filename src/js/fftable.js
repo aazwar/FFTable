@@ -1507,11 +1507,14 @@ export function FFTable(settings) {
         );
         let idx = this.selection[0];
         let row = response;
-        this.fields
-          .filter((e) => e.decoder)
-          .forEach((f) => {
-            row[f.name] = f.decoder(row[f.name], f.name, row);
-          });
+        // del answers {"success":true} with no row (protocol 4.2) — nothing to decode
+        if (row) {
+          this.fields
+            .filter((e) => e.decoder)
+            .forEach((f) => {
+              row[f.name] = f.decoder(row[f.name], f.name, row);
+            });
+        }
         // clear file input
         document
           .querySelectorAll("#" + this.form.id + ' [type="file"]')

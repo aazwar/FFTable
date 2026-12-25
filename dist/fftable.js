@@ -2263,9 +2263,11 @@ function FFTable(settings) {
         );
         let idx = this.selection[0];
         let row = response;
-        this.fields.filter((e) => e.decoder).forEach((f) => {
-          row[f.name] = f.decoder(row[f.name], f.name, row);
-        });
+        if (row) {
+          this.fields.filter((e) => e.decoder).forEach((f) => {
+            row[f.name] = f.decoder(row[f.name], f.name, row);
+          });
+        }
         document.querySelectorAll("#" + this.form.id + ' [type="file"]').forEach((el) => el.value = "");
         switch (this.form.oper) {
           case "add":

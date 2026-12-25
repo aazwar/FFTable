@@ -62,7 +62,7 @@ code wins and the document gets fixed in the same commit.
 | `STARTS` (also `START`), `ENDS` (also `END`) | prefix / suffix match, case-insensitive | `value` |
 | `IS NULL`, `IS NOT NULL` | null test; a non-empty `value` only switches the entry on | `value` |
 | `IN`, `NOT IN` | membership; `value` is a `|`-separated list, each item trimmed and empty items dropped; nothing left is an error | `value` |
-| `=`, `<>` (also `!=`), `<`, `<=`, `>`, `>=` | scalar comparison — or the two-value form below when `value2` is set | `value`, `value2` |
+| `=`, `<>` (also `!=`, `NEQ`), `<` (also `LT`), `<=` (also `LTE`), `>` (also `GT`), `>=` (also `GTE`) | scalar comparison — or the two-value form below when `value2` is set | `value`, `value2` |
 | `BETWEEN` | inclusive range; needs both values | `value`, `value2` |
 
 `filter` and `limit` entries share the table; operator matching ignores case.
