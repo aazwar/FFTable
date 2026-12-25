@@ -43,8 +43,9 @@ test("translate: locale lookup, english fallback, key fallback", () => {
     assert.equal(translate("table.missing", "id"), "table.missing");
 });
 
-test("rowClass binding guards non-callable values (optional-call throws on strings)", () => {
+test("rowClass binding calls through valuing (handles strings and functions)", () => {
     const line = table.split("\n").find((l) => l.includes("rowClass"));
-    assert.ok(line.includes("functioning(table.rowClass) ||"));
+    assert.ok(line.includes("!valuing(table.rowClass, idx, row)"));
     assert.ok(!line.includes("rowClass?.("));
+    assert.ok(!line.includes("functioning(table.rowClass) ||"));
 });

@@ -442,7 +442,7 @@
                                 <tr
                                     x-bind:class="{
                                         'bg-ff-accent-soft': state.rowState[idx].selected,
-                                        'bg-white': !state.rowState[idx].selected && (!functioning(table.rowClass) || !table.rowClass(idx, row)),
+                                        'bg-white': !state.rowState[idx].selected && !valuing(table.rowClass, idx, row),
                                         'border-ff-border': !state.rowState[idx].selected,
                                         'border-table-selected': state.rowState[idx].selected
                                     }"

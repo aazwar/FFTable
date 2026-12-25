@@ -5,7 +5,9 @@
 // must expose them globally for that.
 
 /**
- * True when the value is callable and not null/undefined.
+ * Partially applies a callable: function -> (...args) => a(...args, b);
+ * null/undefined -> () => null; anything else -> () => a. The result is
+ * always a function (truthy) - this is NOT a callable predicate.
  * Verbatim from the framework's util.js.
  * @param {unknown} f
  * @returns {boolean}
