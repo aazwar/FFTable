@@ -18,23 +18,23 @@ import { translate } from "./i18n.js";
 /**
  * Events in the FFTable class:
  *
- * 1. form.onInit
- *    - Fired when the form is initialized. This event allows for any custom initialization logic to be applied to the form data.
+ * 1. form.onFirstLoad
+ *    - Fired once, after the first fetch succeeds (immediately when deferLoading is set). This event allows for any custom initialization logic to be applied to the form data.
  *
  * 2. onShow
  *    - Fired when the form is shown. This event can be used to handle any additional logic or UI updates when the form is displayed.
  *
- * 3. onSubmit
- *    - Fired when the form is submitted. This event can be used to handle form submission logic, such as validation or sending data to a server.
+ * 3. onSubmittedted
+ *    - Fired after the form was submitted successfully. This event can be used to handle post-submit logic, such as closing the form or refreshing data.
  *
  * 4. table.onInit
- *    - Fired when the table is initialized. This event is useful for setting up any additional configurations or data manipulations needed for the table.
+ *    - Fired when the table component is initialized. This is a different moment from form.onFirstLoad: it runs before any data exists.
  *
  * 5. table.onMasterChange
  *    - Fired when the master table selection changes. This event allows for updating related data or triggering additional fetches based on the master selection.
  *
- * 6. onFetch
- *    - Fired after the data is fetched. This event can be used to handle any additional data processing or UI updates.
+ * 6. onFetched
+ *    - Fired after each load. This event can be used to handle any additional data processing or UI updates.
  *
  * 7. afterConstruct
  *    - Fired after the table is constructed. This event can be used to handle any additional configurations or data manipulations needed for the table.
@@ -111,16 +111,16 @@ export function FFTable(settings) {
     form: {
       id: "form_" + crypto.randomUUID(),
       modalId: "modal" + crypto.randomUUID(),
-      onInit: null, // runs once, after the first fetch succeeds; populates form data and options
+      onFirstLoad: null, // runs once, after the first fetch succeeds; populates form data and options
       onShow: null, // before show event
-      onSubmit: null, // after submit event
+      onSubmitted: null, // after a successful submit
       watch: [], // watch list of select/radio for cascading select purpose, e.g. list of city is depend on province value
     },
     table: {
       id: "table" + crypto.randomUUID(),
       masterId: "", // master table id, for master-slave tables
       onMasterChange: null, // master change handler, returns the wire limit conditions
-      onFetch: null, // after every load
+      onFetched: null, // after every load
       onInit: null, // after the component is initialized
       containerId: "tabCont_" + crypto.randomUUID(),
       addable: true,
@@ -173,7 +173,7 @@ export function FFTable(settings) {
     data: {},
     errors: {},
     formModal: null,
-    onInitDone: false, // form.onInit runs once, after the first fetch succeeds
+    firstLoadDone: false, // form.onFirstLoad runs once, after the first fetch succeeds
 
     // initial setup before interaction
     init() {
@@ -303,10 +303,10 @@ export function FFTable(settings) {
       // header is clicked. Copies keep the caller's config array pristine.
       this.sort = this.table.sort.map((e) => ({ ...e }));
 
-      // form.onInit runs after the first fetch succeeds (see _runFormInitOnce);
+      // form.onFirstLoad runs after the first fetch succeeds (see _runFormInitOnce);
       // with deferLoading there is no fetch, so run it immediately.
-      if (isFunction(this.form.onInit) && this.table.deferLoading) {
-        this.data = this.form.onInit(this.data);
+      if (isFunction(this.form.onFirstLoad) && this.table.deferLoading) {
+        this.data = this.form.onFirstLoad(this.data);
       }
 
       // The URL carries the state of the page's only paged grid, and a reload picks it up again.
@@ -432,7 +432,7 @@ export function FFTable(settings) {
             .scroll({ top: 0, left: 0, behavior: "auto" });
         }, 100);
         this._runFormInitOnce();
-        isFunction(this.table.onFetch) && this.table.onFetch(this.params);
+        isFunction(this.table.onFetched) && this.table.onFetched(this.params);
         this.urlState && this.writeUrl();
         return;
       }
@@ -479,8 +479,8 @@ export function FFTable(settings) {
           }
           this._runFormInitOnce();
           // Called once the grid holds the new rows: a hook totalling a column reads this.rows.
-          isFunction(this.table.onFetch) &&
-            this.table.onFetch(this.params);
+          isFunction(this.table.onFetched) &&
+            this.table.onFetched(this.params);
           this.urlState && this.writeUrl();
         }
       } catch (error) {
@@ -500,12 +500,12 @@ export function FFTable(settings) {
       this.fetch();
     },
 
-    // Runs form.onInit exactly once, after the first fetch succeeds; init() calls
+    // Runs form.onFirstLoad exactly once, after the first fetch succeeds; init() calls
     // it immediately instead when deferLoading skips fetching.
     _runFormInitOnce() {
-      if (isFunction(this.form.onInit) && !this.onInitDone) {
-        this.onInitDone = true;
-        this.data = this.form.onInit(this.data);
+      if (isFunction(this.form.onFirstLoad) && !this.firstLoadDone) {
+        this.firstLoadDone = true;
+        this.data = this.form.onFirstLoad(this.data);
       }
     },
 
@@ -552,10 +552,10 @@ export function FFTable(settings) {
           this.addObserver(observer);
         }
       }
-      // form.onInit runs here (not in init()) so it sees the fully-built DOM — this hook is
+      // form.onFirstLoad runs here (not in init()) so it sees the fully-built DOM — this hook is
       // invoked from the root's $nextTick, replacing the previous fixed 500ms delay.
-      if (isFunction(this.form.onInit)) {
-        this.data = this.form.onInit(this.data);
+      if (isFunction(this.form.onFirstLoad)) {
+        this.data = this.form.onFirstLoad(this.data);
       }
     },
 
@@ -1467,8 +1467,8 @@ export function FFTable(settings) {
             if (this.selection.length) {
               this.data = { ...this.rows[this.selection[0]] };
             }
-            isFunction(this.form.onSubmit) &&
-              (await this.form.onSubmit(row, this.form.oper));
+            isFunction(this.form.onSubmitted) &&
+              (await this.form.onSubmitted(row, this.form.oper));
             this.state.total++;
             this.syncPaging();
             if (this.form.continousInsert) {
@@ -1482,8 +1482,8 @@ export function FFTable(settings) {
             // A copy, not the row itself: the form edits this object in place, and a cancelled
             // edit must not change what the grid shows.
             this.data = { ...row };
-            isFunction(this.form.onSubmit) &&
-              (this.data = await this.form.onSubmit(row, this.form.oper));
+            isFunction(this.form.onSubmitted) &&
+              (this.data = await this.form.onSubmitted(row, this.form.oper));
             break;
           case "del":
             // Remove the row and corresponding row state

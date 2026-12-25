@@ -42,8 +42,8 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `cellClass` | `null` | `(rowIndex, colIndex, row, col) => class` per cell |
 | `toolbar` | `[]` | extra toolbar buttons, appended after the built-in ones |
 | `actions` | `{}` | action overrides: `add()`, `edit(data)`, `del(data)`, `csv(rows)`, `csvSelected(rows)`, `json(rows)`, `excel(rows)`, `print(rows)` |
-| `onFetch` | `null` | callback after every load, receives `params` |
-| `onInit` | `null` | callback once, after the component is initialized |
+| `onFetched` | `null` | callback after every load, receives `params` |
+| `onInit` | `null` | callback once, when the component is initialized (before any data exists — distinct from the form's `onFirstLoad`) |
 | `masterId`, `onMasterChange` | — | master–detail wiring (Pro); the handler returns the wire `limit` conditions |
 | `deferLoading` | `false` | skip the first fetch until told |
 | `progressiveLoad` | `false` | load the next page when the scroll nears the bottom |

@@ -923,12 +923,12 @@ function FFTable(settings) {
     form: {
       id: "form_" + crypto.randomUUID(),
       modalId: "modal" + crypto.randomUUID(),
-      onInit: null,
+      onFirstLoad: null,
       // runs once, after the first fetch succeeds; populates form data and options
       onShow: null,
       // before show event
-      onSubmit: null,
-      // after submit event
+      onSubmitted: null,
+      // after a successful submit
       watch: []
       // watch list of select/radio for cascading select purpose, e.g. list of city is depend on province value
     },
@@ -938,7 +938,7 @@ function FFTable(settings) {
       // master table id, for master-slave tables
       onMasterChange: null,
       // master change handler, returns the wire limit conditions
-      onFetch: null,
+      onFetched: null,
       // after every load
       onInit: null,
       // after the component is initialized
@@ -1003,8 +1003,8 @@ function FFTable(settings) {
     data: {},
     errors: {},
     formModal: null,
-    onInitDone: false,
-    // form.onInit runs once, after the first fetch succeeds
+    firstLoadDone: false,
+    // form.onFirstLoad runs once, after the first fetch succeeds
     // initial setup before interaction
     init() {
       let coreField = ["fields", "table", "form", "captions"];
@@ -1082,8 +1082,8 @@ function FFTable(settings) {
       this.params.limit = this.table.limit;
       this.params.sort = this.table.sort;
       this.sort = this.table.sort.map((e) => ({ ...e }));
-      if (isFunction(this.form.onInit) && this.table.deferLoading) {
-        this.data = this.form.onInit(this.data);
+      if (isFunction(this.form.onFirstLoad) && this.table.deferLoading) {
+        this.data = this.form.onFirstLoad(this.data);
       }
       this.urlState = gridsOnPage === 1 && !this.table.progressiveLoad;
       this.urlState && this.readUrl();
@@ -1178,7 +1178,7 @@ function FFTable(settings) {
           document.getElementById(this.table.containerId).scroll({ top: 0, left: 0, behavior: "auto" });
         }, 100);
         this._runFormInitOnce();
-        isFunction(this.table.onFetch) && this.table.onFetch(this.params);
+        isFunction(this.table.onFetched) && this.table.onFetched(this.params);
         this.urlState && this.writeUrl();
         return;
       }
@@ -1216,7 +1216,7 @@ function FFTable(settings) {
             this.paging = pagination(this.state.pos + 1, this.state.count);
           }
           this._runFormInitOnce();
-          isFunction(this.table.onFetch) && this.table.onFetch(this.params);
+          isFunction(this.table.onFetched) && this.table.onFetched(this.params);
           this.urlState && this.writeUrl();
         }
       } catch (error) {
@@ -1233,12 +1233,12 @@ function FFTable(settings) {
       this.meta.error = null;
       this.fetch();
     },
-    // Runs form.onInit exactly once, after the first fetch succeeds; init() calls
+    // Runs form.onFirstLoad exactly once, after the first fetch succeeds; init() calls
     // it immediately instead when deferLoading skips fetching.
     _runFormInitOnce() {
-      if (isFunction(this.form.onInit) && !this.onInitDone) {
-        this.onInitDone = true;
-        this.data = this.form.onInit(this.data);
+      if (isFunction(this.form.onFirstLoad) && !this.firstLoadDone) {
+        this.firstLoadDone = true;
+        this.data = this.form.onFirstLoad(this.data);
       }
     },
     /**
@@ -1274,8 +1274,8 @@ function FFTable(settings) {
           this.addObserver(observer);
         }
       }
-      if (isFunction(this.form.onInit)) {
-        this.data = this.form.onInit(this.data);
+      if (isFunction(this.form.onFirstLoad)) {
+        this.data = this.form.onFirstLoad(this.data);
       }
     },
     /**
@@ -1982,7 +1982,7 @@ function FFTable(settings) {
             if (this.selection.length) {
               this.data = { ...this.rows[this.selection[0]] };
             }
-            isFunction(this.form.onSubmit) && await this.form.onSubmit(row, this.form.oper);
+            isFunction(this.form.onSubmitted) && await this.form.onSubmitted(row, this.form.oper);
             this.state.total++;
             this.syncPaging();
             if (this.form.continousInsert) {
@@ -1993,7 +1993,7 @@ function FFTable(settings) {
           case "edit":
             this.rows[idx] = row;
             this.data = { ...row };
-            isFunction(this.form.onSubmit) && (this.data = await this.form.onSubmit(row, this.form.oper));
+            isFunction(this.form.onSubmitted) && (this.data = await this.form.onSubmitted(row, this.form.oper));
             break;
           case "del":
             this.rows.splice(idx, 1);
