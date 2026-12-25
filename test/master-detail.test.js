@@ -64,6 +64,25 @@ test("own-table events route to the per-table eventHandler hook", () => {
     assert.equal(c.fetchCalls, 0);
 });
 
+test("rowClasses: base by selection, rowClass result appended once", () => {
+    const c = FFTable({});
+    c.state.rowState = [{ selected: false }, { selected: true }];
+    c.table.rowClass = "";
+    assert.equal(c.rowClasses(0, {}), "bg-white border-ff-border");
+    assert.equal(c.rowClasses(1, {}), "bg-ff-accent-soft border-table-selected");
+
+    c.table.rowClass = (idx) => (idx === 0 ? "bg-red-50" : "");
+    assert.equal(c.rowClasses(0, {}), "bg-white border-ff-border bg-red-50");
+    assert.equal(c.rowClasses(1, {}), "bg-ff-accent-soft border-table-selected");
+
+    c.table.rowClass = undefined; // no rowClass at all
+    assert.equal(c.rowClasses(0, {}), "bg-white border-ff-border");
+
+    c.table.rowClass = "italic"; // static string applies as-is
+    assert.equal(c.rowClasses(0, {}), "bg-white border-ff-border italic");
+    assert.equal(c.rowClasses(1, {}), "bg-ff-accent-soft border-table-selected italic");
+});
+
 test("fprop caches a field map on first use and resolves fields", () => {
     // settings.fields is merged into the component by init(); unit tests have
     // no DOM, so mirror the post-init state directly.

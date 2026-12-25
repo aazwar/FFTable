@@ -5,6 +5,7 @@ import { pagination } from "./pager.js";
 import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localMatch, localPage, pageFromResponse } from "./fetching.js";
+import { valuing } from "./util.js";
 import { toCsv, toJson, toXlsHtml } from "./exporting.js";
 import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
 import { fetchData } from "./http.js";
@@ -610,6 +611,27 @@ export function FFTable(settings) {
      * @param {string} col - column name
      * @returns {Object} The field property for the given column
      */
+    /**
+     * Class string for one data row: selection state classes plus the
+     * optional table.rowClass result (string, or function called per row).
+     * Lives in JS (not the template) so it is unit-testable.
+     * @param {number} idx - row index
+     * @param {Record<string, any>} row - the row data
+     * @returns {string}
+     */
+    rowClasses(idx, row) {
+        const base = this.state.rowState[idx]?.selected
+            ? "bg-ff-accent-soft border-table-selected"
+            : "bg-white border-ff-border";
+        // rowClass is a static string or a function of (idx, row); valuing()
+        // would return the row index for non-functions, so handle it here.
+        const rc = this.table.rowClass;
+        const extra = typeof rc === "function"
+            ? String(rc(idx, row) ?? "")
+            : String(rc ?? "");
+        return extra ? `${base} ${extra}` : base;
+    },
+
     fprop(col) {
       // field property from col name. Called ~5x per cell per reactive tick,
       // so the linear find is cached in a Map built on first use. Field

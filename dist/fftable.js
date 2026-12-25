@@ -517,42 +517,6 @@ function pageFromResponse(response, size, requestedPos) {
   return { total, count, pos };
 }
 
-// src/js/exporting.js
-function toCsv(titles, cols, rows) {
-  const header = titles.map((e) => JSON.stringify(e)).join(",");
-  const lines = rows.map((row) => {
-    const values = cols.map((col) => row[col]);
-    return values.map((v) => JSON.stringify(v)).join(",");
-  });
-  return header + "\n" + lines.join("\n");
-}
-function toJson(titles, cols, rows) {
-  return rows.map((row) => {
-    const obj = {};
-    cols.forEach((col, i) => {
-      obj[titles[i] || col] = row[col];
-    });
-    return obj;
-  });
-}
-function toXlsHtml(titles, cols, rows) {
-  let html = "<table><thead><tr>";
-  titles.forEach((t) => {
-    html += "<th>" + t + "</th>";
-  });
-  html += "</tr></thead><tbody>";
-  rows.forEach((row) => {
-    html += "<tr>";
-    cols.forEach((col) => {
-      const val = row[col];
-      html += "<td>" + (val != null ? String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "") + "</td>";
-    });
-    html += "</tr>";
-  });
-  html += "</tbody></table>";
-  return html;
-}
-
 // src/js/util.js
 var isFunction = (f) => Boolean(f && typeof f === "function");
 function secureRandom(max) {
@@ -590,6 +554,42 @@ function saveAs(blob, filename) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1e3);
+}
+
+// src/js/exporting.js
+function toCsv(titles, cols, rows) {
+  const header = titles.map((e) => JSON.stringify(e)).join(",");
+  const lines = rows.map((row) => {
+    const values = cols.map((col) => row[col]);
+    return values.map((v) => JSON.stringify(v)).join(",");
+  });
+  return header + "\n" + lines.join("\n");
+}
+function toJson(titles, cols, rows) {
+  return rows.map((row) => {
+    const obj = {};
+    cols.forEach((col, i) => {
+      obj[titles[i] || col] = row[col];
+    });
+    return obj;
+  });
+}
+function toXlsHtml(titles, cols, rows) {
+  let html = "<table><thead><tr>";
+  titles.forEach((t) => {
+    html += "<th>" + t + "</th>";
+  });
+  html += "</tr></thead><tbody>";
+  rows.forEach((row) => {
+    html += "<tr>";
+    cols.forEach((col) => {
+      const val = row[col];
+      html += "<td>" + (val != null ? String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "") + "</td>";
+    });
+    html += "</tr>";
+  });
+  html += "</tbody></table>";
+  return html;
 }
 
 // src/js/http.js
@@ -1324,6 +1324,20 @@ function FFTable(settings) {
      * @param {string} col - column name
      * @returns {Object} The field property for the given column
      */
+    /**
+     * Class string for one data row: selection state classes plus the
+     * optional table.rowClass result (string, or function called per row).
+     * Lives in JS (not the template) so it is unit-testable.
+     * @param {number} idx - row index
+     * @param {Record<string, any>} row - the row data
+     * @returns {string}
+     */
+    rowClasses(idx, row) {
+      const base = this.state.rowState[idx]?.selected ? "bg-ff-accent-soft border-table-selected" : "bg-white border-ff-border";
+      const rc = this.table.rowClass;
+      const extra = typeof rc === "function" ? String(rc(idx, row) ?? "") : String(rc ?? "");
+      return extra ? `${base} ${extra}` : base;
+    },
     fprop(col) {
       this.fieldByName ??= new Map(this.fields.map((e) => [e.name, e]));
       return this.fieldByName.get(col) ?? this.fields.find((e) => e.name == col);

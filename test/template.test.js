@@ -43,13 +43,10 @@ test("translate: locale lookup, english fallback, key fallback", () => {
     assert.equal(translate("table.missing", "id"), "table.missing");
 });
 
-test("rowClass result is applied to the tr, calling through valuing", () => {
-    // the tr binds an array: the state object + the rowClass result as its own
-    // class entry. valuing() calls functions, returns strings untouched.
-    const lines = table.split("\n");
-    const i = lines.findIndex((l) => l.includes("!valuing(table.rowClass, idx, row)"));
-    assert.ok(i > 3 && lines[i - 3].includes('x-bind:class="['), "tr class binding uses the array form");
-    assert.equal(lines[i + 4]?.trim(), "valuing(table.rowClass, idx, row),", "rowClass result is its own class entry");
+test("tr delegates its class to the rowClasses() component method", () => {
+    // Alpine stringifies arrays, so the row class binding must stay a plain
+    // method call; the class logic itself is unit-tested in JS.
+    const line = table.split("\n").find((l) => l.includes("rowClass"));
+    assert.equal(line.trim(), 'x-bind:class="rowClasses(idx, row)"');
     assert.ok(!table.includes("rowClass?.("));
-    assert.ok(!table.includes("functioning(table.rowClass) ||"));
 });
