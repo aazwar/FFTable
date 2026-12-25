@@ -36,6 +36,24 @@ export function toCsv(titles, cols, rows) {
 }
 
 /**
+ * Selected rows formatted for the clipboard: tab-separated columns with a
+ * header row, so a paste lands in spreadsheet cells directly. Values are
+ * plain strings — null/undefined become empty cells (paste noise, unlike the
+ * file exports where the literal "null" is a pinned fork quirk) and embedded
+ * tabs/newlines are flattened to spaces so they cannot split a cell.
+ * @param {string[]} titles - column captions
+ * @param {string[]} cols - column keys into each row
+ * @param {Record<string, any>[]} rows
+ * @returns {string} the clipboard text
+ */
+export function toTsv(titles, cols, rows) {
+    const cell = (/** @type {any} */ v) => String(v ?? "").replace(/[\t\n\r]+/g, " ");
+    const header = titles.map(cell).join("\t");
+    const lines = rows.map((row) => cols.map((col) => cell(row[col])).join("\t"));
+    return [header, ...lines].join("\n");
+}
+
+/**
  * Rows exported as JSON objects, keyed by column caption with a fallback to
  * the column key when the caption is missing.
  * Verbatim from the PHP fork (saveJson).

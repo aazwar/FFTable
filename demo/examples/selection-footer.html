@@ -19,7 +19,9 @@
     <h1>Selection, rowClass, footer</h1>
     <p class="lead">Multiple selection with the leading checkbox (<code>selectionCheckbox</code>),
       <code>rowClass</code> highlighting big orders, and a sticky <code>footerData</code> summary row.
-      Keyboard: arrows move, space toggles, Enter selects.</p>
+      Keyboard: arrows move, space toggles, Enter selects. The export menu
+      gains a “Copy selected” entry while rows are selected — TSV, pastes
+      straight into a spreadsheet.</p>
 
     <div x-data="grid()">
       <div id="sel" data-fftable></div>
@@ -43,6 +45,7 @@
           pageSize: 10,
           selection: "multiple",
           selectionCheckbox: true,
+          exportable: true,
           // static string or (idx, row) function — applied to the <tr>
           rowClass: (idx, row) => (row.amount >= 50000 ? "bg-amber-50" : ""),
           // footerData: array of rows; each row is an array of cells

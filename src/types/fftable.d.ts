@@ -130,6 +130,8 @@ export interface TableActions {
     del?: (data: Row) => void;
     csv?: (rows: Row[]) => void;
     csvSelected?: (rows: Row[]) => void;
+    /** Copy the given rows to the clipboard as TSV; defaults to `copySelected()`. */
+    copySelected?: (rows: Row[]) => void;
     json?: (rows: Row[]) => void;
     excel?: (rows: Row[]) => void;
     print?: (rows: Row[]) => void;
@@ -304,6 +306,8 @@ export interface FFTableComponent {
     quick: string;
     /** Re-apply the quick filter to the loaded rows. */
     applyQuickFilter(): void;
+    /** Copy the selected rows to the clipboard as TSV (header + visible columns). */
+    copySelected(): void;
     /** Clear the saved layout + state and restore config defaults. */
     resetState(): void;
     /** Set a footer summary cell. */

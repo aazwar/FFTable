@@ -385,6 +385,7 @@ var messages = {
       select_option: "Select an option",
       export_btn: "Export",
       export_csv: "Export as CSV",
+      copy_selected: "Copy selected",
       export_excel: "Export as Excel",
       export_json: "Export as JSON",
       export_selected: "Export Selected",
@@ -463,6 +464,7 @@ var messages = {
       select_option: "Pilih opsi",
       export_btn: "Ekspor",
       export_csv: "Ekspor sebagai CSV",
+      copy_selected: "Salin yang dipilih",
       export_excel: "Ekspor sebagai Excel",
       export_json: "Ekspor sebagai JSON",
       export_selected: "Ekspor yang Dipilih",
@@ -540,6 +542,7 @@ var messages = {
       select_option: "\u0627\u062E\u062A\u0631 \u062E\u064A\u0627\u0631\u064B\u0627",
       export_btn: "\u062A\u0635\u062F\u064A\u0631",
       export_csv: "\u062A\u0635\u062F\u064A\u0631 \u0643\u0640 CSV",
+      copy_selected: "\u0646\u0633\u062E \u0627\u0644\u0645\u062D\u062F\u062F",
       export_excel: "\u062A\u0635\u062F\u064A\u0631 \u0643\u0640 Excel",
       export_json: "\u062A\u0635\u062F\u064A\u0631 \u0643\u0640 JSON",
       export_selected: "\u062A\u0635\u062F\u064A\u0631 \u0627\u0644\u0645\u062D\u062F\u062F",
@@ -616,7 +619,8 @@ var messages = {
       select: "\u9078\u629E",
       select_option: "\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044",
       export_btn: "\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
-      export_csv: "CSV \u3067\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
+      export_csv: "CSV\u3067\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
+      copy_selected: "\u9078\u629E\u884C\u3092\u30B3\u30D4\u30FC",
       export_excel: "Excel \u3067\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
       export_json: "JSON \u3067\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
       export_selected: "\u9078\u629E\u9805\u76EE\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
@@ -913,6 +917,12 @@ function toCsv(titles, cols, rows) {
     return values.join(",");
   });
   return "\uFEFF" + header + "\n" + lines.join("\n");
+}
+function toTsv(titles, cols, rows) {
+  const cell = (v) => String(v ?? "").replace(/[\t\n\r]+/g, " ");
+  const header = titles.map(cell).join("	");
+  const lines = rows.map((row) => cols.map((col) => cell(row[col])).join("	"));
+  return [header, ...lines].join("\n");
 }
 function toJson(titles, cols, rows) {
   return rows.map((row) => {
@@ -2778,6 +2788,30 @@ function FFTable(settings) {
       const csv = toCsv(this.titles, this.cols, selectedRows);
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       saveAs(blob, (this.form.object || "Data") + "_selected.csv");
+    },
+    // Selected rows to the clipboard as TSV. The async clipboard API only
+    // exists in secure contexts (https, localhost); intranet http deployments
+    // fall back to the legacy execCommand path.
+    copySelected() {
+      const selectedRows = this.getSelectedData();
+      if (!selectedRows.length) return;
+      const text = toTsv(this.titles, this.cols, selectedRows);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).catch(() => this._copyFallback(text));
+      } else {
+        this._copyFallback(text);
+      }
+    },
+    _copyFallback(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
     },
     saveExcel() {
       const selected = this.getSelectedData();

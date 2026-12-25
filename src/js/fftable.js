@@ -7,7 +7,7 @@ import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localMatch, localPage, pageFromResponse, quickMatch } from "./fetching.js";
 import { valuing } from "./util.js";
-import { toCsv, toJson, toXlsHtml } from "./exporting.js";
+import { toCsv, toTsv, toXlsHtml, toJson } from "./exporting.js";
 import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
 import { fetchData } from "./http.js";
 import { popupDialog, popupError, showPopup } from "./dialog.js";
@@ -2105,6 +2105,32 @@ export function FFTable(settings) {
       const csv = toCsv(this.titles, this.cols, selectedRows);
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       saveAs(blob, (this.form.object || "Data") + "_selected.csv");
+    },
+
+    // Selected rows to the clipboard as TSV. The async clipboard API only
+    // exists in secure contexts (https, localhost); intranet http deployments
+    // fall back to the legacy execCommand path.
+    copySelected() {
+      const selectedRows = this.getSelectedData();
+      if (!selectedRows.length) return;
+      const text = toTsv(this.titles, this.cols, selectedRows);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).catch(() => this._copyFallback(text));
+      } else {
+        this._copyFallback(text);
+      }
+    },
+
+    _copyFallback(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
     },
 
     saveExcel() {
