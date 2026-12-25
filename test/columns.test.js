@@ -88,7 +88,7 @@ test("unknown columns are dropped and corrupt entries behave like no layout", ()
     localStorage.clear();
     localStorage.setItem(
         "fftable.layout.k2",
-        JSON.stringify({ widths: { name: 180, ghost: 999, id: -5 }, hidden: ["ghost2"] }),
+        JSON.stringify({ v: 1, widths: { name: 180, ghost: 999, id: -5 }, hidden: ["ghost2"] }),
     );
     const grid = makeGrid({ stateKey: "k2" });
     assert.deepEqual(grid.colWidths, { name: 180 });
@@ -141,4 +141,52 @@ test("arrow keys resize and resetColumnWidth clears", () => {
     assert.equal(grid.colWidths.name, 100);
     grid.resetColumnWidth("name");
     assert.ok(!("name" in grid.colWidths));
+});
+test("a layout entry with an unexpected version is ignored wholesale", () => {
+    localStorage.clear();
+    localStorage.setItem(
+        "fftable.layout.k6",
+        JSON.stringify({ v: 2, widths: { name: 200 }, hidden: ["name"] }),
+    );
+    const grid = makeGrid({ stateKey: "k6" });
+    assert.deepEqual(grid.cols, ["id", "name"]);
+    assert.deepEqual(grid.colWidths, {});
+});
+
+test("first resize of an uncaptured column starts from its rendered width", () => {
+    localStorage.clear();
+    const grid = makeGrid({ stateKey: "k5" });
+    // a saved layout predates "name": widths map non-empty, name missing
+    grid.colWidths.id = 90;
+    const host = document.createElement("div");
+    host.id = grid.table.containerId;
+    host.innerHTML = '<table><tr><th data-col="id"></th><th data-col="name"></th></tr></table>';
+    document.body.appendChild(host);
+    for (const th of host.querySelectorAll("th")) {
+        Object.defineProperty(th, "offsetWidth", { value: 120, configurable: true });
+    }
+    grid.startColumnResize({ button: 0, clientX: 10, preventDefault() {} }, "name");
+    window.dispatchEvent(new MouseEvent("mousemove", { clientX: 70, buttons: 1 }));
+    assert.equal(grid.colWidths.name, 180); // 120 + 60, not 0 + 60
+    window.dispatchEvent(new MouseEvent("mouseup"));
+    grid.resizeColumnByKey({ key: "ArrowRight", preventDefault() {} }, "id");
+    assert.equal(grid.colWidths.id, 128); // recaptured 120 + 8, not 40
+    host.remove();
+});
+
+test("hiding a column drops it from the active sort", () => {
+    const grid = makeGrid({ sort: [{ col: "name", sort: "asc" }] });
+    assert.equal(grid.sort.length, 1);
+    grid.toggleColumn("name");
+    assert.deepEqual(grid.sort, []);
+    grid.toggleColumn("name");
+    assert.deepEqual(grid.sort, []); // the purge is one-way
+});
+
+test("a restored layout drops the configured sort of columns it hides", () => {
+    localStorage.clear();
+    localStorage.setItem("fftable.layout.k7", JSON.stringify({ v: 1, hidden: ["name"] }));
+    const grid = makeGrid({ stateKey: "k7", sort: [{ col: "name", sort: "asc" }] });
+    assert.deepEqual(grid.sort, []);
+    assert.deepEqual(grid.cols, ["id"]);
 });

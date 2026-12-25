@@ -1364,6 +1364,7 @@ function FFTable(settings) {
       this.params.limit = this.table.limit;
       this.params.sort = this.table.sort;
       this.sort = this.table.sort.map((e) => ({ ...e }));
+      this.pruneSort();
       if (isFunction(this.form.onFirstLoad) && this.table.deferLoading) {
         this.data = this.form.onFirstLoad(this.data);
       }
@@ -1743,7 +1744,9 @@ function FFTable(settings) {
       const sorts = query.getAll("sort").map((entry) => {
         const [col, sort] = entry.split(":");
         return { col, sort: sort === "desc" ? "desc" : "asc" };
-      }).filter(({ col }) => this.fields.some((field) => field.name === col));
+      }).filter(
+        ({ col }) => this.fields.some((field) => field.name === col) && this.cols.includes(col)
+      );
       if (sorts.length) {
         this.sort = sorts;
         this.params.sort = sorts.map((e) => ({
@@ -1781,6 +1784,10 @@ function FFTable(settings) {
       const visible = this.fields.filter((e) => e.visible && !e.hidden).toSorted((a, b) => a.order - b.order);
       this.cols = visible.map((e) => e.name);
       this.titles = visible.map((e) => e.title);
+      this.pruneSort();
+    },
+    pruneSort() {
+      this.sort = this.sort.filter((s) => this.cols.includes(s.col));
     },
     get menuFields() {
       return this.fields.filter((e) => !e.hidden).toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -1810,6 +1817,7 @@ function FFTable(settings) {
       if (!raw) return;
       try {
         const saved = JSON.parse(raw);
+        if (saved.v !== 1) return;
         for (const name of saved.hidden ?? []) {
           const field = this.fields.find((e) => e.name === name);
           if (field && !field.hidden) field.visible = false;
@@ -1833,14 +1841,15 @@ function FFTable(settings) {
       } catch {
       }
     },
+    captureWidths() {
+      document.querySelectorAll(`#${this.table.containerId} th[data-col]`).forEach((th) => {
+        if (th.offsetWidth > 0) this.colWidths[th.dataset.col] = th.offsetWidth;
+      });
+    },
     startColumnResize(event, col) {
       if (event.button !== 0) return;
       event.preventDefault();
-      if (!Object.keys(this.colWidths).length) {
-        document.querySelectorAll(`#${this.table.containerId} th[data-col]`).forEach((th) => {
-          if (th.offsetWidth > 0) this.colWidths[th.dataset.col] = th.offsetWidth;
-        });
-      }
+      if (this.colWidths[col] == null) this.captureWidths();
       const startX = event.clientX;
       const startWidth = this.colWidths[col] ?? 0;
       const dir = isRtl(this.locale) ? -1 : 1;
@@ -1867,6 +1876,7 @@ function FFTable(settings) {
       const step = { ArrowLeft: -8, ArrowRight: 8 }[event.key];
       if (!step) return;
       event.preventDefault();
+      if (this.colWidths[col] == null) this.captureWidths();
       this.colWidths[col] = Math.max(
         40,
         (this.colWidths[col] ?? 0) + step * (isRtl(this.locale) ? -1 : 1)

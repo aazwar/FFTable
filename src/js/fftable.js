@@ -311,6 +311,7 @@ export function FFTable(settings) {
       // aria-sort all read this.sort, so without it the initial sort reports "none" until a
       // header is clicked. Copies keep the caller's config array pristine.
       this.sort = this.table.sort.map((e) => ({ ...e }));
+      this.pruneSort();
 
       // form.onFirstLoad runs after the first fetch succeeds (see _runFormInitOnce);
       // with deferLoading there is no fetch, so run it immediately.
@@ -799,9 +800,12 @@ export function FFTable(settings) {
           const [col, sort] = entry.split(":");
           return { col, sort: sort === "desc" ? "desc" : "asc" };
         })
-        // A bookmark outlives a rename: a column the grid no longer has would make the
-        // server reject the whole list.
-        .filter(({ col }) => this.fields.some((field) => field.name === col));
+        // A bookmark outlives a rename or a hidden column: unknown names would make the
+        // server reject the whole list, hidden ones would sort invisibly.
+        .filter(
+          ({ col }) =>
+            this.fields.some((field) => field.name === col) && this.cols.includes(col),
+        );
       if (sorts.length) {
         this.sort = sorts;
         this.params.sort = sorts.map((e) => ({
@@ -847,6 +851,12 @@ export function FFTable(settings) {
         .toSorted((a, b) => a.order - b.order);
       this.cols = visible.map((e) => e.name);
       this.titles = visible.map((e) => e.title);
+      this.pruneSort();
+    },
+
+    pruneSort() {
+      // an invisible column must not silently order the rows
+      this.sort = this.sort.filter((s) => this.cols.includes(s.col));
     },
 
     get menuFields() {
@@ -885,6 +895,7 @@ export function FFTable(settings) {
       if (!raw) return;
       try {
         const saved = JSON.parse(raw);
+        if (saved.v !== 1) return; // a future or foreign schema is ignored wholesale
         // a saved layout outlives a rename: unknown names are dropped
         for (const name of saved.hidden ?? []) {
           const field = this.fields.find((e) => e.name === name);
@@ -913,18 +924,22 @@ export function FFTable(settings) {
       }
     },
 
+    captureWidths() {
+      // auto → fixed layout: capture the rendered widths so the flip is
+      // visually a no-op
+      document
+        .querySelectorAll(`#${this.table.containerId} th[data-col]`)
+        .forEach((th) => {
+          if (th.offsetWidth > 0) this.colWidths[th.dataset.col] = th.offsetWidth;
+        });
+    },
+
     startColumnResize(event, col) {
       if (event.button !== 0) return;
       event.preventDefault();
-      // first resize flips auto → fixed layout; capture the current widths so
-      // the flip is visually a no-op
-      if (!Object.keys(this.colWidths).length) {
-        document
-          .querySelectorAll(`#${this.table.containerId} th[data-col]`)
-          .forEach((th) => {
-            if (th.offsetWidth > 0) this.colWidths[th.dataset.col] = th.offsetWidth;
-          });
-      }
+      // no width yet (fresh grid, or a saved layout that predates this column):
+      // start from the rendered width, never from 0
+      if (this.colWidths[col] == null) this.captureWidths();
       const startX = event.clientX;
       const startWidth = this.colWidths[col] ?? 0;
       const dir = isRtl(this.locale) ? -1 : 1;
@@ -954,6 +969,7 @@ export function FFTable(settings) {
       const step = { ArrowLeft: -8, ArrowRight: 8 }[event.key];
       if (!step) return;
       event.preventDefault();
+      if (this.colWidths[col] == null) this.captureWidths();
       this.colWidths[col] = Math.max(
         40,
         (this.colWidths[col] ?? 0) + step * (isRtl(this.locale) ? -1 : 1),
