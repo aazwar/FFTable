@@ -24,7 +24,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false # jangan pakai cache di build rilis
 
-      - run: npm ci
+      - run: npm install # repo sengaja tanpa lockfile, jadi npm ci tidak jalan
       - run: npm run build
       - run: npm test
       - run: npm publish
