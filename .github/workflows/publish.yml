@@ -25,6 +25,7 @@ jobs:
           package-manager-cache: false # jangan pakai cache di build rilis
 
       - run: npm install # repo sengaja tanpa lockfile, jadi npm ci tidak jalan
+      - run: npm i -g pnpm # build.mjs menjalankan tailwindcss lewat pnpm exec
       - run: npm run build
       - run: npm test
       - run: npm publish
