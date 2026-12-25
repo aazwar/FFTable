@@ -63,3 +63,16 @@ test("own-table events route to the per-table eventHandler hook", () => {
     assert.deepEqual(seen, [["select", { id: 5 }]]);
     assert.equal(c.fetchCalls, 0);
 });
+
+test("fprop caches a field map on first use and resolves fields", () => {
+    // settings.fields is merged into the component by init(); unit tests have
+    // no DOM, so mirror the post-init state directly.
+    const c = FFTable({});
+    c.fields = [{ name: "id" }, { name: "user_id", title: "User" }];
+    assert.equal(c.fprop("user_id")?.title, "User");
+    assert.equal(c.fprop("missing"), undefined);
+    assert.ok(c.fieldByName instanceof Map);
+    assert.equal(c.fprop("user_id"), c.fields[1]); // same object reference
+    c.fields[1].title = "UserID"; // in-place mutation stays visible (shared refs)
+    assert.equal(c.fprop("user_id")?.title, "UserID");
+});

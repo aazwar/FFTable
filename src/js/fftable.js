@@ -611,8 +611,13 @@ export function FFTable(settings) {
      * @returns {Object} The field property for the given column
      */
     fprop(col) {
-      // field property from col name
-      return this.fields.find((e) => e.name == col);
+      // field property from col name. Called ~5x per cell per reactive tick,
+      // so the linear find is cached in a Map built on first use. Field
+      // objects are mutated in place after this (formatters, visibility), so
+      // the cached references stay current; only replacing this.fields
+      // wholesale would stale it, which nothing does after init.
+      this.fieldByName ??= new Map(this.fields.map((e) => [e.name, e]));
+      return this.fieldByName.get(col) ?? this.fields.find((e) => e.name == col);
     },
 
     /**

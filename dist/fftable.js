@@ -1325,7 +1325,8 @@ function FFTable(settings) {
      * @returns {Object} The field property for the given column
      */
     fprop(col) {
-      return this.fields.find((e) => e.name == col);
+      this.fieldByName ??= new Map(this.fields.map((e) => [e.name, e]));
+      return this.fieldByName.get(col) ?? this.fields.find((e) => e.name == col);
     },
     /**
      * Is this column watched?
