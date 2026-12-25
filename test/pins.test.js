@@ -108,6 +108,30 @@ test("a saved layout restores pins and drops unknown names", () => {
     assert.equal(grid.fields.find((f) => f.name === "site").pin, undefined);
 });
 
+test("pinning a column missing from a restored layout captures its width", () => {
+    localStorage.clear();
+    localStorage.setItem("fftable.layout.p3", JSON.stringify({ v: 1, widths: { id: 100 } }));
+    const grid = makeGrid({ stateKey: "p3" });
+    assert.deepEqual(grid.colWidths, { id: 100 });
+    const host = document.createElement("div");
+    host.id = grid.table.containerId;
+    host.innerHTML =
+        '<table><tr><th data-col="id"></th><th data-col="name"></th><th data-col="qty"></th><th data-col="site"></th></tr></table>';
+    document.body.appendChild(host);
+    for (const th of host.querySelectorAll("th")) {
+        Object.defineProperty(th, "offsetWidth", { value: 120, configurable: true });
+    }
+    // pin two columns: without explicit order the band keeps config order,
+    // so the run is [name, qty]; the second pin's offset must use real
+    // widths, not ?? 0
+    grid.cyclePin(grid.fields.find((f) => f.name === "qty"));
+    assert.deepEqual(grid.colWidths, { id: 120, name: 120, qty: 120, site: 120 });
+    grid.cyclePin(grid.fields.find((f) => f.name === "name"));
+    assert.equal(grid.pinStyle("name"), "inset-inline-start: 0px");
+    assert.equal(grid.pinStyle("qty"), "inset-inline-start: 120px; box-shadow: 4px 0 8px -4px rgba(0,0,0,0.15)");
+    host.remove();
+});
+
 test("afterConstruct captures widths when pins have none", () => {
     localStorage.clear();
     const grid = makeGrid({}, {}, [

@@ -1867,11 +1867,12 @@ function FFTable(settings) {
       });
     },
     // pinned columns need px widths; called from afterConstruct, where the DOM
-    // is already rendered ($nextTick in the template)
+    // is already rendered ($nextTick in the template), and from cyclePin — a
+    // saved layout can predate a column, leaving its width undefined
     capturePinWidths() {
-      if ((this.hasLeftPin || this.hasRightPin) && !Object.keys(this.colWidths).length) {
-        this.captureWidths();
-      }
+      if (!this.hasLeftPin && !this.hasRightPin) return;
+      const missing = this.cols.some((c) => this.pinSide(c) && this.colWidths[c] == null) || this.hasLeftPin && this.selectionColumn && this.colWidths.__selection == null;
+      if (missing) this.captureWidths();
     },
     startColumnResize(event, col) {
       if (event.button !== 0) return;
@@ -1918,6 +1919,7 @@ function FFTable(settings) {
     cyclePin(field) {
       field.pin = field.pin === "left" ? "right" : field.pin === "right" ? "" : "left";
       this.buildCols();
+      this.capturePinWidths();
       this.saveLayout();
     },
     // sticky inset plus the seam shadow on the block's inner edge; "" when unpinned
