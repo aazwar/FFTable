@@ -440,12 +440,15 @@
                             <!-- Actual data rows -->
                             <template x-for="(row, idx) in rows" :key="row.id || idx">
                                 <tr
-                                    x-bind:class="{
-                                        'bg-ff-accent-soft': state.rowState[idx].selected,
-                                        'bg-white': !state.rowState[idx].selected && !valuing(table.rowClass, idx, row),
-                                        'border-ff-border': !state.rowState[idx].selected,
-                                        'border-table-selected': state.rowState[idx].selected
-                                    }"
+                                    x-bind:class="[
+                                        {
+                                            'bg-ff-accent-soft': state.rowState[idx].selected,
+                                            'bg-white': !state.rowState[idx].selected && !valuing(table.rowClass, idx, row),
+                                            'border-ff-border': !state.rowState[idx].selected,
+                                            'border-table-selected': state.rowState[idx].selected
+                                        },
+                                        valuing(table.rowClass, idx, row),
+                                    ]"
                                     :data-index="idx"
                                     x-on:click="handleRowClick($event, idx)"
                                     x-on:keydown="handleKeyboardShortcut"
