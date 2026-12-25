@@ -24,6 +24,10 @@ await build({
     loader: { ".html": "text" },
 });
 
+// Hand-written d.ts for the ESM entry; src/types/fftable.d.ts is the source
+// of truth and package.json points "types" at this copy.
+cpSync("src/types/fftable.d.ts", "dist/fftable.d.ts");
+
 // Compiled CSS for consumers without Tailwind.
 execSync(
     "pnpm exec tailwindcss -i src/css/full.css -o dist/fftable.css --minify",
@@ -40,4 +44,4 @@ execSync(
 // Alpine for the demo page (the package's only runtime peer).
 cpSync("node_modules/alpinejs/dist/cdn.min.js", "dist/vendor/alpine.min.js");
 
-console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/fftable.css, dist/vendor/alpine.min.js");
+console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/fftable.d.ts, dist/fftable.css, dist/vendor/alpine.min.js");

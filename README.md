@@ -22,6 +22,7 @@ Most grid libraries build their DOM in JavaScript, which makes the markup hard t
 - **Dialogs** — confirm, error and info popups on the native `<dialog>` element
 - **URL state** — sort, search, filter and page survive a reload
 - **Localizable** — English and Indonesian built in, one dictionary to add more
+- **Typed** — hand-maintained `d.ts` covering the whole `FFTable({...})` settings surface, the popups and the i18n dictionary
 - **Theming** — twelve `--ff-*` CSS variables; the default look is the official Tailwind CSS table example
 
 ![Filter panel and export dropdown](docs/img/filter.png)

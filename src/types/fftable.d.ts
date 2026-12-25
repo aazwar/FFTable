@@ -1,0 +1,344 @@
+// Hand-written public types for @aazwar/fftable — exactly the surface
+// dist/fftable.js (src/js/esm.js) exports. The source stays plain JS; this
+// file is the type contract behind docs/settings.md + docs/features.md.
+// The script-tag build (dist/fftable.min.js) attaches the same FFTable
+// object to window.FFTable; these types cover the ESM entry.
+
+/** A row object as it travels the wire and sits in `rows` / `data`. */
+export type Row = Record<string, any>;
+
+/** Form operation the grid submits (protocol §4). */
+export type Oper = "add" | "edit" | "del";
+
+/** Parsed option item produced by ffOptions() and consumed by select fields. */
+export interface OptionItem {
+    value: any;
+    label: any;
+}
+
+/** "Active#1|Suspended#2", ["a", "b"], or pre-parsed items. */
+export type OptionInput = string | Array<string | OptionItem>;
+
+/** Cell formatter; returning HTML needs `raw: true` on the field. */
+export type Formatter = (value: any, name: string, row: Row) => string;
+
+/** Value transform around load/save. */
+export type ValueTransform = (value: any, name: string, row: Row) => any;
+
+/** Wire sort entry (protocol §1). */
+export interface SortEntry {
+    col: string;
+    sort?: "asc" | "desc";
+}
+
+/** Standing condition the user cannot clear (master-detail). */
+export interface LimitCondition {
+    col: string;
+    op: string;
+    value: any;
+}
+
+/** Wire request parameters, bound to the grid UI (protocol §1). */
+export interface WireParams {
+    pos?: number;
+    size?: number;
+    search?: string;
+    sort?: SortEntry[];
+    searchable?: Array<{ col: string; op: string }>;
+    filter?: Array<{ title?: string; col: string; name: string; op: string; value: string }>;
+    limit?: LimitCondition[];
+    fields?: string[];
+}
+
+/** One validation rule: primitive config, or { value, message }. */
+export type RuleConfig = boolean | number | string | { value?: any; message?: string };
+
+export interface FieldValidation {
+    required?: RuleConfig;
+    email?: RuleConfig;
+    minLength?: RuleConfig;
+    maxLength?: RuleConfig;
+    /** Numeric minimum / maximum. */
+    min?: RuleConfig;
+    max?: RuleConfig;
+    /** RegExp source string. */
+    pattern?: RuleConfig;
+    /** Name of the other field the value must match. */
+    matches?: RuleConfig;
+    /** Endpoint URL ("async:/check"), answered by { valid, message }. */
+    async?: string | { url: string };
+    /** Page-own rule: return true or the error string. */
+    custom?: (value: any) => true | string;
+}
+
+/** One column: a `fields` entry. */
+export interface FFTableField {
+    /** The data key. */
+    name: string;
+    /** Header text. */
+    title?: string;
+    /** text, number, email, date, textarea, select, radio, file, uploader, … */
+    type?: string;
+    /** Include in search; the value is the wire op ("like", "eq", "gte", …). */
+    searchable?: boolean | string;
+    /** Include in the filter panel; string = op ("LIKE"), object = { op, value }. */
+    filter?: boolean | string | { op?: string; value?: string };
+    sortable?: boolean;
+    visible?: boolean;
+    /** Out of the table, but available to forms and formatters. */
+    hidden?: boolean;
+    /** Render the cell value as HTML. */
+    raw?: boolean;
+    formatter?: Formatter;
+    decoder?: ValueTransform;
+    encoder?: ValueTransform;
+    /** Explicit column order. */
+    order?: number;
+    /** Namespace joined wire columns: "user" → user.name. */
+    queryPrefix?: string;
+    /** Extra class on this column's cells ("ff-num" right-aligns numbers). */
+    class?: string;
+    /** Inline cell editing (Pro). */
+    inline?: boolean;
+    /** Select/radio options, parsed with ffOptions(). */
+    options?: OptionInput;
+    /** Select/radio whose option lists reload when these fields change. */
+    watch?: string[];
+    validation?: string | FieldValidation;
+    default?: any;
+    /** Excluded from the wire payload (UI-only fields). */
+    virtual?: boolean;
+}
+
+/** Extra toolbar button, rendered after (or, flagged, before) the built-ins. */
+export interface ToolbarButton {
+    title?: string;
+    icon?: string;
+    show?: boolean;
+    action?: () => void;
+    /** Render before the search box instead of after the built-in buttons. */
+    first_position?: boolean;
+}
+
+/** Action overrides; each built-in action can be replaced wholesale. */
+export interface TableActions {
+    add?: () => void;
+    edit?: (data: Row) => void;
+    del?: (data: Row) => void;
+    csv?: (rows: Row[]) => void;
+    csvSelected?: (rows: Row[]) => void;
+    json?: (rows: Row[]) => void;
+    excel?: (rows: Row[]) => void;
+    print?: (rows: Row[]) => void;
+}
+
+/** Any word the grid shows; the numeric-rule captions receive the number. */
+export type Captions = Record<string, string | ((n: number) => string)>;
+
+/** The `table.*` settings. */
+export interface TableSettings {
+    id?: string;
+    /** Backend endpoint answering the table protocol (spec/PROTOCOL.md). */
+    url?: string;
+    /** Client-side mode: plain array; search/filter/sort/paging run in the browser. */
+    data?: Row[];
+    pageSize?: number;
+    /** Initial sorting, applied left to right. */
+    sort?: SortEntry[];
+    sorting?: "single" | "multiple";
+    searchBox?: boolean;
+    exportable?: boolean;
+    addable?: boolean;
+    editable?: boolean;
+    deletable?: boolean;
+    selection?: "none" | "single" | "multiple";
+    selectionCheckbox?: boolean;
+    printable?: boolean;
+    showToolbar?: boolean;
+    showFilter?: boolean;
+    /** Per-column lock: { name: false }. */
+    sortable?: Record<string, boolean>;
+    /** Per-column cell formatters (field.formatter lands here too). */
+    formatter?: Record<string, Formatter>;
+    noDataMessage?: string;
+    noDataDescription?: string;
+    density?: "normal" | "compact";
+    /** Page width of the table wrapper. */
+    width?: "sm" | "md" | "lg" | "dynamic" | "full";
+    /** Scroll container id + extra class — pair them. */
+    containerId?: string;
+    containerClass?: string;
+    /** Static string or per-row callback; a background it supplies wins over bg-white. */
+    rowClass?: string | ((rowIndex: number, row: Row) => string);
+    cellClass?: ((rowIndex: number, colIndex: number, row: Row, col: FFTableField) => string) | null;
+    toolbar?: ToolbarButton[];
+    /** Standing conditions the user cannot clear (master-detail). */
+    limit?: LimitCondition[];
+    actions?: TableActions;
+    /** Master table id — this grid follows its selection. */
+    masterId?: string;
+    /** Receives the master's selected row; returns this grid's `limit`. */
+    onMasterChange?: (row: Row) => LimitCondition[];
+    /** After every load. */
+    onFetched?: (params: WireParams) => void;
+    /** Once, before any data exists (distinct from form.onFirstLoad). */
+    onInit?: () => void;
+    /** Skip the first fetch until told. */
+    deferLoading?: boolean;
+    /** Load the next page when scrolling nears the bottom. */
+    progressiveLoad?: boolean;
+    /** Footer summary rows: name → value. */
+    footerData?: Row[];
+}
+
+/** The `form.*` settings. */
+export interface FormSettings {
+    id?: string;
+    modalId?: string;
+    /** Primary key column(s); without pk the Delete button hides. */
+    pk?: string | string[];
+    /** Submit endpoint (add/edit/del envelope, protocol §4). */
+    url?: string;
+    /** Field list the (Pro) generated modal renders; core pages write their own. */
+    fields?: FFTableField[];
+    /** Hand-written modal element ids, replacing the generated one. */
+    addFormModal?: string;
+    editFormModal?: string;
+    /** Once, after the first fetch succeeds. */
+    onFirstLoad?: () => void;
+    /** Before the form is shown. */
+    onShow?: () => void;
+    /** After a successful submit; a returned row replaces the form's data. */
+    onSubmitted?: (row: Row, oper: Oper) => Row | void | Promise<Row | void>;
+    /** Keep the modal open for back-to-back inserts. */
+    continousInsert?: boolean;
+    /** Transform the payload before submit (await allowed). */
+    preSubmit?: (data: Row, oper: Oper) => Row | Promise<Row>;
+    /** Document title during print (default "Table"). */
+    printTitle?: string;
+    /** Base name of export files (default "Data"). */
+    object?: string;
+    /** Delete-dialog display line; receives the row. */
+    deleteDisplay?: (data: Row) => string;
+    /** Cascading select partners, collected from field.watch. */
+    watch?: string[];
+}
+
+/** Per-locale dictionaries; apps extend `messages` with their own locales. */
+export interface LocaleMessages {
+    captions?: Captions;
+    /** Component strings, resolved by dotted t() keys; flat dotted keys also win. */
+    table?: Record<string, string>;
+    [key: string]: any;
+}
+
+/** Everything set on the FFTable({...}) argument; nothing is required. */
+export interface FFTableSettings {
+    /** The columns. */
+    fields?: FFTableField[];
+    /** Locale key into `messages` ("en", "id", …); default: browser locale. */
+    locale?: string;
+    /** Last-word word overrides on top of the locale dictionary. */
+    captions?: Captions;
+    /** Wire parameters; usually left alone, bound to the UI. */
+    params?: WireParams;
+    /** Upload endpoint (FormData: file, section, other + CSRF); enables the uploader. */
+    uploadUrl?: string;
+    /** Remove-upload endpoint (DeleteFile needs it). */
+    deleteUrl?: string;
+    /** Opens the file picker for a field; called by upload buttons. */
+    uploadProcess?: (section?: string) => void;
+    /** Lands the server's upload response; the default auto-saves in edit mode. */
+    UploadCallback?: (data: any, section?: string) => void;
+    /** Removes the uploaded value. */
+    DeleteFile?: (section?: string) => void;
+    table?: TableSettings;
+    form?: FormSettings;
+}
+
+/**
+ * The Alpine component object (x-data). Templates resolve it dynamically,
+ * so unlisted members stay reachable — this surface is what the docs and
+ * event hooks touch.
+ */
+export interface FFTableComponent {
+    meta: { loading: boolean; saving: boolean; progressiveLoading: boolean };
+    params: WireParams;
+    fields: FFTableField[];
+    captions: Captions;
+    form: FormSettings & { oper?: Oper };
+    table: TableSettings;
+    rows: Row[];
+    sort: SortEntry[];
+    /** Indices of the selected rows. */
+    selection: number[];
+    /** The form's working copy of the current row. */
+    data: Row;
+    errors: Record<string, string>;
+    firstLoadDone: boolean;
+    init(): void;
+    /** Set a footer summary cell. */
+    setFooterVal(prop: string, newValue: any): void;
+    [key: string]: any;
+}
+
+/** Build the grid. Register once — `Alpine.data("fftable", FFTable)` — or return it from a factory. */
+export function FFTable(settings: FFTableSettings): FFTableComponent;
+
+/** Parse option config into { value, label } items; already-parsed arrays pass through. */
+export function ffOptions(option?: OptionInput | null): OptionItem[];
+
+/** Locale dictionaries ("en", "id", …); extend for your own locales. */
+export const messages: Record<string, LocaleMessages>;
+
+/** A dialog button; `onclick` gets a controller with close() as `this`. */
+export interface DialogButton {
+    title: string;
+    type?: string;
+    onclick?: (this: { close(value?: string): void }) => void;
+}
+
+export interface ShowPopupOptions {
+    title?: string;
+    message?: string;
+    type?: string;
+    buttons?: DialogButton[];
+    align?: string;
+    okTitle?: string;
+    cancelTitle?: string;
+    /** Runs before the dialog closes on Ok. */
+    onOk?: (values?: any) => void;
+}
+
+/** General popup; resolves true on Ok, false on Cancel, undefined on Escape. */
+export function showPopup(opt: ShowPopupOptions): Promise<boolean | string | undefined>;
+
+/** Confirm dialog: true on Ok (after onOk), false on Cancel, undefined on Escape. */
+export function popupDialog(
+    title: string,
+    message: string,
+    onOk?: (values?: any) => void,
+    inputs?: unknown[],
+): Promise<boolean | undefined>;
+
+/**
+ * Error/warning/info popup; `message` may be a string or the http error
+ * object — an object renders its `message` field.
+ */
+export function popupError(
+    message: string | { message?: string } | null | undefined,
+    title?: string,
+    onOk?: (values?: any) => void,
+): Promise<boolean | undefined>;
+
+export function popupWarning(
+    message: string | { message?: string } | null | undefined,
+    title?: string,
+    onOk?: (values?: any) => void,
+): Promise<boolean | undefined>;
+
+export function popupInfo(
+    message: string | { message?: string } | null | undefined,
+    title?: string,
+    onOk?: (values?: any) => void,
+): Promise<boolean | undefined>;

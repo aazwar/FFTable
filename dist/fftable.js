@@ -843,7 +843,7 @@ function secureRandom(max) {
 }
 function ffOptions(option) {
   if (Array.isArray(option))
-    return option.map((e) => typeof e === "string" ? { value: e, label: e } : e);
+    return option.some((e) => typeof e === "string") ? option.map((e) => typeof e === "string" ? { value: e, label: e } : e) : option;
   if (!option) return [];
   let opts = option.split("|");
   if (opts[0].match(/#/)) {
