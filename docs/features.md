@@ -34,6 +34,7 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Feature | Knob | Example |
 |---|---|---|
 | Toolbar + search box | `table.showToolbar`, `table.searchBox` | all |
+| Quick filter (client-side, any visible column) | `table.quickFilter` | [columns](../demo/examples/columns.html) |
 | Filter panel (per-field ops) | `field.searchable: "like" \| "gte" \| …` | selection-footer |
 | Export CSV / JSON / XLS | `table.exportable` | [toolbar](../demo/examples/toolbar.html) |
 | Custom toolbar buttons | `table.toolbar: [{ title, icon, show, action, first_position }]` | toolbar |

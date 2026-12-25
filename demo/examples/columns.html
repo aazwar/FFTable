@@ -21,7 +21,8 @@
       a <code>hidden</code> column still available to the form, a <code>raw</code> HTML column,
       number formatting via <code>decoder/encoder</code>, <code>cellClass</code> tinting rows by value,
       and pinned columns — pin any column with the 📌 button in the Columns menu, it freezes at the edge.
-      Shift+click a sort arrow to stack a second sort column.</p>
+      Shift+click a sort arrow to stack a second sort column. The quick filter
+      input narrows the loaded rows across every visible column — client-side only.</p>
 
     <div x-data="grid()">
       <div id="cols" data-fftable></div>
@@ -35,6 +36,7 @@
           containerId: "cols",
           columnsMenu: true,
           stateKey: "demo-columns",
+          quickFilter: true,
           data: [
             { id: 1, name: "Alpha Corp", status: "active", balance: 1250000, qty: 12500, rating: 4.5, internal: "vip-tier", homepage: "<a href='https://example.com' target='_blank' rel='noopener'>example.com</a>" },
             { id: 2, name: "Beta Ltd", status: "trial", balance: 90000, qty: 900, rating: 3.2, internal: "standard", homepage: "" },

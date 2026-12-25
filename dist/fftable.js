@@ -376,6 +376,7 @@ var messages = {
       delete_btn: "Delete",
       print_btn: "Print",
       search: "Search",
+      quick_filter: "Quick filter",
       filter: "Filter",
       enter: "Enter",
       from: "From",
@@ -453,6 +454,7 @@ var messages = {
       delete_btn: "Hapus",
       print_btn: "Cetak",
       search: "Cari",
+      quick_filter: "Filter cepat",
       filter: "Filter",
       enter: "Masukkan",
       from: "Dari",
@@ -529,6 +531,7 @@ var messages = {
       delete_btn: "\u062D\u0630\u0641",
       print_btn: "\u0637\u0628\u0627\u0639\u0629",
       search: "\u0628\u062D\u062B",
+      quick_filter: "\u0645\u0631\u0634\u062D \u0633\u0631\u064A\u0639",
       filter: "\u062A\u0635\u0641\u064A\u0629",
       enter: "\u0623\u062F\u062E\u0644",
       from: "\u0645\u0646",
@@ -605,6 +608,7 @@ var messages = {
       delete_btn: "\u524A\u9664",
       print_btn: "\u5370\u5237",
       search: "\u691C\u7D22",
+      quick_filter: "\u30AF\u30A4\u30C3\u30AF\u30D5\u30A3\u30EB\u30BF\u30FC",
       filter: "\u7D5E\u308A\u8FBC\u307F",
       enter: "\u5165\u529B",
       from: "\u304B\u3089",
@@ -750,6 +754,14 @@ function decodeRows(rows, fields) {
     });
   }
   return rows;
+}
+function quickMatch(rows, term, cols) {
+  const terms = String(term ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0 || cols.length === 0) return rows;
+  return rows.filter((r) => {
+    const hay = cols.map((c) => String(r[c] ?? "").toLowerCase());
+    return terms.every((t) => hay.some((h) => h.includes(t)));
+  });
 }
 function localMatch(rows, params, fields) {
   const wireToName = new Map(
@@ -1369,6 +1381,7 @@ function FFTable(settings) {
       this.params.sort = this.table.sort;
       this.sort = this.table.sort.map((e) => ({ ...e }));
       this.pruneSort();
+      this.quick = "";
       if (isFunction(this.form.onFirstLoad) && this.table.deferLoading) {
         this.data = this.form.onFirstLoad(this.data);
       }
@@ -1454,7 +1467,11 @@ function FFTable(settings) {
      */
     async fetch() {
       if (this.table.data) {
-        const matched = localMatch(this.table.data, this.params, this.fields);
+        const matched = quickMatch(
+          localMatch(this.table.data, this.params, this.fields),
+          this.quick,
+          this.cols
+        );
         const { rows, total, count } = localPage(
           matched,
           this.sort,
@@ -1495,7 +1512,8 @@ function FFTable(settings) {
             }
             this.syncRowState();
           } else {
-            this.rows = rows;
+            this._rawRows = rows;
+            this.rows = quickMatch(rows, this.quick, this.cols);
             this.syncRowState();
             this.clearSelection();
             const { total, count, pos } = pageFromResponse(
@@ -1979,6 +1997,19 @@ function FFTable(settings) {
     doSearch() {
       this.params.pos = 0;
       this.fetch();
+    },
+    // quick filter input: local mode re-runs the pipeline (it narrows the whole
+    // dataset, so paging resets), server mode re-filters the loaded page without
+    // a round trip
+    applyQuickFilter() {
+      if (this.table.data) {
+        this.params.pos = 0;
+        this.fetch();
+        return;
+      }
+      this.rows = quickMatch(this._rawRows ?? [], this.quick, this.cols);
+      this.syncRowState();
+      this.clearSelection();
     },
     doSort(event, col) {
       this.toggleSortColumn(col, event?.shiftKey);

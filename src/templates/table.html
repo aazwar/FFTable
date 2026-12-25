@@ -345,6 +345,22 @@
                 </template>
             </div>
             <div class="flex items-center gap-2">
+                <label for="table-quick" class="sr-only" x-text="t('table.quick_filter')"></label>
+                <div class="relative" x-show="table.quickFilter" x-cloak>
+                    <input
+                        type="text"
+                        id="table-quick"
+                        class="w-36 rounded-md border border-ff-border bg-white py-1.5 pe-8 ps-3 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring"
+                        :placeholder="t('table.quick_filter')"
+                        x-model="quick"
+                        x-on:input.debounce="applyQuickFilter()"
+                        autocomplete="off"
+                        spellcheck="false"
+                    />
+                    <svg class="pointer-events-none absolute inset-y-0 end-2.5 my-auto size-4 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M7 12h10m-7 6h4"></path>
+                    </svg>
+                </div>
                 <label for="table-search" class="sr-only" x-text="t('table.search')"></label>
                 <div class="relative" x-show="table.searchBox && params.searchable.length" x-cloak>
                     <input

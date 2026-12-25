@@ -5,7 +5,7 @@ import { isRtl, messages } from "./i18n.js";
 import { pagination } from "./pager.js";
 import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
-import { decodeRows, localMatch, localPage, pageFromResponse } from "./fetching.js";
+import { decodeRows, localMatch, localPage, pageFromResponse, quickMatch } from "./fetching.js";
 import { valuing } from "./util.js";
 import { toCsv, toJson, toXlsHtml } from "./exporting.js";
 import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
@@ -312,6 +312,7 @@ export function FFTable(settings) {
       // header is clicked. Copies keep the caller's config array pristine.
       this.sort = this.table.sort.map((e) => ({ ...e }));
       this.pruneSort();
+      this.quick = ""; // client-side quick filter input; never sent to the wire
 
       // form.onFirstLoad runs after the first fetch succeeds (see _runFormInitOnce);
       // with deferLoading there is no fetch, so run it immediately.
@@ -432,8 +433,13 @@ export function FFTable(settings) {
      */
     async fetch() {
       if (this.table.data) {
-        // search and filter first (protocol 2.1–2.2), then sort and slice one page
-        const matched = localMatch(this.table.data, this.params, this.fields);
+        // search and filter first (protocol 2.1–2.2), then the quick filter
+        // (it narrows the whole dataset, so it must run before the page slice)
+        const matched = quickMatch(
+          localMatch(this.table.data, this.params, this.fields),
+          this.quick,
+          this.cols,
+        );
         const { rows, total, count } = localPage(
           matched,
           this.sort,
@@ -482,7 +488,8 @@ export function FFTable(settings) {
             this.syncRowState(); // Sync row state after updating rows
           } else {
             // Normal pagination behavior
-            this.rows = rows;
+            this._rawRows = rows; // unfiltered page: the quick filter reapplies without a refetch
+            this.rows = quickMatch(rows, this.quick, this.cols);
             this.syncRowState(); // Sync row state after updating rows
             this.clearSelection(); // Row set replaced — index-keyed selection is stale
             const { total, count, pos } = pageFromResponse(
@@ -1089,6 +1096,20 @@ export function FFTable(settings) {
     doSearch() {
       this.params.pos = 0;
       this.fetch();
+    },
+
+    // quick filter input: local mode re-runs the pipeline (it narrows the whole
+    // dataset, so paging resets), server mode re-filters the loaded page without
+    // a round trip
+    applyQuickFilter() {
+      if (this.table.data) {
+        this.params.pos = 0;
+        this.fetch();
+        return;
+      }
+      this.rows = quickMatch(this._rawRows ?? [], this.quick, this.cols);
+      this.syncRowState(); // Row set replaced — index-keyed selection is stale
+      this.clearSelection();
     },
 
     doSort(event, col) {

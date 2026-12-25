@@ -150,6 +150,8 @@ export interface TableSettings {
     sort?: SortEntry[];
     sorting?: "single" | "multiple" | "none";
     searchBox?: boolean;
+    /** Show the client-side quick filter input (matches any visible column; never sent to the server). */
+    quickFilter?: boolean;
     exportable?: boolean;
     addable?: boolean;
     editable?: boolean;
@@ -298,6 +300,10 @@ export interface FFTableComponent {
     pinStyle(col: string): string;
     /** Effective pin side of a column ("__selection" pins with the left run). */
     pinSide(col: string): "" | "left" | "right";
+    /** Current quick filter term (client-side only, never on the wire). */
+    quick: string;
+    /** Re-apply the quick filter to the loaded rows. */
+    applyQuickFilter(): void;
     /** Set a footer summary cell. */
     setFooterVal(prop: string, newValue: any): void;
     [key: string]: any;

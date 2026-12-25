@@ -59,6 +59,28 @@ export function decodeRows(rows, fields) {
 }
 
 /**
+ * Client-side quick filter: every whitespace-separated term must occur as a
+ * case-insensitive substring in at least one of the given columns. Never sent
+ * over the wire.
+ * @param {Record<string, any>[]} rows - decoded rows
+ * @param {string} term - the raw input; empty or blank means "no filtering"
+ * @param {string[]} cols - visible column names to match against
+ * @returns {Record<string, any>[]}
+ */
+export function quickMatch(rows, term, cols) {
+    const terms = String(term ?? "")
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (terms.length === 0 || cols.length === 0) return rows;
+    return rows.filter((r) => {
+        const hay = cols.map((c) => String(r[c] ?? "").toLowerCase());
+        return terms.every((t) => hay.some((h) => h.includes(t)));
+    });
+}
+
+/**
  * Local (client-side) mode: apply the filter panel and the toolbar search to
  * the dataset, with the operator semantics of protocol 2.1–2.2. An entry with
  * an empty value is inactive; an operator the backend would reject is skipped
