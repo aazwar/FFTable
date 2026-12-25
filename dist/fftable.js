@@ -1502,6 +1502,7 @@ function FFTable(settings) {
       if (modal) {
         this.formModal = modal;
       }
+      this.fileUpload = this.$refs.fileUpload;
       const container = document.getElementById(this.table.containerId);
       if (container) {
         const root = container.closest("[data-fftable]");
@@ -2316,6 +2317,19 @@ function FFTable(settings) {
       this.fileUpload.setAttribute("data-description", description);
       this.fileUpload.setAttribute("data-callback", callback);
       if (other) this.fileUpload.setAttribute("data-other", other);
+    },
+    /** The hidden input's change handler: POST the file to uploadUrl. */
+    uploadFile(event) {
+      const input = event.target;
+      const section = input.dataset.description;
+      const file = input.files?.[0];
+      if (!file || !section) return;
+      const data = new FormData();
+      data.append("file", file);
+      data.append("section", section);
+      const other = input.dataset.other;
+      if (other) data.append("other", other);
+      fetchData(this.uploadUrl, data, false, this.form?.csrf).then((res) => this.UploadCallback(res, section)).catch((err) => popupError(err?.message || err));
     },
     /**
      * Persist the current form data immediately (used by upload/delete auto-save in edit mode).

@@ -81,3 +81,20 @@ Operator behavior — inactive entries, literal wildcards in filter values,
 wildcards in `limit` conditions — is part of the wire contract and documented in the [protocol](../spec/PROTOCOL.md#21-filter-operators). Client-side
 (`table.data`) mode applies the same semantics in the browser; an operator the
 backend would reject is skipped there instead of erroring.
+
+## Upload
+
+| Setting | Default | What it does |
+|---|---|---|
+| `uploadUrl` | `""` | POST endpoint for file uploads (FormData: `file`, `section`, `other` + CSRF token). Set it to enable the uploader; unset, every upload attempt shows "Uploader is not initialized" |
+| `uploadProcess(section)` | — | opens the file picker for a field; called by the Pro form's upload button |
+| `UploadCallback(value, section)` | — | lands the server's response value in `data[section]` and auto-saves in edit mode. The server answers the §2.3 envelope; `data` is the file descriptor (`{name, downloadkey}`) that the uploader field renders as a download link |
+| `DeleteFile(section)` | — | removes the value (needs `deleteUrl`) |
+
+## Print (PDF via the browser)
+
+`table.printable: true` shows the print button — `table.actions.print?.(rows)`
+may override it. Printing hides the toolbar, pager and sort icons, shows
+`form.printTitle` (default `Table`), and Pro keeps rows unbroken with the
+header repeating on every page. The browser's Save as PDF is the PDF engine;
+there is no library.
