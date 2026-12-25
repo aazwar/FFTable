@@ -44,7 +44,7 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `actions` | `{}` | action overrides: `add()`, `edit(data)`, `del(data)`, `csv(rows)`, `csvSelected(rows)`, `json(rows)`, `excel(rows)`, `print(rows)` |
 | `onFetched` | `null` | callback after every load, receives `params` |
 | `onInit` | `null` | callback once, when the component is initialized (before any data exists — distinct from the form's `onFirstLoad`) |
-| `masterId`, `onMasterChange` | — | master–detail wiring (Pro); the handler returns the wire `limit` conditions |
+| `masterId`, `onMasterChange` | — | master–detail wiring (Pro): set `masterId` to the master's `table.id`; on the master's row `select` the handler receives the selected row and returns wire `limit` conditions, on `deselect` the detail resets to its own `limit` and reloads |
 | `deferLoading` | `false` | skip the first fetch until told |
 | `progressiveLoad` | `false` | load the next page when the scroll nears the bottom |
 

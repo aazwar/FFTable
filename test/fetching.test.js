@@ -213,3 +213,49 @@ test("pageFromResponse: clamp of 0 is adopted, not treated as missing", () => {
 test("pageFromResponse: missing total means an empty table", () => {
     assert.deepEqual(pageFromResponse({}, 30, 2), { total: 0, count: 0, pos: 2 });
 });
+
+// --- limit conditions (master-detail standing conditions; wire semantics: wildcards active) ---
+
+test("localMatch: limit '=' is a standing condition (master-detail)", () => {
+    const p = P([], "", []);
+    p.limit = [{ col: "id", op: "=", value: 2 }];
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, p, MATCH_FIELDS)), [2]);
+});
+
+test("localMatch: limit combines with the filter panel", () => {
+    const p = P([{ col: "amount", op: ">=", value: 200 }], "", []);
+    p.limit = [{ col: "id", op: "=", value: 2 }];
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, p, MATCH_FIELDS)), [2]);
+    p.limit = [{ col: "id", op: "=", value: 3 }];
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, p, MATCH_FIELDS)), [3]);
+});
+
+test("localMatch: limit wildcards are active where filter ones are literal", () => {
+    const wild = P([], "", []);
+    wild.limit = [{ col: "name", op: "LIKE", value: "User %" }];
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, wild, MATCH_FIELDS)), [1, 2]);
+
+    const literal = P([{ col: "name", op: "LIKE", value: "User %" }], "", []);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, literal, MATCH_FIELDS)), []);
+});
+
+test("localMatch: limit '_' matches exactly one character", () => {
+    const p = P([], "", []);
+    p.limit = [{ col: "name", op: "LIKE", value: "User 0_" }];
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, p, MATCH_FIELDS)), [1, 2]);
+});
+
+test("localMatch: an empty-value limit entry is inactive", () => {
+    const p = P([], "", []);
+    p.limit = [{ col: "id", op: "=", value: "" }];
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, p, MATCH_FIELDS)), [1, 2, 3]);
+});
+
+test("localMatch: an unknown limit column matches nothing (like filter/search)", () => {
+    // the predicate runs on the raw column name; a missing key equals nothing.
+    // server-side this entry fails loudly (protocol 2.3); client mode has no
+    // error channel, so the grid just shows no rows.
+    const p = P([], "", []);
+    p.limit = [{ col: "ghost", op: "=", value: 9 }];
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, p, MATCH_FIELDS)), []);
+});

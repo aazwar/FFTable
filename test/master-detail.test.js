@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { FFTable } from "../src/js/fftable.js";
+
+// Characterization of the master-detail wiring (merge-base eventHandler):
+// the master broadcasts "table-event"; the detail maps the selected row to
+// wire limit conditions through onMasterChange and reloads.
+
+const detail = () => {
+    const c = FFTable({ fields: [{ name: "id" }, { name: "user_id" }] });
+    c.table.id = "orders";
+    c.table.masterId = "users";
+    c.fetchCalls = 0;
+    c.fetch = function () {
+        this.fetchCalls += 1;
+    };
+    return c;
+};
+
+test("master select: limit comes from onMasterChange(row) and the detail reloads", () => {
+    const c = detail();
+    c.table.onMasterChange = (row) => [{ col: "user_id", op: "=", value: row.id }];
+    c.eventHandler({ table: "users", event: "select", data: { id: 7, name: "User 07" } });
+    assert.deepEqual(c.params.limit, [{ col: "user_id", op: "=", value: 7 }]);
+    assert.equal(c.fetchCalls, 1);
+});
+
+test("master deselect: limit resets to the standing table.limit and reloads", () => {
+    const c = detail();
+    const standing = [{ col: "tenant_id", op: "=", value: 1 }];
+    c.table.limit = standing;
+    c.table.onMasterChange = () => [{ col: "user_id", op: "=", value: 7 }];
+    c.params.limit = [{ col: "user_id", op: "=", value: 7 }];
+    c.eventHandler({ table: "users", event: "deselect" });
+    assert.equal(c.params.limit, standing); // same reference, merge-base behavior
+    assert.equal(c.fetchCalls, 1);
+});
+
+test("events from neither the master nor this table are ignored", () => {
+    const c = detail();
+    c.params.limit = []; // init() would copy table.limit; no DOM in unit tests
+    c.table.onMasterChange = () => [{ col: "user_id", op: "=", value: 1 }];
+    c.eventHandler({ table: "other", event: "select", data: { id: 1 } });
+    assert.deepEqual(c.params.limit, []);
+    assert.equal(c.fetchCalls, 0);
+});
+
+test("a non-function onMasterChange is guarded (no throw, no reload)", () => {
+    const c = detail();
+    c.params.limit = [];
+    c.table.onMasterChange = "not a function";
+    assert.doesNotThrow(() => c.eventHandler({ table: "users", event: "select", data: { id: 2 } }));
+    assert.deepEqual(c.params.limit, []);
+    assert.equal(c.fetchCalls, 0);
+});
+
+test("own-table events route to the per-table eventHandler hook", () => {
+    const c = detail();
+    c.table.masterId = ""; // this table is a master itself
+    const seen = [];
+    c.table.eventHandler = (event, data) => seen.push([event, data]);
+    c.eventHandler({ table: "orders", event: "select", data: { id: 5 } });
+    assert.deepEqual(seen, [["select", { id: 5 }]]);
+    assert.equal(c.fetchCalls, 0);
+});

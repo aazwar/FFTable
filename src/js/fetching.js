@@ -64,7 +64,7 @@ export function decodeRows(rows, fields) {
  * an empty value is inactive; an operator the backend would reject is skipped
  * here — the client has no protocol to fail loudly with.
  * @param {Record<string, any>[]} rows - full local dataset
- * @param {{ filter?: { col: string, name?: string, op?: string, value?: string, value2?: string }[], search?: string, searchable?: { col: string, op?: string }[] }} params
+ * @param {{ filter?: { col: string, name?: string, op?: string, value?: string, value2?: string }[], limit?: { col: string, name?: string, op?: string, value?: string, value2?: string }[], search?: string, searchable?: { col: string, op?: string }[] }} params
  * @param {{ name: string, queryPrefix?: string }[]} fields - for resolving a
  *   query-prefixed column (`u.note`) to its plain row key (`note`)
  * @returns {Record<string, any>[]} filtered copy; the input is never mutated
@@ -105,18 +105,24 @@ export function localMatch(rows, params, fields) {
     /**
      * @param {any} value
      * @param {string} term
-     * @param {{ front?: boolean, back?: boolean, negate?: boolean }} [o]
+     * @param {{ front?: boolean, back?: boolean, negate?: boolean, wild?: boolean }} [o]
      */
-    const like = (value, term, { front = false, back = false, negate = false } = {}) => {
-        const rx = new RegExp(`${front ? "^" : ""}${literal(term)}${back ? "$" : ""}`, "i");
+    const like = (value, term, { front = false, back = false, negate = false, wild = false } = {}) => {
+        // wild mode (limit conditions): % and _ are active SQL wildcards;
+        // filter mode keeps them literal (protocol 2.1)
+        const pattern = wild
+            ? literal(term).replace(/%/g, "[\\s\\S]*").replace(/_/g, "[\\s\\S]")
+            : literal(term);
+        const rx = new RegExp(`${front ? "^" : ""}${pattern}${back ? "$" : ""}`, "i");
         return negate !== rx.test(String(value ?? ""));
     };
     /**
      * Build one row predicate for a protocol entry (or a search entry).
      * @param {{ col: string, name?: string, op?: string, value?: string, value2?: string }} entry
+     * @param {boolean} [wild] - limit semantics: % and _ act as wildcards
      * @returns {(r: Record<string, any>) => boolean}
      */
-    const condition = (entry) => {
+    const condition = (entry, wild = false) => {
         const value = String(entry.value ?? "").trim();
         const value2 = String(entry.value2 ?? "").trim();
         if (value === "") return () => true; // an entry without a value is inactive (protocol 2.1)
@@ -126,17 +132,17 @@ export function localMatch(rows, params, fields) {
             case "LIKE":
             case "CONTAINS":
             case "CONTAIN":
-                return (r) => like(r[key], value);
+                return (r) => like(r[key], value, { wild });
             case "NOT LIKE":
             case "NOT CONTAINS":
             case "NOT CONTAIN":
-                return (r) => like(r[key], value, { negate: true });
+                return (r) => like(r[key], value, { negate: true, wild });
             case "STARTS":
             case "START":
-                return (r) => like(r[key], value, { front: true });
+                return (r) => like(r[key], value, { front: true, wild });
             case "ENDS":
             case "END":
-                return (r) => like(r[key], value, { back: true });
+                return (r) => like(r[key], value, { back: true, wild });
             case "IS NULL":
                 return (r) => r[key] == null;
             case "IS NOT NULL":
@@ -168,7 +174,9 @@ export function localMatch(rows, params, fields) {
                 return (r) => cmp(r[key], value) >= 0 && (value2 === "" || cmp(r[key], value2) <= 0);
         }
     };
-    let out = rows.filter((r) => (params.filter ?? []).every((entry) => condition(entry)(r)));
+    // limit first: standing conditions (master-detail), then the panel on top
+    let out = rows.filter((r) => (params.limit ?? []).every((entry) => condition(entry, true)(r)));
+    out = out.filter((r) => (params.filter ?? []).every((entry) => condition(entry)(r)));
     const search = String(params.search ?? "").trim();
     if (search !== "") {
         const parts = (params.searchable ?? []).map((entry) => condition({ ...entry, value: search }));
