@@ -26,15 +26,28 @@ test("captions follow locale: english default, id overlay, user wins", () => {
     assert.equal(override.captions.Ok, "Simpan"); // locale still fills the rest
 });
 
-test("every locale exposes the same key set as en (captions + flat keys)", async () => {
+test("every locale exposes the same key set as en (table + captions)", async () => {
     const { messages } = await import("../src/js/i18n.js");
-    const enFlat = Object.keys(messages.en).filter((k) => k !== "captions").sort();
+    const enTable = Object.keys(messages.en.table).sort();
     const enCap = Object.keys(messages.en.captions).sort();
     for (const locale of ["id", "ar", "ja"]) {
         const dict = messages[locale];
-        assert.deepEqual(Object.keys(dict).filter((k) => k !== "captions").sort(), enFlat, `${locale} flat keys`);
+        assert.deepEqual(Object.keys(dict.table ?? {}).sort(), enTable, `${locale} table keys`);
         assert.deepEqual(Object.keys(dict.captions).sort(), enCap, `${locale} captions keys`);
     }
+});
+
+test("translate resolves dotted nested keys, flat app keys, en fallback", async () => {
+    const { translate, messages } = await import("../src/js/i18n.js");
+    assert.equal(translate("table.showing", "en"), "Showing");
+    assert.equal(translate("table.showing", "ja"), "表示");
+    // flat dotted keys that apps add themselves keep working
+    messages.en["app.custom.title"] = "Custom";
+    assert.equal(translate("app.custom.title", "en"), "Custom");
+    delete messages.en["app.custom.title"];
+    // unknown locale falls back to en, unknown key falls back to the key itself
+    assert.equal(translate("table.showing", "xx"), "Showing");
+    assert.equal(translate("table.nope", "id"), "table.nope");
 });
 
 test("isRtl covers rtl scripts and their language prefixes", async () => {
