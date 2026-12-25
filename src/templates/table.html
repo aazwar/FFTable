@@ -444,7 +444,7 @@
                                                     <button
                                                         class="w-3 h-3 ms-1 print:hidden focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
                                                         x-html="getSortIcon(col)"
-                                                        x-on:click="doSort(col)"
+                                                        x-on:click="doSort($event, col)"
                                                     ></button>
                                                 </template>
                                             </div>

@@ -694,7 +694,7 @@ function toggleSort(sort, col, sorting) {
   return sort;
 }
 function sortIndex(sort, field, sorting) {
-  if (sorting == "multiple") {
+  if (sorting == "multiple" || sort.length > 1) {
     let idx = sort.findIndex((e) => e.col == field) + 1;
     return smallNumber[idx] ?? String(idx);
   } else {
@@ -1707,9 +1707,10 @@ function FFTable(settings) {
       icon = row ? row.sort : "none";
       return icons[icon];
     },
-    // toggle the sort state between 'null', 'asc' and 'desc'
-    toggleSortColumn(col) {
-      this.sort = toggleSort(this.sort, col, this.table.sorting);
+    // toggle the sort state between 'null', 'asc' and 'desc'; shift+click
+    // stacks the column into a multi-column sort regardless of the mode
+    toggleSortColumn(col, multi = false) {
+      this.sort = toggleSort(this.sort, col, multi ? "multiple" : this.table.sorting);
     },
     goFirstPage() {
       this.params.pos = 0;
@@ -1979,8 +1980,8 @@ function FFTable(settings) {
       this.params.pos = 0;
       this.fetch();
     },
-    doSort(col) {
-      this.toggleSortColumn(col);
+    doSort(event, col) {
+      this.toggleSortColumn(col, event?.shiftKey);
       this.params.sort = this.sort.map((e) => ({
         ...e,
         col: this.queryColumns[e.col]

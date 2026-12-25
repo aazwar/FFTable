@@ -59,8 +59,9 @@ export function toggleSort(sort, col, sorting) {
  * @returns {string} the small number index order
  */
 export function sortIndex(sort, field, sorting) {
-    // sort index order number
-    if (sorting == "multiple") {
+    // sort index order number; also shown for a shift-click stack built in
+    // single mode — the sort array, not the mode, decides
+    if (sorting == "multiple" || sort.length > 1) {
         let idx = sort.findIndex((e) => e.col == field) + 1;
         return smallNumber[idx] ?? String(idx);
     } else {

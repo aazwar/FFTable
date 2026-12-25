@@ -750,9 +750,10 @@ export function FFTable(settings) {
       return icons[icon];
     },
 
-    // toggle the sort state between 'null', 'asc' and 'desc'
-    toggleSortColumn(col) {
-      this.sort = toggleSort(this.sort, col, this.table.sorting);
+    // toggle the sort state between 'null', 'asc' and 'desc'; shift+click
+    // stacks the column into a multi-column sort regardless of the mode
+    toggleSortColumn(col, multi = false) {
+      this.sort = toggleSort(this.sort, col, multi ? "multiple" : this.table.sorting);
     },
 
     goFirstPage() {
@@ -1090,8 +1091,8 @@ export function FFTable(settings) {
       this.fetch();
     },
 
-    doSort(col) {
-      this.toggleSortColumn(col);
+    doSort(event, col) {
+      this.toggleSortColumn(col, event?.shiftKey);
       this.params.sort = this.sort.map((e) => ({
         ...e,
         col: this.queryColumns[e.col],

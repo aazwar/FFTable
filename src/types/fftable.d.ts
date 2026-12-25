@@ -148,7 +148,7 @@ export interface TableSettings {
     pageSize?: number;
     /** Initial sorting, applied left to right. */
     sort?: SortEntry[];
-    sorting?: "single" | "multiple";
+    sorting?: "single" | "multiple" | "none";
     searchBox?: boolean;
     exportable?: boolean;
     addable?: boolean;

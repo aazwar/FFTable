@@ -27,7 +27,7 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Per-row classes | `table.rowClass(idx, row)` | [selection-footer](../demo/examples/selection-footer.html) |
 | Field decoding (wire → cell) | `column.decoder` / `column.encoder` | — |
 | Query prefix (joined tables) | `column.queryPrefix` | — |
-| Sortable columns | `column.sortable`, `table.sorting: "single" \| "multiple"` | every example |
+| Sortable columns | `column.sortable`, `table.sorting: "single" \| "multiple"`; shift+click stacks columns into a multi-column sort in any mode | every example |
 
 ## Toolbar & filters
 
