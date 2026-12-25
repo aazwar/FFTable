@@ -541,21 +541,26 @@
                             <tfoot class="sticky -bottom-1 z-10 bg-ff-header">
                                 <template x-for="row in table.footerData">
                                     <tr role="row">
-                                        <template x-for="col in row">
+                                        <td
+                                            x-show="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                            class="px-3 text-sm border-b border-ff-border lg:text-base"
+                                            role="cell"
+                                        ></td>
+                                        <template x-for="fcol in cols">
                                             <td
                                                 x-bind:class="{
                                                 'py-2': table.density == 'compact',
                                                 'py-4': table.density != 'compact',
-                                                ...alpining(functioning(col.class)(col.value))
+                                                ...alpining(functioning(footerCell(row, fcol).class)(footerCell(row, fcol).value))
                                             }"
                                                 class="px-3 text-sm border-b border-ff-border lg:text-base"
                                                 role="cell"
                                             >
-                                                <template x-if="!col?.raw">
-                                                    <div x-text="valuing(col.formatter, col.value)"></div>
+                                                <template x-if="!footerCell(row, fcol)?.raw">
+                                                    <div x-text="valuing(footerCell(row, fcol).formatter, footerCell(row, fcol).value)"></div>
                                                 </template>
-                                                <template x-if="col?.raw">
-                                                    <div x-html="valuing(col.formatter, col.value)"></div>
+                                                <template x-if="footerCell(row, fcol)?.raw">
+                                                    <div x-html="valuing(footerCell(row, fcol).formatter, footerCell(row, fcol).value)"></div>
                                                 </template>
                                             </td>
                                         </template>

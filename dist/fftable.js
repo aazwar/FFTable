@@ -2426,6 +2426,12 @@ function FFTable(settings) {
         });
       });
     },
+    // Footer rows may list only the columns they carry values for; this
+    // resolves each rendered column to its cell (or an empty one) so the
+    // sticky footer always spans the full table width.
+    footerCell(row, name) {
+      return row.find((item) => item?.name === name) || {};
+    },
     // Export: CSV, JSON, XLS-as-HTML. Ported from the PHP fork; the toolbar
     // dropdown wiring (table.exportable, table.actions overrides) lands
     // with the neutral templates in phase 2.

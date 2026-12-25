@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FFTable — Custom add/edit form</title>
+    <link rel="stylesheet" href="../../dist/fftable.css" />
+    <link rel="stylesheet" href="../tailwind-built.css" />
+    <style>
+        body { background: #f5f5f5; margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; }
+        .page { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+        .page > p { color: #525252; font-size: .875rem; }
+        dialog.ff-custom { border: 0; border-radius: .75rem; padding: 0; background: #fff; color: #404040;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / .1), 0 8px 10px -6px rgb(0 0 0 / .1); }
+        dialog.ff-custom::backdrop { background: rgb(0 0 0 / .4); }
+        .ff-custom header { font-size: 1.05rem; font-weight: 600; color: #171717; padding: 1rem 1.5rem; border-bottom: 1px solid #e5e5e5; }
+        .ff-custom .body { padding: 1.25rem 1.5rem; display: grid; gap: .9rem; }
+        .ff-custom label { display: grid; gap: .3rem; font-size: .8rem; color: #525252; }
+        .ff-custom label b { color: #dc2626; }
+        .ff-custom input, .ff-custom select { border: 1px solid #d4d4d4; border-radius: .5rem; padding: .45rem .7rem; font: inherit; }
+        .ff-custom .err { color: #dc2626; font-size: .75rem; }
+        .ff-custom footer { display: flex; justify-content: flex-end; gap: .5rem; padding: 1rem 1.5rem; border-top: 1px solid #e5e5e5; }
+        .ff-custom button { border-radius: .5rem; padding: .45rem .9rem; font: inherit; font-weight: 600; cursor: pointer; border: 1px solid #d4d4d4; background: #fff; }
+        .ff-custom .primary { background: var(--color-ff-accent, #2563eb); border-color: var(--color-ff-accent, #2563eb); color: #fff; }
+        .log { border: 1px solid #e5e5e5; background: #fff; border-radius: .5rem; padding: .75rem 1rem; font-size: .8rem; white-space: pre-wrap; min-height: 3.5rem; margin-top: 1rem; }
+    </style>
+    <script defer src="../../dist/fftable.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+</head>
+<body>
+<main class="page" x-data="demoGrid()">
+    <h1>Custom add/edit form</h1>
+    <p>The modals are <b>hand-written HTML</b> — core drives them via <code>form.addFormModal</code> /
+        <code>form.editFormModal</code> (element ids; see the two &lt;dialog&gt;s below).
+        Validation, focus, the dirty-close guard and <code>onShow</code>/<code>onSubmitted</code> still run.
+        Alternative: override the toolbar buttons with <code>actions.add</code> / <code>actions.edit</code>
+        (return your own function — it replaces <code>addForm()</code>/<code>editForm()</code> entirely).</p>
+
+    <!-- Hand-written ADD modal; id referenced by settings.form.addFormModal -->
+    <dialog class="ff-custom" id="add-modal">
+        <header>New member</header>
+        <form class="body" @submit.prevent="submitForm()">
+            <label>Name <b>*</b>
+                <input name="form_name" x-model="data.name" />
+                <span class="err" x-show="errors.name" x-text="errors.name"></span>
+            </label>
+            <div style="display:grid; gap:.9rem; grid-template-columns:1fr 1fr;">
+                <label>Email <b>*</b>
+                    <input name="form_email" x-model="data.email" />
+                    <span class="err" x-show="errors.email" x-text="errors.email"></span>
+                </label>
+                <label>Role
+                    <select name="form_role" x-model="data.role">
+                        <option value=""></option>
+                        <option value="admin">Admin</option>
+                        <option value="editor">Editor</option>
+                        <option value="viewer">Viewer</option>
+                    </select>
+                </label>
+            </div>
+            <footer>
+                <button type="button" @click="cancelForm()">Cancel</button>
+                <button type="submit" class="primary">Save member</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <!-- Hand-written EDIT modal: same fields, own header + read-only id line -->
+    <dialog class="ff-custom" id="edit-modal">
+        <header>Edit member</header>
+        <form class="body" @submit.prevent="submitForm()">
+            <p style="margin:0; font-size:.75rem; color:#a3a3a3;">Editing id <code x-text="data.id"></code></p>
+            <label>Name <b>*</b>
+                <input name="form_name" x-model="data.name" />
+                <span class="err" x-show="errors.name" x-text="errors.name"></span>
+            </label>
+            <div style="display:grid; gap:.9rem; grid-template-columns:1fr 1fr;">
+                <label>Email <b>*</b>
+                    <input name="form_email" x-model="data.email" />
+                    <span class="err" x-show="errors.email" x-text="errors.email"></span>
+                </label>
+                <label>Role
+                    <select name="form_role" x-model="data.role">
+                        <option value=""></option>
+                        <option value="admin">Admin</option>
+                        <option value="editor">Editor</option>
+                        <option value="viewer">Viewer</option>
+                    </select>
+                </label>
+            </div>
+            <footer>
+                <button type="button" @click="cancelForm()">Cancel</button>
+                <button type="submit" class="primary">Save member</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <div data-fftable></div>
+    <div class="log" x-text="log || 'Event log appears here'"></div>
+</main>
+
+<script>
+    function demoGrid() {
+        return FFTable({
+            columns: [
+                { name: "name", title: "Name", sortable: true },
+                { name: "email", title: "Email" },
+                { name: "role", title: "Role", formatter: (v) => (v ? v[0].toUpperCase() + v.slice(1) : "--") },
+            ],
+            data: [
+                { id: 1, name: "Rina", email: "rina@example.com", role: "admin" },
+                { id: 2, name: "Budi", email: "budi@example.com", role: "viewer" },
+            ],
+            toolbar: { show: true, new: true, edit: true },
+            form: {
+                pk: "id",
+                url: "#", // demo: no real endpoint; the stub below intercepts submit
+                // hand-written modals per operation (core feature)
+                addFormModal: "add-modal",
+                editFormModal: "edit-modal",
+                fields: {
+                    name: { required: true },
+                    email: { required: true, email: true },
+                },
+                onShow: (data, oper) => { this.log += "onShow — " + oper + "\n"; return data; },
+                onSubmitted: (row) => { this.log += "onSubmitted — " + JSON.stringify(row) + "\n"; },
+            },
+            // demo stub: replaces the §4 POST so the page runs without a backend.
+            // Runs after the field rules pass; `this` is the component.
+            validate: async function () {
+                const row = { ...this.data };
+                if (this.form.oper === "edit") {
+                    this.rows = this.rows.map((r) => (r.id === row.id ? { ...r, ...row } : r));
+                } else {
+                    this.rows = [{ ...row, id: this.rows.length + 1 }, ...this.rows];
+                    this.state.total = this.rows.length;
+                }
+                // a successful save leaves nothing to discard
+                this.form.snapshot = JSON.stringify(this.data);
+                this.cancelForm();
+                this.form.onSubmitted?.(row, this.form.oper);
+            },
+        });
+    }
+</script>
+</body>
+</html>
