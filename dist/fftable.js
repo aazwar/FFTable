@@ -445,11 +445,12 @@ function localMatch(rows, params, fields) {
   };
   const equals = (a, b) => cmp(a, b) === 0;
   const literal = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const like = (value, term, { front = false, back = false, negate = false } = {}) => {
-    const rx = new RegExp(`${front ? "^" : ""}${literal(term)}${back ? "$" : ""}`, "i");
+  const like = (value, term, { front = false, back = false, negate = false, wild = false } = {}) => {
+    const pattern = wild ? literal(term).replace(/%/g, "[\\s\\S]*").replace(/_/g, "[\\s\\S]") : literal(term);
+    const rx = new RegExp(`${front ? "^" : ""}${pattern}${back ? "$" : ""}`, "i");
     return negate !== rx.test(String(value ?? ""));
   };
-  const condition = (entry) => {
+  const condition = (entry, wild = false) => {
     const value = String(entry.value ?? "").trim();
     const value2 = String(entry.value2 ?? "").trim();
     if (value === "") return () => true;
@@ -459,17 +460,17 @@ function localMatch(rows, params, fields) {
       case "LIKE":
       case "CONTAINS":
       case "CONTAIN":
-        return (r) => like(r[key], value);
+        return (r) => like(r[key], value, { wild });
       case "NOT LIKE":
       case "NOT CONTAINS":
       case "NOT CONTAIN":
-        return (r) => like(r[key], value, { negate: true });
+        return (r) => like(r[key], value, { negate: true, wild });
       case "STARTS":
       case "START":
-        return (r) => like(r[key], value, { front: true });
+        return (r) => like(r[key], value, { front: true, wild });
       case "ENDS":
       case "END":
-        return (r) => like(r[key], value, { back: true });
+        return (r) => like(r[key], value, { back: true, wild });
       case "IS NULL":
         return (r) => r[key] == null;
       case "IS NOT NULL":
@@ -500,7 +501,8 @@ function localMatch(rows, params, fields) {
         return (r) => cmp(r[key], value) >= 0 && (value2 === "" || cmp(r[key], value2) <= 0);
     }
   };
-  let out = rows.filter((r) => (params.filter ?? []).every((entry) => condition(entry)(r)));
+  let out = rows.filter((r) => (params.limit ?? []).every((entry) => condition(entry, true)(r)));
+  out = out.filter((r) => (params.filter ?? []).every((entry) => condition(entry)(r)));
   const search = String(params.search ?? "").trim();
   if (search !== "") {
     const parts = (params.searchable ?? []).map((entry) => condition({ ...entry, value: search }));
