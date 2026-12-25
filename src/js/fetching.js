@@ -35,9 +35,9 @@ export function localPage(data, sort, pos, size) {
     let count =
         Math.floor(total / size) + (total % size ? 1 : 0);
     // mirror pageFromResponse: a position past the last page (filters narrowed
-    // the dataset, a restored state) clamps to the last page instead of
-    // painting an empty grid
-    const page = Math.min(pos, Math.max(0, count - 1));
+    // the dataset, a restored state, a hand-edited URL) clamps into the valid
+    // range instead of painting an empty or tail-scrambled grid
+    const page = Math.max(0, Math.min(pos || 0, Math.max(0, count - 1)));
     rows = rows.slice(page * size, (page + 1) * size);
     return { rows, total, count, pos: page };
 }

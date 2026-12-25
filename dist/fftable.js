@@ -741,7 +741,7 @@ function localPage(data, sort, pos, size) {
   }
   let total = data.length;
   let count = Math.floor(total / size) + (total % size ? 1 : 0);
-  const page = Math.min(pos, Math.max(0, count - 1));
+  const page = Math.max(0, Math.min(pos || 0, Math.max(0, count - 1)));
   rows = rows.slice(page * size, (page + 1) * size);
   return { rows, total, count, pos: page };
 }
@@ -1870,9 +1870,10 @@ function FFTable(settings) {
           }
         }
         const st = saved.state ?? {};
-        if (Number(st.pos) >= 0) this.params.pos = Number(st.pos);
+        const p = Number(st.pos);
+        if (Number.isInteger(p) && p >= 0) this.params.pos = p;
         if (typeof st.search === "string") this.params.search = st.search;
-        if (typeof st.quick === "string") this.quick = st.quick;
+        if (typeof st.quick === "string" && this.table.quickFilter) this.quick = st.quick;
         for (const entry of Array.isArray(st.filter) ? st.filter : []) {
           const target = this.params.filter.find((e) => e.name === entry.name);
           if (target) {

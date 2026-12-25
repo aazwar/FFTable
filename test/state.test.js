@@ -24,7 +24,7 @@ const ROWS = [
     { id: 3, name: "Gamma BV", qty: 210 },
 ];
 
-function makeGrid(stateKey, fields = undefined) {
+function makeGrid(stateKey, fields = undefined, quickFilter = true) {
     const grid = FFTable({
         fields: fields ?? [
             { name: "id", title: "ID" },
@@ -32,7 +32,13 @@ function makeGrid(stateKey, fields = undefined) {
             { name: "qty", title: "Qty" },
         ],
         form: { pk: "id" },
-        table: { data: ROWS, pageSize: 2, containerId: "st", ...(stateKey ? { stateKey } : {}) },
+        table: {
+            data: ROWS,
+            pageSize: 2,
+            quickFilter,
+            containerId: "st",
+            ...(stateKey ? { stateKey } : {}),
+        },
     });
     return grid;
 }
@@ -156,6 +162,37 @@ test("resetState clears storage and restores config defaults", async () => {
     assert.deepEqual(saved.pins, { qty: "left" });
     assert.equal(saved.state.pos, 0);
     assert.equal(saved.state.quick, "");
+});
+
+test("a quick filter is restored only when the quickFilter knob is on", async () => {
+    localStorage.clear();
+    localStorage.setItem(
+        "fftable.layout.s6",
+        JSON.stringify({ v: 1, state: { quick: "ltd" } }),
+    );
+    // init() re-merges the config, so the knob flip must be a fresh grid —
+    // exactly what a config change between page loads looks like
+    const withoutInput = makeGrid("s6", undefined, false);
+    withoutInput.init();
+    assert.equal(withoutInput.quick, ""); // not restored: an invisible filter cannot be cleared
+    const withInput = makeGrid("s6", undefined, true);
+    withInput.init();
+    assert.equal(withInput.quick, "ltd"); // normal restore when the input exists
+});
+
+test("negative and fractional page positions cannot enter through restore or clamp", async () => {
+    localStorage.clear();
+    localStorage.setItem(
+        "fftable.layout.s7",
+        JSON.stringify({ v: 1, state: { pos: 3.7 } }),
+    );
+    const grid = makeGrid("s7");
+    grid.init();
+    assert.notEqual(grid.params.pos, 3.7); // non-integer rejected at restore
+    grid.params.pos = -5; // hand-edited bookmark value reaches the pipeline
+    await grid.fetch();
+    assert.equal(grid.params.pos, 0); // clamped to the valid range
+    assert.deepEqual(grid.rows, ROWS.slice(0, 2));
 });
 
 test("resetState works without a stateKey (memory-only reset)", async () => {

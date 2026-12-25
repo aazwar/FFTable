@@ -949,9 +949,12 @@ export function FFTable(settings) {
         // longer exists cannot resurrect itself. A URL bookmark (readUrl, later
         // in init) still wins for pos/search/sort on the page's primary grid.
         const st = saved.state ?? {};
-        if (Number(st.pos) >= 0) this.params.pos = Number(st.pos);
+        const p = Number(st.pos);
+        if (Number.isInteger(p) && p >= 0) this.params.pos = p;
         if (typeof st.search === "string") this.params.search = st.search;
-        if (typeof st.quick === "string") this.quick = st.quick;
+        // only restore when the input exists — an invisible filter is one the
+        // user can neither see nor clear
+        if (typeof st.quick === "string" && this.table.quickFilter) this.quick = st.quick;
         for (const entry of Array.isArray(st.filter) ? st.filter : []) {
           const target = this.params.filter.find((e) => e.name === entry.name);
           if (target) {
