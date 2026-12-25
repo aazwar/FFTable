@@ -2589,6 +2589,7 @@ function FFTable(settings) {
 }
 export {
   FFTable,
+  ffOptions,
   messages,
   popupDialog,
   popupError,
