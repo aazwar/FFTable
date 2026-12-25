@@ -13,6 +13,7 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 |---|---|---|
 | `fields` | `[]` | the columns — see [Field properties](#field-properties) |
 | `locale` | browser default | dictionary for the grid's strings — see [Localization](i18n.md) |
+| `captions` | `{}` | override single words of the grid (all of it — toolbar, pager, form): `captions: { Ok: "Save" }` — see [Localization](i18n.md) |
 | `params` | — | the wire parameters (`pos`, `size`, `sort`, `search`, `filter`, …); usually left alone, bound to the UI |
 
 ## `table.*`
@@ -24,7 +25,7 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `pageSize` | `30` | rows per page |
 | `sort` | `[]` | initial sorting, `[{ col, sort: "asc" \| "desc" }]` |
 | `sorting` | `"multiple"` | `"single"` allows one sort column at a time |
-| `searchable` | `true` | show the toolbar search box (searches the fields flagged `searchable`) |
+| `searchBox` | `true` | show the toolbar search box (searches the fields flagged `searchable`) |
 | `exportable` | `false` | show the CSV / JSON / Excel export dropdown |
 | `addable`, `editable`, `deletable` | `true` | toolbar/row actions (actions live in the Pro CRUD layer) |
 | `selection` | `"single"` | `"none"`, `"single"`, `"multiple"` |
@@ -34,12 +35,16 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `sortable` | `{}` | per-column override, `{ name: false }` to lock a column |
 | `formatter` | `{}` | per-column cell formatters, `{ name: (value, name, row) => string }` |
 | `noDataMessage`, `noDataDescription` | `""` | empty-state text; empty falls back to the localized strings |
-| `display` | `"normal"` | `"compact"` tightens row padding |
+| `density` | `"normal"` | `"compact"` tightens row padding |
+| `width` | `"lg"` | page width of the table wrapper: `"sm"`, `"md"`, `"lg"`, `"dynamic"`, `"full"` |
 | `containerClass` | `"max-h-[60vh]"` | extra class on the scroll container (pairs with `containerId`) |
 | `rowClass` | `""` | extra class per row |
-| `functions` | `{}` | action overrides: `csv(rows)`, `csvSelected(rows)`, `json(rows)`, `excel(rows)`, `print(rows)`; the row actions `add` / `edit(data)` / `del(data)` belong to the Pro CRUD layer |
-| `afterFetch` | `null` | callback after every load, receives `params` |
-| `masterId`, `masterChanged` | — | master–detail wiring (Pro) |
+| `cellClass` | `null` | `(rowIndex, colIndex, row, col) => class` per cell |
+| `toolbar` | `[]` | extra toolbar buttons, appended after the built-in ones |
+| `actions` | `{}` | action overrides: `add()`, `edit(data)`, `del(data)`, `csv(rows)`, `csvSelected(rows)`, `json(rows)`, `excel(rows)`, `print(rows)` |
+| `onFetch` | `null` | callback after every load, receives `params` |
+| `onInit` | `null` | callback once, after the component is initialized |
+| `masterId`, `onMasterChange` | — | master–detail wiring (Pro); the handler returns the wire `limit` conditions |
 | `deferLoading` | `false` | skip the first fetch until told |
 | `progressiveLoad` | `false` | load the next page when the scroll nears the bottom |
 

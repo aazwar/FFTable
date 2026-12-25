@@ -1,11 +1,11 @@
 <div
     class="w-full py-4"
     x-bind:class="{
-    'max-w-(--breakpoint-lg)': table.size == 'large',
-    'max-w-(--breakpoint-md)': table.size == 'normal',
-    'max-w-(--breakpoint-sm)': table.size == 'small',
-    'max-w-full md:max-w-(--breakpoint-md) lg:max-w-(--breakpoint-lg)': table.size == 'dynamic',
-    'w-full': table.size == 'full' || !table.size,
+    'max-w-(--breakpoint-lg)': table.width == 'lg',
+    'max-w-(--breakpoint-md)': table.width == 'md',
+    'max-w-(--breakpoint-sm)': table.width == 'sm',
+    'max-w-full md:max-w-(--breakpoint-md) lg:max-w-(--breakpoint-lg)': table.width == 'dynamic',
+    'w-full': table.width == 'full' || !table.width,
    }"
     x-on:table-event.window="eventHandler($event.detail)"
     x-on:value-change.window="valueChange($event.detail)"
@@ -161,7 +161,7 @@
                 </template>
                 <button
                     type="button"
-                    x-on:click="table.functions.add?.() ?? addForm()"
+                    x-on:click="table.actions.add?.() ?? addForm()"
                     x-show="table.addable"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md bg-ff-accent px-2.5 py-1.5 text-sm text-white hover:bg-ff-accent/90"
@@ -176,7 +176,7 @@
                 </button>
                 <button
                     type="button"
-                    x-on:click="table.functions.edit?.(data) ?? editForm()"
+                    x-on:click="table.actions.edit?.(data) ?? editForm()"
                     x-show="table.editable && selection.length == 1"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
@@ -189,7 +189,7 @@
                 </button>
                 <button
                     type="button"
-                    x-on:click="table.functions.del?.(data) ?? deleteDialog()"
+                    x-on:click="table.actions.del?.(data) ?? deleteDialog()"
                     x-show="table.deletable && selection.length == 1"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
@@ -204,7 +204,7 @@
                 </button>
                 <button
                     type="button"
-                    x-on:click="table.functions.print?.(rows) ?? window.print()"
+                    x-on:click="table.actions.print?.(rows) ?? window.print()"
                     x-show="table.printable"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
@@ -239,19 +239,19 @@
                         class="absolute start-0 z-50 mt-2 w-48 origin-top-left rounded-md bg-white shadow-lg ring-1 ring-black/5"
                     >
                         <div class="py-1">
-                            <button x-on:click="table.functions.csv?.(rows) ?? saveCsv(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                            <button x-on:click="table.actions.csv?.(rows) ?? saveCsv(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                 <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                                 </svg>
                                 <span x-text="t('table.export_csv')"></span>
                             </button>
-                            <button x-on:click="table.functions.excel?.(rows) ?? saveExcel(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                            <button x-on:click="table.actions.excel?.(rows) ?? saveExcel(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                 <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                                 </svg>
                                 <span x-text="t('table.export_excel')"></span>
                             </button>
-                            <button x-on:click="table.functions.json?.(rows) ?? saveJson(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                            <button x-on:click="table.actions.json?.(rows) ?? saveJson(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                 <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
                                 </svg>
@@ -261,7 +261,7 @@
                                 <div class="my-1 border-t border-ff-border"></div>
                             </template>
                             <template x-if="selection.length > 0">
-                                <button x-on:click="table.functions.csvSelected?.(getSelectedData()) ?? saveCsvSelected(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                                <button x-on:click="table.actions.csvSelected?.(getSelectedData()) ?? saveCsvSelected(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                     <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
                                     </svg>
@@ -286,7 +286,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <label for="table-search" class="sr-only" x-text="t('table.search')"></label>
-                <div class="relative" x-show="table.searchable && params.searchable.length" x-cloak>
+                <div class="relative" x-show="table.searchBox && params.searchable.length" x-cloak>
                     <input
                         type="text"
                         id="table-search"
@@ -355,7 +355,7 @@
                                     <template x-for="(col, index) in cols">
                                         <th
                                             class="ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
-                                            x-bind:class="table.display == 'compact' ? 'py-1.5' : 'py-3.5'"
+                                            x-bind:class="table.density == 'compact' ? 'py-1.5' : 'py-3.5'"
                                             role="columnheader"
                                             scope="col"
                                             :aria-sort="table.sorting && table.sorting != 'none' && table.sortable[col] ? ariaSort(col) : undefined"
@@ -385,8 +385,8 @@
                                             <th
                                                 class="px-4 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
                                                 :class="{
-                                                    'py-1.5' : table.display == 'compact',
-                                                    'py-3.5': table.display != 'compact',
+                                                    'py-1.5' : table.density == 'compact',
+                                                    'py-3.5': table.density != 'compact',
                                                     ...alpining(functioning(col.class)(row[col]))
                                                 }"
                                                 x-init="col.attr && Object.keys(col.attr).forEach(e => $el.setAttribute(e, col.attr[e]))"
@@ -405,14 +405,14 @@
                         <tbody>
                             <!-- Skeleton loader rows -->
                             <template x-if="meta.loading || meta.progressiveLoading">
-                                <template x-for="n in (table.display == 'compact' ? 8 : 5)" :key="n">
+                                <template x-for="n in (table.density == 'compact' ? 8 : 5)" :key="n">
                                     <tr role="row" aria-hidden="true" class="animate-pulse">
                                         <template
                                             x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
                                         >
                                             <td
                                                 role="cell"
-                                                x-bind:class="{ 'py-2': table.display == 'compact', 'py-4': table.display != 'compact' }"
+                                                x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact' }"
                                                 class="px-3 text-sm border-b border-ff-border lg:text-base"
                                             >
                                                 <div class="w-4 h-4 rounded bg-ff-subtle"></div>
@@ -421,13 +421,13 @@
                                         <template x-for="(col, index) in cols" :key="col">
                                             <td
                                                 role="cell"
-                                                x-bind:class="{ 'py-2': table.display == 'compact', 'py-4': table.display != 'compact' }"
+                                                x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact' }"
                                                 class="px-3 text-sm border-b border-ff-border lg:text-base"
                                             >
                                                 <div
                                                     x-bind:class="{
-                                                    'h-3': table.display == 'compact',
-                                                    'h-4': table.display != 'compact'
+                                                    'h-3': table.density == 'compact',
+                                                    'h-4': table.density != 'compact'
                                                 }"
                                                     x-bind:style="`width: ${(index * 17) % 41 + 60}%`"
                                                     class="rounded bg-ff-subtle"
@@ -457,7 +457,7 @@
                                         x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
                                     >
                                         <td
-                                            x-bind:class="{ 'py-2': table.display == 'compact', 'py-4': table.display != 'compact' }"
+                                            x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact' }"
                                             class="px-3 text-sm border-b border-ff-border lg:text-base"
                                             role="cell"
                                         >
@@ -473,8 +473,8 @@
                                     <template x-for="(col, cidx) in cols">
                                         <td
                                             x-bind:class="{
-                                            'py-2': table.display == 'compact',
-                                            'py-4': table.display != 'compact',
+                                            'py-2': table.density == 'compact',
+                                            'py-4': table.density != 'compact',
                                             'text-end': !fprop(col).class && fprop(col)?.type == 'number',
                                             ...alpining(functioning(table.cellClass)(idx, cidx, row, col), functioning(fprop(col).class)(col[row]))
                                         }"
@@ -496,7 +496,7 @@
                             <template x-if="rows.length == 0 && !meta.loading">
                                 <tr role="row">
                                     <td
-                                        x-bind:class="{ 'py-8': table.display == 'compact', 'py-12': table.display != 'compact' }"
+                                        x-bind:class="{ 'py-8': table.density == 'compact', 'py-12': table.density != 'compact' }"
                                         class="px-3 text-sm border-b border-ff-border lg:text-base text-center"
                                         x-bind:colspan="cols.length + (table.selection?.match(/single|multiple/) && table.selectionCheckbox ? 1 : 0)"
                                         role="cell"
@@ -537,8 +537,8 @@
                                         <template x-for="col in row">
                                             <td
                                                 x-bind:class="{
-                                                'py-2': table.display == 'compact',
-                                                'py-4': table.display != 'compact',
+                                                'py-2': table.density == 'compact',
+                                                'py-4': table.density != 'compact',
                                                 ...alpining(functioning(col.class)(col.value))
                                             }"
                                                 class="px-3 text-sm border-b border-ff-border lg:text-base"

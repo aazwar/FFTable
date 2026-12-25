@@ -18,22 +18,22 @@ import { translate } from "./i18n.js";
 /**
  * Events in the FFTable class:
  *
- * 1. formInit
+ * 1. form.onInit
  *    - Fired when the form is initialized. This event allows for any custom initialization logic to be applied to the form data.
  *
  * 2. onShow
  *    - Fired when the form is shown. This event can be used to handle any additional logic or UI updates when the form is displayed.
  *
- * 3. onSubmitted
+ * 3. onSubmit
  *    - Fired when the form is submitted. This event can be used to handle form submission logic, such as validation or sending data to a server.
  *
- * 4. tableInit
+ * 4. table.onInit
  *    - Fired when the table is initialized. This event is useful for setting up any additional configurations or data manipulations needed for the table.
  *
- * 5. masterChanged
+ * 5. table.onMasterChange
  *    - Fired when the master table selection changes. This event allows for updating related data or triggering additional fetches based on the master selection.
  *
- * 6. afterFetch
+ * 6. onFetch
  *    - Fired after the data is fetched. This event can be used to handle any additional data processing or UI updates.
  *
  * 7. afterConstruct
@@ -88,18 +88,8 @@ export function FFTable(settings) {
 
     // settings for the developer to override
     fields: [],
-    form: {
-      id: "form_" + crypto.randomUUID(),
-      modalId: "modal" + crypto.randomUUID(),
-      class: {},
-      size: "small", // small, normal, large, huge
-      columns: 1, // 2, 3, 4
-      formInit: null,
-      onShow: null, // before show event
-      onSubmitted: null, // after submit event
-      watch: [], // watch list of select/radio for cascading select purpose, e.g. list of city is depend on province value
-      // Every word the grid shows. A page overrides any entry: form: { captions: { Ok: 'Save' } }
-      captions: {
+    // Every word the grid shows. A page overrides any entry: captions: { Ok: 'Save' }
+    captions: {
         Add: "Baru", Edit: "Edit", Delete: "Hapus", Print: "Cetak",
         Search: "Cari", Filter: "Filter", Apply: "Terapkan", Clear: "Bersihkan",
         Select: "-- Pilih --", SelectAll: "Pilih semua", SelectRow: "Pilih baris",
@@ -118,17 +108,25 @@ export function FFTable(settings) {
         DiscardMessage: "Perubahan pada form ini belum disimpan. Tutup form?",
         AnErrorOccurred: "Terjadi kesalahan",
       },
+    form: {
+      id: "form_" + crypto.randomUUID(),
+      modalId: "modal" + crypto.randomUUID(),
+      onInit: null, // runs once, after the first fetch succeeds; populates form data and options
+      onShow: null, // before show event
+      onSubmit: null, // after submit event
+      watch: [], // watch list of select/radio for cascading select purpose, e.g. list of city is depend on province value
     },
     table: {
       id: "table" + crypto.randomUUID(),
       masterId: "", // master table id, for master-slave tables
-      masterChanged: null, // master change event handler, return sql limiter condition
-      afterFetch: null, // after fetch event handler
+      onMasterChange: null, // master change handler, returns the wire limit conditions
+      onFetch: null, // after every load
+      onInit: null, // after the component is initialized
       containerId: "tabCont_" + crypto.randomUUID(),
       addable: true,
       editable: true,
       deletable: true,
-      searchable: true,
+      searchBox: true,
       printable: false,
       exportable: false, // CSV, JSON, XLS export dropdown in the toolbar (PHP fork feature)
       selection: "single", // none, single, multiple
@@ -140,17 +138,15 @@ export function FFTable(settings) {
       showFilter: false,
       sort: [], // initial sorting [{ col: colname, sort: 'asc' }]
       pageSize: 30,
-      class: {},
       formatter: {},
       sortable: {}, // default true, set this property to false to set unsortable
       noDataMessage: "", // empty → t('table.no_data') supplies the localized text
       noDataDescription: "", // empty → t('table.no_data_description')
-      display: "normal", // compact
+      density: "normal", // compact tightens cell padding
       containerClass: "max-h-[60vh]", // extra class on the scroll container; pairs with containerId
       rowClass: "",
-      size: "large", // small, normal, large, full
-      queryTrans: {},
-      functions: {}, // add, edit(data), del(data), print(rows)
+      width: "lg", // sm, md, lg, dynamic, full — page width of the table wrapper
+      actions: {}, // overrides: add(), edit(data), del(data), csv(rows), json(rows), excel(rows), print(rows)
       deferLoading: false,
       progressiveLoad: false,
     },
@@ -159,6 +155,7 @@ export function FFTable(settings) {
     // stores the ui state
     // stores the parameters passed in query string
     // table state
+    queryColumns: {}, // field name → wire column (from queryPrefix); built in init
     cols: [], // table columns
     titles: [],
     paging: [],
@@ -176,18 +173,15 @@ export function FFTable(settings) {
     data: {},
     errors: {},
     formModal: null,
-    formInitDone: false, // formInit runs once, after the first fetch succeeds
+    onInitDone: false, // form.onInit runs once, after the first fetch succeeds
 
     // initial setup before interaction
     init() {
-      // 1. Initialize core settings
-      let coreField = ["fields", "table", "form"];
-      // A page's captions replace single entries; every other word keeps its default.
-      const captions = { ...this.form.captions, ...settings.form?.captions };
+      // 1. Initialize core settings (captions merge key-by-key; sections merge too)
+      let coreField = ["fields", "table", "form", "captions"];
       coreField.forEach((section) =>
         Object.assign(this[section], settings[section]),
       );
-      this.form.captions = captions;
       Object.keys(settings)
         .filter((k) => !coreField.includes(k))
         .forEach((k) => (this[k] = settings[k]));
@@ -217,9 +211,7 @@ export function FFTable(settings) {
 
       // 5. Process fields
       this.fields.forEach((f) => {
-        if (f.fclass) this.form.class[f.name] = f.fclass;
         if (f.watch) this.form.watch.push(...f.watch);
-        if (f.class) this.table.class[f.name] = f.class;
 
         if (
           f.type?.match(/select|radio/) &&
@@ -249,7 +241,7 @@ export function FFTable(settings) {
         f.visible = typeof f.visible === "boolean" ? f.visible : true;
 
         const prefix = f.queryPrefix ? `${f.queryPrefix}.` : "";
-        this.table.queryTrans[f.name] = prefix + f.name;
+        this.state.queryColumns[f.name] = prefix + f.name;
 
         if (f.searchable) {
           this.params.searchable.push({
@@ -311,10 +303,10 @@ export function FFTable(settings) {
       // header is clicked. Copies keep the caller's config array pristine.
       this.sort = this.table.sort.map((e) => ({ ...e }));
 
-      // formInit runs after the first fetch succeeds (see _runFormInitOnce);
+      // form.onInit runs after the first fetch succeeds (see _runFormInitOnce);
       // with deferLoading there is no fetch, so run it immediately.
-      if (isFunction(this.form.formInit) && this.table.deferLoading) {
-        this.data = this.form.formInit(this.data);
+      if (isFunction(this.form.onInit) && this.table.deferLoading) {
+        this.data = this.form.onInit(this.data);
       }
 
       // The URL carries the state of the page's only paged grid, and a reload picks it up again.
@@ -322,8 +314,8 @@ export function FFTable(settings) {
       this.urlState && this.readUrl();
 
       // 9. Initialize form and table
-      if (isFunction(this.table.tableInit)) {
-        this.table.tableInit(this.$data);
+      if (isFunction(this.table.onInit)) {
+        this.table.onInit(this.$data);
       }
 
       // 10. Progressive loading: the observer is attached in afterConstruct() (see 3)
@@ -440,7 +432,7 @@ export function FFTable(settings) {
             .scroll({ top: 0, left: 0, behavior: "auto" });
         }, 100);
         this._runFormInitOnce();
-        isFunction(this.table.afterFetch) && this.table.afterFetch(this.params);
+        isFunction(this.table.onFetch) && this.table.onFetch(this.params);
         this.urlState && this.writeUrl();
         return;
       }
@@ -487,8 +479,8 @@ export function FFTable(settings) {
           }
           this._runFormInitOnce();
           // Called once the grid holds the new rows: a hook totalling a column reads this.rows.
-          isFunction(this.table.afterFetch) &&
-            this.table.afterFetch(this.params);
+          isFunction(this.table.onFetch) &&
+            this.table.onFetch(this.params);
           this.urlState && this.writeUrl();
         }
       } catch (error) {
@@ -508,12 +500,12 @@ export function FFTable(settings) {
       this.fetch();
     },
 
-    // Runs formInit exactly once, after the first fetch succeeds; init() calls
+    // Runs form.onInit exactly once, after the first fetch succeeds; init() calls
     // it immediately instead when deferLoading skips fetching.
     _runFormInitOnce() {
-      if (isFunction(this.form.formInit) && !this.formInitDone) {
-        this.formInitDone = true;
-        this.data = this.form.formInit(this.data);
+      if (isFunction(this.form.onInit) && !this.onInitDone) {
+        this.onInitDone = true;
+        this.data = this.form.onInit(this.data);
       }
     },
 
@@ -560,10 +552,10 @@ export function FFTable(settings) {
           this.addObserver(observer);
         }
       }
-      // formInit runs here (not in init()) so it sees the fully-built DOM — this hook is
+      // form.onInit runs here (not in init()) so it sees the fully-built DOM — this hook is
       // invoked from the root's $nextTick, replacing the previous fixed 500ms delay.
-      if (isFunction(this.form.formInit)) {
-        this.data = this.form.formInit(this.data);
+      if (isFunction(this.form.onInit)) {
+        this.data = this.form.onInit(this.data);
       }
     },
 
@@ -757,7 +749,7 @@ export function FFTable(settings) {
         this.sort = sorts;
         this.params.sort = sorts.map((e) => ({
           ...e,
-          col: this.table.queryTrans[e.col] ?? e.col,
+          col: this.state.queryColumns[e.col] ?? e.col,
         }));
       }
       query.forEach((value, key) => {
@@ -811,7 +803,7 @@ export function FFTable(settings) {
       this.toggleSortColumn(col);
       this.params.sort = this.sort.map((e) => ({
         ...e,
-        col: this.table.queryTrans[e.col],
+        col: this.state.queryColumns[e.col],
       }));
       this.params.pos = 0;
       this.fetch();
@@ -1090,31 +1082,31 @@ export function FFTable(settings) {
     validationRules: {
       required: function (value) {
         return (
-          (value !== null && value !== undefined && value !== "") || this.form.captions.Required
+          (value !== null && value !== undefined && value !== "") || this.captions.Required
         );
       },
       email: function (value) {
         return (
-          !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || this.form.captions.InvalidEmail
+          !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || this.captions.InvalidEmail
         );
       },
       minLength: function (value, min) {
-        return !value || value.length >= min || this.form.captions.MinLength(min);
+        return !value || value.length >= min || this.captions.MinLength(min);
       },
       maxLength: function (value, max) {
-        return !value || value.length <= max || this.form.captions.MaxLength(max);
+        return !value || value.length <= max || this.captions.MaxLength(max);
       },
       min: function (value, min) {
-        return !value || Number(value) >= min || this.form.captions.MinValue(min);
+        return !value || Number(value) >= min || this.captions.MinValue(min);
       },
       max: function (value, max) {
-        return !value || Number(value) <= max || this.form.captions.MaxValue(max);
+        return !value || Number(value) <= max || this.captions.MaxValue(max);
       },
       pattern: function (value, pattern) {
-        return !value || new RegExp(pattern).test(value) || this.form.captions.InvalidFormat;
+        return !value || new RegExp(pattern).test(value) || this.captions.InvalidFormat;
       },
       matches: function (value, field) {
-        return value === this.data[field] || this.form.captions.FieldsMatch;
+        return value === this.data[field] || this.captions.FieldsMatch;
       },
       // No "custom" here: validateField runs a page's own function in its own branch below.
     },
@@ -1165,7 +1157,7 @@ export function FFTable(settings) {
         if (rule === "custom") {
           const result = config(value);
           if (result !== true) {
-            errors.push(typeof result === "string" ? result : this.form.captions.InvalidValue);
+            errors.push(typeof result === "string" ? result : this.captions.InvalidValue);
           }
         }
       }
@@ -1184,7 +1176,7 @@ export function FFTable(settings) {
             return false;
           }
         } catch (error) {
-          this.errors[field.name] = this.form.captions.ValidationFailed;
+          this.errors[field.name] = this.captions.ValidationFailed;
           return false;
         }
       }
@@ -1204,14 +1196,14 @@ export function FFTable(settings) {
         });
 
         if (!response.valid) {
-          this.errors[field.name] = response.message || this.form.captions.InvalidValue;
+          this.errors[field.name] = response.message || this.captions.InvalidValue;
           return false;
         }
 
         delete this.errors[field.name];
         return true;
       } catch (error) {
-        this.errors[field.name] = this.form.captions.ValidationFailed;
+        this.errors[field.name] = this.captions.ValidationFailed;
         return false;
       }
     },
@@ -1306,7 +1298,7 @@ export function FFTable(settings) {
       const delDisplay = isFunction(this.form.deleteDisplay)
         ? this.form.deleteDisplay(this.data)
         : Object.values(pk).join(", ");
-      const { Delete, ConfirmDelete } = this.form.captions;
+      const { Delete, ConfirmDelete } = this.captions;
       this.confirmPopup(Delete, `${ConfirmDelete} ${delDisplay}`, () => {
         this.form.oper = "del";
         this.validate();
@@ -1329,7 +1321,7 @@ export function FFTable(settings) {
             },
           },
           {
-            title: this.form.captions.Cancel,
+            title: this.captions.Cancel,
             type: "cancel",
             onclick() {
               this.close();
@@ -1362,7 +1354,7 @@ export function FFTable(settings) {
     /** Esc: a form nothing was typed into closes at once; typed input is asked about first. */
     cancelForm() {
       if (JSON.stringify(this.data) === this.form.snapshot) return this.closeForm();
-      const { Discard, DiscardMessage } = this.form.captions;
+      const { Discard, DiscardMessage } = this.captions;
       this.confirmPopup(Discard, DiscardMessage, () => this.closeForm());
     },
 
@@ -1475,8 +1467,8 @@ export function FFTable(settings) {
             if (this.selection.length) {
               this.data = { ...this.rows[this.selection[0]] };
             }
-            isFunction(this.form.onSubmitted) &&
-              (await this.form.onSubmitted(row, this.form.oper));
+            isFunction(this.form.onSubmit) &&
+              (await this.form.onSubmit(row, this.form.oper));
             this.state.total++;
             this.syncPaging();
             if (this.form.continousInsert) {
@@ -1490,8 +1482,8 @@ export function FFTable(settings) {
             // A copy, not the row itself: the form edits this object in place, and a cancelled
             // edit must not change what the grid shows.
             this.data = { ...row };
-            isFunction(this.form.onSubmitted) &&
-              (this.data = await this.form.onSubmitted(row, this.form.oper));
+            isFunction(this.form.onSubmit) &&
+              (this.data = await this.form.onSubmit(row, this.form.oper));
             break;
           case "del":
             // Remove the row and corresponding row state
@@ -1521,7 +1513,7 @@ export function FFTable(settings) {
             ? err
             : { message: err, errors: null };
         const message =
-          errorObj.message || err || this.form.captions.AnErrorOccurred;
+          errorObj.message || err || this.captions.AnErrorOccurred;
 
         // Set validation errors if available
         if (errorObj.errors && typeof errorObj.errors === "object") {
@@ -1666,7 +1658,7 @@ export function FFTable(settings) {
     },
 
     // Export: CSV, JSON, XLS-as-HTML. Ported from the PHP fork; the toolbar
-    // dropdown wiring (table.exportable, table.functions overrides) lands
+    // dropdown wiring (table.exportable, table.actions overrides) lands
     // with the neutral templates in phase 2.
     saveCsv() {
       const csv = toCsv(this.titles, this.cols, this.rows);
@@ -1710,11 +1702,11 @@ export function FFTable(settings) {
       }
       if (
         event.table === this.table.masterId &&
-        isFunction(this.table.masterChanged)
+        isFunction(this.table.onMasterChange)
       ) {
         this.params.limit =
           event.event === "select"
-            ? this.table.masterChanged(event.data)
+            ? this.table.onMasterChange(event.data)
             : this.table.limit;
         this.fetch();
       }
