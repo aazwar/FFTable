@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Arabic (RTL) and Japanese locales</title>
+  <link rel="stylesheet" href="../dist/fftable.css" />
+  <script src="../dist/fftable.min.js"></script>
+  <script defer src="../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    .page > div + div { margin-top: 2rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 1rem; }
+    h2 { font-size: 0.9rem; color: #374151; margin: 0 0 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Locale demo: Arabic (RTL) and Japanese (LTR)</h1>
+    <div>
+      <h2>Arabic — dir is set to rtl automatically</h2>
+      <div x-data="gridAr()">
+        <div id="ar-table" data-fftable></div>
+      </div>
+    </div>
+    <div>
+      <h2>Japanese — stays LTR</h2>
+      <div x-data="gridJa()">
+        <div id="ja-table" data-fftable></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function rows(locale) {
+      return Array.from({ length: 9 }, (_, i) => ({
+        id: i + 1,
+        name: `${locale} ${String(i + 1).padStart(2, "0")}`,
+        email: `user${i + 1}@example.com`,
+        amount: 25000 * (i + 1),
+      }));
+    }
+    function gridAr() {
+      return FFTable({
+        locale: "ar",
+        table: { containerId: "ar-table", data: rows("مستخدم"), pageSize: 9, searchBox: true, searchable: [{ col: "name", op: "like" }] },
+        fields: [
+          { name: "name", title: "الاسم", searchable: "like" },
+          { name: "email", title: "البريد" },
+          { name: "amount", title: "المبلغ" },
+        ],
+      });
+    }
+    function gridJa() {
+      return FFTable({
+        locale: "ja",
+        table: { containerId: "ja-table", data: rows("ユーザー"), pageSize: 9 },
+        fields: [
+          { name: "name", title: "名前" },
+          { name: "email", title: "メール" },
+          { name: "amount", title: "金額" },
+        ],
+      });
+    }
+  </script>
+</body>
+</html>

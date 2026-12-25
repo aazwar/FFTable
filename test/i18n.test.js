@@ -25,3 +25,26 @@ test("captions follow locale: english default, id overlay, user wins", () => {
     assert.equal(override.captions.Add, "Tambah"); // user beats locale
     assert.equal(override.captions.Ok, "Simpan"); // locale still fills the rest
 });
+
+test("every locale exposes the same key set as en (captions + flat keys)", async () => {
+    const { messages } = await import("../src/js/i18n.js");
+    const enFlat = Object.keys(messages.en).filter((k) => k !== "captions").sort();
+    const enCap = Object.keys(messages.en.captions).sort();
+    for (const locale of ["id", "ar", "ja"]) {
+        const dict = messages[locale];
+        assert.deepEqual(Object.keys(dict).filter((k) => k !== "captions").sort(), enFlat, `${locale} flat keys`);
+        assert.deepEqual(Object.keys(dict.captions).sort(), enCap, `${locale} captions keys`);
+    }
+});
+
+test("isRtl covers rtl scripts and their language prefixes", async () => {
+    const { isRtl, messages } = await import("../src/js/i18n.js");
+    assert.ok(isRtl("ar"));
+    assert.ok(isRtl("ar-SA"));
+    assert.ok(isRtl("he"));
+    assert.ok(!isRtl("ja"));
+    assert.ok(!isRtl("id"));
+    assert.ok(!isRtl(undefined));
+    // bundle sanity: ar and ja dictionaries exist
+    assert.ok(messages.ar && messages.ja);
+});

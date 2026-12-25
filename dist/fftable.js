@@ -457,11 +457,158 @@ var messages = {
     "table.export_selected": "Ekspor yang Dipilih",
     "table.apply_filter": "Terapkan",
     "table.clear_filter": "Bersihkan"
+  },
+  ar: {
+    captions: {
+      Add: "\u0625\u0636\u0627\u0641\u0629",
+      Edit: "\u062A\u0639\u062F\u064A\u0644",
+      Delete: "\u062D\u0630\u0641",
+      Print: "\u0637\u0628\u0627\u0639\u0629",
+      Search: "\u0628\u062D\u062B",
+      Filter: "\u062A\u0635\u0641\u064A\u0629",
+      Apply: "\u062A\u0637\u0628\u064A\u0642",
+      Clear: "\u0645\u0633\u062D",
+      Select: "-- \u0627\u062E\u062A\u0631 --",
+      SelectAll: "\u062A\u062D\u062F\u064A\u062F \u0627\u0644\u0643\u0644",
+      SelectRow: "\u062A\u062D\u062F\u064A\u062F \u0635\u0641",
+      From: "\u0645\u0646",
+      To: "\u0625\u0644\u0649",
+      Enter: "\u0623\u062F\u062E\u0644 ",
+      Ok: "\u062D\u0641\u0638",
+      Cancel: "\u0625\u0644\u063A\u0627\u0621",
+      Previous: "\u0627\u0644\u0633\u0627\u0628\u0642",
+      Next: "\u0627\u0644\u062A\u0627\u0644\u064A",
+      Retry: "\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0629",
+      Dismiss: "\u0625\u063A\u0644\u0627\u0642",
+      LoadError: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A",
+      LoadErrorHint: "\u062D\u062F\u062B \u062E\u0637\u0623 \u0623\u062B\u0646\u0627\u0621 \u062A\u062D\u0645\u064A\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062C\u062F\u0648\u0644",
+      NoData: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A",
+      Showing: "\u064A\u0639\u0631\u0636",
+      Of: "\u0645\u0646",
+      Required: "\u0647\u0630\u0627 \u0627\u0644\u062D\u0642\u0644 \u0645\u0637\u0644\u0648\u0628",
+      InvalidEmail: "\u0635\u064A\u063A\u0629 \u0627\u0644\u0628\u0631\u064A\u062F \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629",
+      InvalidFormat: "\u0635\u064A\u063A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629",
+      FieldsMatch: "\u064A\u062C\u0628 \u0623\u0646 \u062A\u062A\u0637\u0627\u0628\u0642 \u0627\u0644\u062D\u0642\u0648\u0644",
+      InvalidValue: "\u0642\u064A\u0645\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629",
+      ValidationFailed: "\u0641\u0634\u0644 \u0627\u0644\u062A\u062D\u0642\u0642",
+      MinLength: (n) => `\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 ${n} \u062D\u0631\u0641\u064B\u0627`,
+      MaxLength: (n) => `\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u0642\u0635\u0649 ${n} \u062D\u0631\u0641\u064B\u0627`,
+      MinValue: (n) => `\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 ${n}`,
+      MaxValue: (n) => `\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u0642\u0635\u0649 ${n}`,
+      ConfirmDelete: "\u062D\u0630\u0641 \u0647\u0630\u0647 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A\u061F",
+      Discard: "\u062A\u062C\u0627\u0647\u0644 \u0627\u0644\u062A\u063A\u064A\u064A\u0631\u0627\u062A\u061F",
+      DiscardMessage: "\u062A\u063A\u064A\u064A\u0631\u0627\u062A \u063A\u064A\u0631 \u0645\u062D\u0641\u0648\u0638\u0629 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0646\u0645\u0648\u0630\u062C. \u0647\u0644 \u062A\u0631\u064A\u062F \u0625\u063A\u0644\u0627\u0642\u0647\u061F",
+      AnErrorOccurred: "\u062D\u062F\u062B \u062E\u0637\u0623"
+    },
+    "table.showing": "\u064A\u0639\u0631\u0636",
+    "table.of": "\u0645\u0646",
+    "table.loading": "\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u062D\u0645\u064A\u0644",
+    "table.load_more": "\u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u0632\u064A\u062F",
+    "table.no_data": "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A",
+    "table.no_data_description": "\u062D\u0627\u0648\u0644 \u062A\u0639\u062F\u064A\u0644 \u0645\u0639\u0627\u064A\u064A\u0631 \u0627\u0644\u0628\u062D\u062B \u0623\u0648 \u0627\u0644\u062A\u0635\u0641\u064A\u0629",
+    "table.error_title": "\u062A\u0639\u0630\u0631 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A",
+    "table.error_generic": "\u062D\u062F\u062B \u062E\u0637\u0623 \u063A\u064A\u0631 \u0645\u062A\u0648\u0642\u0639 \u0623\u062B\u0646\u0627\u0621 \u062A\u062D\u0645\u064A\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062C\u062F\u0648\u0644",
+    "table.retry": "\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0629",
+    "table.dismiss": "\u0625\u063A\u0644\u0627\u0642",
+    "table.new_btn": "\u062C\u062F\u064A\u062F",
+    "table.edit_btn": "\u062A\u0639\u062F\u064A\u0644",
+    "table.delete_btn": "\u062D\u0630\u0641",
+    "table.print_btn": "\u0637\u0628\u0627\u0639\u0629",
+    "table.search": "\u0628\u062D\u062B",
+    "table.filter": "\u062A\u0635\u0641\u064A\u0629",
+    "table.enter": "\u0623\u062F\u062E\u0644",
+    "table.from": "\u0645\u0646",
+    "table.to": "\u0625\u0644\u0649",
+    "table.select": "\u0627\u062E\u062A\u0631",
+    "table.select_option": "\u0627\u062E\u062A\u0631 \u062E\u064A\u0627\u0631\u064B\u0627",
+    "table.export_btn": "\u062A\u0635\u062F\u064A\u0631",
+    "table.export_csv": "\u062A\u0635\u062F\u064A\u0631 \u0643\u0640 CSV",
+    "table.export_excel": "\u062A\u0635\u062F\u064A\u0631 \u0643\u0640 Excel",
+    "table.export_json": "\u062A\u0635\u062F\u064A\u0631 \u0643\u0640 JSON",
+    "table.export_selected": "\u062A\u0635\u062F\u064A\u0631 \u0627\u0644\u0645\u062D\u062F\u062F",
+    "table.apply_filter": "\u062A\u0637\u0628\u064A\u0642 \u0627\u0644\u062A\u0635\u0641\u064A\u0629",
+    "table.clear_filter": "\u0645\u0633\u062D"
+  },
+  ja: {
+    captions: {
+      Add: "\u65B0\u898F",
+      Edit: "\u7DE8\u96C6",
+      Delete: "\u524A\u9664",
+      Print: "\u5370\u5237",
+      Search: "\u691C\u7D22",
+      Filter: "\u7D5E\u308A\u8FBC\u307F",
+      Apply: "\u9069\u7528",
+      Clear: "\u30AF\u30EA\u30A2",
+      Select: "-- \u9078\u629E --",
+      SelectAll: "\u3059\u3079\u3066\u9078\u629E",
+      SelectRow: "\u884C\u3092\u9078\u629E",
+      From: "\u304B\u3089",
+      To: "\u307E\u3067",
+      Enter: "\u5165\u529B ",
+      Ok: "\u4FDD\u5B58",
+      Cancel: "\u30AD\u30E3\u30F3\u30BB\u30EB",
+      Previous: "\u524D\u3078",
+      Next: "\u6B21\u3078",
+      Retry: "\u518D\u8A66\u884C",
+      Dismiss: "\u9589\u3058\u308B",
+      LoadError: "\u30C7\u30FC\u30BF\u306E\u8AAD\u307F\u8FBC\u307F\u306B\u5931\u6557\u3057\u307E\u3057\u305F",
+      LoadErrorHint: "\u30C6\u30FC\u30D6\u30EB\u30C7\u30FC\u30BF\u306E\u8AAD\u307F\u8FBC\u307F\u4E2D\u306B\u30A8\u30E9\u30FC\u304C\u767A\u751F\u3057\u307E\u3057\u305F",
+      NoData: "\u30C7\u30FC\u30BF\u304C\u3042\u308A\u307E\u305B\u3093",
+      Showing: "\u8868\u793A",
+      Of: "\u4EF6\u4E2D",
+      Required: "\u3053\u306E\u9805\u76EE\u306F\u5FC5\u9808\u3067\u3059",
+      InvalidEmail: "\u30E1\u30FC\u30EB\u30A2\u30C9\u30EC\u30B9\u306E\u5F62\u5F0F\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093",
+      InvalidFormat: "\u5F62\u5F0F\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093",
+      FieldsMatch: "\u5165\u529B\u5185\u5BB9\u304C\u4E00\u81F4\u3057\u307E\u305B\u3093",
+      InvalidValue: "\u5024\u304C\u7121\u52B9\u3067\u3059",
+      ValidationFailed: "\u691C\u8A3C\u306B\u5931\u6557\u3057\u307E\u3057\u305F",
+      MinLength: (n) => `${n} \u6587\u5B57\u4EE5\u4E0A\u3067\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044`,
+      MaxLength: (n) => `${n} \u6587\u5B57\u4EE5\u4E0B\u3067\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044`,
+      MinValue: (n) => `${n} \u4EE5\u4E0A\u306E\u5024\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044`,
+      MaxValue: (n) => `${n} \u4EE5\u4E0B\u306E\u5024\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044`,
+      ConfirmDelete: "\u3053\u306E\u30C7\u30FC\u30BF\u3092\u524A\u9664\u3057\u307E\u3059\u304B\uFF1F",
+      Discard: "\u5909\u66F4\u3092\u7834\u68C4\u3057\u307E\u3059\u304B\uFF1F",
+      DiscardMessage: "\u4FDD\u5B58\u3055\u308C\u3066\u3044\u306A\u3044\u5909\u66F4\u304C\u3042\u308A\u307E\u3059\u3002\u9589\u3058\u307E\u3059\u304B\uFF1F",
+      AnErrorOccurred: "\u30A8\u30E9\u30FC\u304C\u767A\u751F\u3057\u307E\u3057\u305F"
+    },
+    "table.showing": "\u8868\u793A",
+    "table.of": "\u4EF6\u4E2D",
+    "table.loading": "\u8AAD\u307F\u8FBC\u307F\u4E2D",
+    "table.load_more": "\u3055\u3089\u306B\u8AAD\u307F\u8FBC\u3080",
+    "table.no_data": "\u30C7\u30FC\u30BF\u304C\u3042\u308A\u307E\u305B\u3093",
+    "table.no_data_description": "\u691C\u7D22\u6761\u4EF6\u3084\u30D5\u30A3\u30EB\u30BF\u30FC\u3092\u8ABF\u6574\u3057\u3066\u304F\u3060\u3055\u3044",
+    "table.error_title": "\u30C7\u30FC\u30BF\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093",
+    "table.error_generic": "\u30C6\u30FC\u30D6\u30EB\u30C7\u30FC\u30BF\u306E\u8AAD\u307F\u8FBC\u307F\u4E2D\u306B\u4E88\u671F\u3057\u306A\u3044\u30A8\u30E9\u30FC\u304C\u767A\u751F\u3057\u307E\u3057\u305F",
+    "table.retry": "\u518D\u8A66\u884C",
+    "table.dismiss": "\u9589\u3058\u308B",
+    "table.new_btn": "\u65B0\u898F",
+    "table.edit_btn": "\u7DE8\u96C6",
+    "table.delete_btn": "\u524A\u9664",
+    "table.print_btn": "\u5370\u5237",
+    "table.search": "\u691C\u7D22",
+    "table.filter": "\u7D5E\u308A\u8FBC\u307F",
+    "table.enter": "\u5165\u529B",
+    "table.from": "\u304B\u3089",
+    "table.to": "\u307E\u3067",
+    "table.select": "\u9078\u629E",
+    "table.select_option": "\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044",
+    "table.export_btn": "\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
+    "table.export_csv": "CSV \u3067\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
+    "table.export_excel": "Excel \u3067\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
+    "table.export_json": "JSON \u3067\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
+    "table.export_selected": "\u9078\u629E\u9805\u76EE\u3092\u30A8\u30AF\u30B9\u30DD\u30FC\u30C8",
+    "table.apply_filter": "\u30D5\u30A3\u30EB\u30BF\u30FC\u3092\u9069\u7528",
+    "table.clear_filter": "\u30AF\u30EA\u30A2"
   }
 };
 function translate(key, locale) {
   const set = messages[locale ?? "en"] ?? messages.en;
   return set[key] ?? messages.en[key] ?? key;
+}
+var rtlLocales = ["ar", "he", "fa", "ur"];
+function isRtl(locale) {
+  const lang = String(locale ?? "").toLowerCase().split("-")[0];
+  return rtlLocales.includes(lang);
 }
 
 // src/js/pager.js
@@ -1344,6 +1491,10 @@ function FFTable(settings) {
       }
       const container = document.getElementById(this.table.containerId);
       if (container) {
+        const root = container.closest("[data-fftable]");
+        if (root && isRtl(this.locale) && !root.hasAttribute("dir")) {
+          root.setAttribute("dir", "rtl");
+        }
         this.addEventListener(container, "scroll", () => {
           const nearBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 100;
           container.setAttribute(

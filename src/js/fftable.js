@@ -1,7 +1,7 @@
 "use strict";
 
 import dayjs from "dayjs";
-import { messages } from "./i18n.js";
+import { isRtl, messages } from "./i18n.js";
 import { pagination } from "./pager.js";
 import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
@@ -532,6 +532,12 @@ export function FFTable(settings) {
       // and observer belong here: in init() the lookup always came up empty.
       const container = document.getElementById(this.table.containerId);
       if (container) {
+        // RTL script locales: mirror the whole grid unless the page already
+        // set a direction on the placeholder.
+        const root = container.closest("[data-fftable]");
+        if (root && isRtl(this.locale) && !root.hasAttribute("dir")) {
+          root.setAttribute("dir", "rtl");
+        }
         this.addEventListener(container, "scroll", () => {
           const nearBottom =
             container.scrollHeight - container.scrollTop <=

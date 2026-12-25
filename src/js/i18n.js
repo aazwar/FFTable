@@ -108,6 +108,103 @@ export const messages = {
         "table.apply_filter": "Terapkan",
         "table.clear_filter": "Bersihkan",
     },
+    ar: {
+        captions: {
+            Add: "إضافة", Edit: "تعديل", Delete: "حذف", Print: "طباعة",
+            Search: "بحث", Filter: "تصفية", Apply: "تطبيق", Clear: "مسح",
+            Select: "-- اختر --", SelectAll: "تحديد الكل", SelectRow: "تحديد صف",
+            From: "من", To: "إلى", Enter: "أدخل ",
+            Ok: "حفظ", Cancel: "إلغاء", Previous: "السابق", Next: "التالي",
+            Retry: "إعادة المحاولة", Dismiss: "إغلاق", LoadError: "فشل تحميل البيانات",
+            LoadErrorHint: "حدث خطأ أثناء تحميل بيانات الجدول", NoData: "لا توجد بيانات",
+            Showing: "يعرض", Of: "من",
+            Required: "هذا الحقل مطلوب", InvalidEmail: "صيغة البريد الإلكتروني غير صالحة",
+            InvalidFormat: "صيغة غير صالحة", FieldsMatch: "يجب أن تتطابق الحقول",
+            InvalidValue: "قيمة غير صالحة", ValidationFailed: "فشل التحقق",
+            MinLength: (/** @type {number} */ n) => `الحد الأدنى ${n} حرفًا`, MaxLength: (/** @type {number} */ n) => `الحد الأقصى ${n} حرفًا`,
+            MinValue: (/** @type {number} */ n) => `الحد الأدنى ${n}`, MaxValue: (/** @type {number} */ n) => `الحد الأقصى ${n}`,
+            ConfirmDelete: "حذف هذه البيانات؟", Discard: "تجاهل التغييرات؟",
+            DiscardMessage: "تغييرات غير محفوظة في هذا النموذج. هل تريد إغلاقه؟",
+            AnErrorOccurred: "حدث خطأ",
+        },
+        "table.showing": "يعرض",
+        "table.of": "من",
+        "table.loading": "جارٍ التحميل",
+        "table.load_more": "تحميل المزيد",
+        "table.no_data": "لا توجد بيانات",
+        "table.no_data_description": "حاول تعديل معايير البحث أو التصفية",
+        "table.error_title": "تعذر تحميل البيانات",
+        "table.error_generic": "حدث خطأ غير متوقع أثناء تحميل بيانات الجدول",
+        "table.retry": "إعادة المحاولة",
+        "table.dismiss": "إغلاق",
+        "table.new_btn": "جديد",
+        "table.edit_btn": "تعديل",
+        "table.delete_btn": "حذف",
+        "table.print_btn": "طباعة",
+        "table.search": "بحث",
+        "table.filter": "تصفية",
+        "table.enter": "أدخل",
+        "table.from": "من",
+        "table.to": "إلى",
+        "table.select": "اختر",
+        "table.select_option": "اختر خيارًا",
+        "table.export_btn": "تصدير",
+        "table.export_csv": "تصدير كـ CSV",
+        "table.export_excel": "تصدير كـ Excel",
+        "table.export_json": "تصدير كـ JSON",
+        "table.export_selected": "تصدير المحدد",
+        "table.apply_filter": "تطبيق التصفية",
+        "table.clear_filter": "مسح",
+    },
+    ja: {
+        captions: {
+            Add: "新規", Edit: "編集", Delete: "削除", Print: "印刷",
+            Search: "検索", Filter: "絞り込み", Apply: "適用", Clear: "クリア",
+            Select: "-- 選択 --", SelectAll: "すべて選択", SelectRow: "行を選択",
+            From: "から", To: "まで", Enter: "入力 ",
+            Ok: "保存", Cancel: "キャンセル", Previous: "前へ", Next: "次へ",
+            Retry: "再試行", Dismiss: "閉じる", LoadError: "データの読み込みに失敗しました",
+            LoadErrorHint: "テーブルデータの読み込み中にエラーが発生しました", NoData: "データがありません",
+            Showing: "表示", Of: "件中",
+            Required: "この項目は必須です", InvalidEmail: "メールアドレスの形式が正しくありません",
+            InvalidFormat: "形式が正しくありません", FieldsMatch: "入力内容が一致しません",
+            InvalidValue: "値が無効です", ValidationFailed: "検証に失敗しました",
+            MinLength: (/** @type {number} */ n) => `${n} 文字以上で入力してください`, MaxLength: (/** @type {number} */ n) => `${n} 文字以下で入力してください`,
+            MinValue: (/** @type {number} */ n) => `${n} 以上の値を入力してください`, MaxValue: (/** @type {number} */ n) => `${n} 以下の値を入力してください`,
+            ConfirmDelete: "このデータを削除しますか？", Discard: "変更を破棄しますか？",
+            DiscardMessage: "保存されていない変更があります。閉じますか？",
+            AnErrorOccurred: "エラーが発生しました",
+        },
+        "table.showing": "表示",
+        "table.of": "件中",
+        "table.loading": "読み込み中",
+        "table.load_more": "さらに読み込む",
+        "table.no_data": "データがありません",
+        "table.no_data_description": "検索条件やフィルターを調整してください",
+        "table.error_title": "データを読み込めません",
+        "table.error_generic": "テーブルデータの読み込み中に予期しないエラーが発生しました",
+        "table.retry": "再試行",
+        "table.dismiss": "閉じる",
+        "table.new_btn": "新規",
+        "table.edit_btn": "編集",
+        "table.delete_btn": "削除",
+        "table.print_btn": "印刷",
+        "table.search": "検索",
+        "table.filter": "絞り込み",
+        "table.enter": "入力",
+        "table.from": "から",
+        "table.to": "まで",
+        "table.select": "選択",
+        "table.select_option": "選択してください",
+        "table.export_btn": "エクスポート",
+        "table.export_csv": "CSV でエクスポート",
+        "table.export_excel": "Excel でエクスポート",
+        "table.export_json": "JSON でエクスポート",
+        "table.export_selected": "選択項目をエクスポート",
+        "table.apply_filter": "フィルターを適用",
+        "table.clear_filter": "クリア",
+    },
+
 };
 
 /**
@@ -120,4 +217,14 @@ export const messages = {
 export function translate(key, locale) {
     const set = messages[locale ?? "en"] ?? messages.en;
     return set[key] ?? messages.en[key] ?? key;
+}
+
+// Scripts that read right-to-left; the grid sets dir="rtl" on its root when
+// the active locale belongs here (a page-set dir attribute wins).
+export const rtlLocales = ["ar", "he", "fa", "ur"];
+
+/** True when the locale code (or its language part) reads right-to-left. */
+export function isRtl(/** @type {string} */ locale) {
+    const lang = String(locale ?? "").toLowerCase().split("-")[0];
+    return rtlLocales.includes(lang);
 }
