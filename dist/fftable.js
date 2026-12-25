@@ -871,12 +871,22 @@ function saveAs(blob, filename) {
 
 // src/js/exporting.js
 function toCsv(titles, cols, rows) {
-  const header = titles.map((e) => JSON.stringify(e)).join(",");
+  const cell = (v) => {
+    if (v === void 0) return "";
+    if (v === null) return "null";
+    if (typeof v === "string") {
+      if (/^[=+@]/.test(v)) v = "'" + v;
+      return '"' + v.replace(/"/g, '""') + '"';
+    }
+    if (typeof v === "number" || typeof v === "boolean") return String(v);
+    return '"' + JSON.stringify(v).replace(/"/g, '""') + '"';
+  };
+  const header = titles.map(cell).join(",");
   const lines = rows.map((row) => {
-    const values = cols.map((col) => row[col]);
-    return values.map((v) => JSON.stringify(v)).join(",");
+    const values = cols.map((col) => cell(row[col]));
+    return values.join(",");
   });
-  return header + "\n" + lines.join("\n");
+  return "\uFEFF" + header + "\n" + lines.join("\n");
 }
 function toJson(titles, cols, rows) {
   return rows.map((row) => {
@@ -888,21 +898,23 @@ function toJson(titles, cols, rows) {
   });
 }
 function toXlsHtml(titles, cols, rows) {
-  let html = "<table><thead><tr>";
+  const parts = ["\uFEFF<table><thead><tr>"];
   titles.forEach((t) => {
-    html += "<th>" + t + "</th>";
+    parts.push("<th>" + t + "</th>");
   });
-  html += "</tr></thead><tbody>";
+  parts.push("</tr></thead><tbody>");
   rows.forEach((row) => {
-    html += "<tr>";
+    parts.push("<tr>");
     cols.forEach((col) => {
       const val = row[col];
-      html += "<td>" + (val != null ? String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "") + "</td>";
+      parts.push(
+        "<td>" + (val != null ? String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "") + "</td>"
+      );
     });
-    html += "</tr>";
+    parts.push("</tr>");
   });
-  html += "</tbody></table>";
-  return html;
+  parts.push("</tbody></table>");
+  return parts.join("");
 }
 
 // src/js/http.js
@@ -2437,7 +2449,7 @@ function FFTable(settings) {
     // with the neutral templates in phase 2.
     saveCsv() {
       const csv = toCsv(this.titles, this.cols, this.rows);
-      const blob = new Blob([csv], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       saveAs(blob, (this.form.object || "Data") + ".csv");
     },
     getSelectedData() {
@@ -2452,7 +2464,7 @@ function FFTable(settings) {
       const selectedRows = this.getSelectedData();
       if (!selectedRows.length) return;
       const csv = toCsv(this.titles, this.cols, selectedRows);
-      const blob = new Blob([csv], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
       saveAs(blob, (this.form.object || "Data") + "_selected.csv");
     },
     saveExcel() {
