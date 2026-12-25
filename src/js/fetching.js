@@ -15,7 +15,8 @@
  * @param {SortEntry[]} sort - active sort columns
  * @param {number} pos - zero-based page index
  * @param {number} size - page size
- * @returns {{ rows: Record<string, any>[], total: number, count: number }}
+ * @returns {{ rows: Record<string, any>[], total: number, count: number, pos: number }} the
+ * clamped zero-based page actually shown
  */
 export function localPage(data, sort, pos, size) {
     let rows = [...data];
@@ -30,11 +31,15 @@ export function localPage(data, sort, pos, size) {
             return 0;
         });
     }
-    rows = rows.slice(pos * size, (pos + 1) * size);
     let total = data.length;
     let count =
         Math.floor(total / size) + (total % size ? 1 : 0);
-    return { rows, total, count };
+    // mirror pageFromResponse: a position past the last page (filters narrowed
+    // the dataset, a restored state) clamps to the last page instead of
+    // painting an empty grid
+    const page = Math.min(pos, Math.max(0, count - 1));
+    rows = rows.slice(page * size, (page + 1) * size);
+    return { rows, total, count, pos: page };
 }
 
 /**

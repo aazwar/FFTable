@@ -295,7 +295,12 @@ export function FFTable(settings) {
 
       // 7. Setup form and table columns
       this.form.watch = [...new Set(this.form.watch)];
-      // restore the saved layout (visibility + widths) before deriving columns
+      // snapshot config defaults for resetState(), then restore the saved
+      // layout + state (visibility, widths, pins, filter, search, quick, page)
+      // before deriving columns. quick must exist before loadLayout: the
+      // restore writes it.
+      this.quick = ""; // client-side quick filter input; never sent to the wire
+      this._fieldDefaults = this.fields.map((f) => ({ name: f.name, visible: f.visible, pin: f.pin }));
       if (this.table.stateKey) this.loadLayout();
       this.buildCols();
       this.form.fields = this.fields.filter((e) => !(e.virtual || e.hidden));
@@ -312,7 +317,6 @@ export function FFTable(settings) {
       // header is clicked. Copies keep the caller's config array pristine.
       this.sort = this.table.sort.map((e) => ({ ...e }));
       this.pruneSort();
-      this.quick = ""; // client-side quick filter input; never sent to the wire
 
       // form.onFirstLoad runs after the first fetch succeeds (see _runFormInitOnce);
       // with deferLoading there is no fetch, so run it immediately.
@@ -440,7 +444,7 @@ export function FFTable(settings) {
           this.quick,
           this.cols,
         );
-        const { rows, total, count } = localPage(
+        const { rows, total, count, pos } = localPage(
           matched,
           this.sort,
           this.params.pos,
@@ -451,7 +455,10 @@ export function FFTable(settings) {
         this.clearSelection(); // Row set replaced — index-keyed selection is stale
         this.state.total = total;
         this.state.count = count;
-        this.state.pos = this.params.pos;
+        // adopt the clamped page so params and UI stay in sync (server branch
+        // does the same via pageFromResponse)
+        this.state.pos = pos;
+        this.params.pos = pos;
         this.paging = pagination(this.currentPage, this.totalPages);
         setTimeout(() => {
           document
@@ -460,6 +467,7 @@ export function FFTable(settings) {
         }, 100);
         this._runFormInitOnce();
         isFunction(this.table.onFetched) && this.table.onFetched(this.params);
+        this.saveLayout(); // pos/search/quick/filter changed → snapshot
         this.urlState && this.writeUrl();
         return;
       }
@@ -509,6 +517,7 @@ export function FFTable(settings) {
           // Called once the grid holds the new rows: a hook totalling a column reads this.rows.
           isFunction(this.table.onFetched) &&
             this.table.onFetched(this.params);
+          this.saveLayout(); // pos/search/quick/filter changed → snapshot
           this.urlState && this.writeUrl();
         }
       } catch (error) {
@@ -801,8 +810,14 @@ export function FFTable(settings) {
      */
     readUrl() {
       const query = new URLSearchParams(location.search);
-      this.params.pos = Number(query.get("pos")) || 0;
-      this.params.search = query.get("q") || "";
+      // The URL wins over stateKey-restored values, but only for values it
+      // actually carries — an absent param must not wipe what was restored.
+      // Grids without a stateKey start at the same defaults as before, so a
+      // bare reload still opens page 1.
+      const pos = query.get("pos");
+      if (pos !== null) this.params.pos = Number(pos) || 0;
+      const q = query.get("q");
+      if (q !== null) this.params.search = q;
       const sorts = query
         .getAll("sort")
         .map((entry) => {
@@ -929,6 +944,21 @@ export function FFTable(settings) {
             field.pin = side;
           }
         }
+        // remember what the user filtered, searched and paged. Filter values
+        // merge onto the config-defined panel entries, so a saved name that no
+        // longer exists cannot resurrect itself. A URL bookmark (readUrl, later
+        // in init) still wins for pos/search/sort on the page's primary grid.
+        const st = saved.state ?? {};
+        if (Number(st.pos) >= 0) this.params.pos = Number(st.pos);
+        if (typeof st.search === "string") this.params.search = st.search;
+        if (typeof st.quick === "string") this.quick = st.quick;
+        for (const entry of Array.isArray(st.filter) ? st.filter : []) {
+          const target = this.params.filter.find((e) => e.name === entry.name);
+          if (target) {
+            target.value = String(entry.value ?? "");
+            target.value2 = String(entry.value2 ?? "");
+          }
+        }
       } catch {
         // corrupted entry behaves like no saved layout
       }
@@ -941,14 +971,63 @@ export function FFTable(settings) {
       for (const e of this.fields) {
         if (!e.hidden && e.pin) pins[e.name] = e.pin;
       }
+      // only panel entries the user actually filled are worth persisting
+      const state = {
+        pos: this.state.pos ?? 0,
+        search: String(this.params.search ?? ""),
+        quick: String(this.quick ?? ""),
+        filter: (this.params.filter ?? [])
+          .filter(
+            (e) => String(e.value ?? "").trim() !== "" || String(e.value2 ?? "").trim() !== "",
+          )
+          .map(({ name, value, value2 }) => ({
+            name,
+            value: String(value ?? ""),
+            value2: String(value2 ?? ""),
+          })),
+      };
       try {
         localStorage.setItem(
           "fftable.layout." + this.table.stateKey,
-          JSON.stringify({ v: 1, widths: this.colWidths, hidden, pins }),
+          JSON.stringify({ v: 1, widths: this.colWidths, hidden, pins, state }),
         );
       } catch {
         // quota exceeded: layout just does not persist
       }
+    },
+
+    // Clear the saved layout + state (if any) and restore config defaults.
+    resetState() {
+      if (this.table.stateKey) {
+        try {
+          localStorage.removeItem("fftable.layout." + this.table.stateKey);
+        } catch {
+          // blocked storage: the in-memory reset below still applies
+        }
+      }
+      for (const d of this._fieldDefaults ?? []) {
+        const field = this.fields.find((e) => e.name === d.name);
+        if (field) {
+          field.visible = d.visible;
+          field.pin = d.pin;
+        }
+      }
+      this.colWidths = {};
+      this.quick = "";
+      this.params.search = "";
+      for (const entry of this.params.filter) {
+        entry.value = "";
+        entry.value2 = "";
+      }
+      this.sort = this.table.sort.map((e) => ({ ...e }));
+      this.pruneSort();
+      this.params.sort = this.sort.map((e) => ({
+        ...e,
+        col: this.queryColumns[e.col] ?? e.col,
+      }));
+      this.params.pos = 0;
+      this.buildCols();
+      this.fetch();
     },
 
     captureWidths() {
@@ -1110,6 +1189,7 @@ export function FFTable(settings) {
       this.rows = quickMatch(this._rawRows ?? [], this.quick, this.cols);
       this.syncRowState(); // Row set replaced — index-keyed selection is stale
       this.clearSelection();
+      this.saveLayout();
     },
 
     doSort(event, col) {

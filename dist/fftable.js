@@ -739,10 +739,11 @@ function localPage(data, sort, pos, size) {
       return 0;
     });
   }
-  rows = rows.slice(pos * size, (pos + 1) * size);
   let total = data.length;
   let count = Math.floor(total / size) + (total % size ? 1 : 0);
-  return { rows, total, count };
+  const page = Math.min(pos, Math.max(0, count - 1));
+  rows = rows.slice(page * size, (page + 1) * size);
+  return { rows, total, count, pos: page };
 }
 function decodeRows(rows, fields) {
   if (fields.some((e) => e.decoder)) {
@@ -1372,6 +1373,8 @@ function FFTable(settings) {
         }
       }
       this.form.watch = [...new Set(this.form.watch)];
+      this.quick = "";
+      this._fieldDefaults = this.fields.map((f) => ({ name: f.name, visible: f.visible, pin: f.pin }));
       if (this.table.stateKey) this.loadLayout();
       this.buildCols();
       this.form.fields = this.fields.filter((e) => !(e.virtual || e.hidden));
@@ -1381,7 +1384,6 @@ function FFTable(settings) {
       this.params.sort = this.table.sort;
       this.sort = this.table.sort.map((e) => ({ ...e }));
       this.pruneSort();
-      this.quick = "";
       if (isFunction(this.form.onFirstLoad) && this.table.deferLoading) {
         this.data = this.form.onFirstLoad(this.data);
       }
@@ -1472,7 +1474,7 @@ function FFTable(settings) {
           this.quick,
           this.cols
         );
-        const { rows, total, count } = localPage(
+        const { rows, total, count, pos } = localPage(
           matched,
           this.sort,
           this.params.pos,
@@ -1483,13 +1485,15 @@ function FFTable(settings) {
         this.clearSelection();
         this.state.total = total;
         this.state.count = count;
-        this.state.pos = this.params.pos;
+        this.state.pos = pos;
+        this.params.pos = pos;
         this.paging = pagination(this.currentPage, this.totalPages);
         setTimeout(() => {
           document.getElementById(this.table.containerId).scroll({ top: 0, left: 0, behavior: "auto" });
         }, 100);
         this._runFormInitOnce();
         isFunction(this.table.onFetched) && this.table.onFetched(this.params);
+        this.saveLayout();
         this.urlState && this.writeUrl();
         return;
       }
@@ -1529,6 +1533,7 @@ function FFTable(settings) {
           }
           this._runFormInitOnce();
           isFunction(this.table.onFetched) && this.table.onFetched(this.params);
+          this.saveLayout();
           this.urlState && this.writeUrl();
         }
       } catch (error) {
@@ -1763,8 +1768,10 @@ function FFTable(settings) {
      */
     readUrl() {
       const query = new URLSearchParams(location.search);
-      this.params.pos = Number(query.get("pos")) || 0;
-      this.params.search = query.get("q") || "";
+      const pos = query.get("pos");
+      if (pos !== null) this.params.pos = Number(pos) || 0;
+      const q = query.get("q");
+      if (q !== null) this.params.search = q;
       const sorts = query.getAll("sort").map((entry) => {
         const [col, sort] = entry.split(":");
         return { col, sort: sort === "desc" ? "desc" : "asc" };
@@ -1862,6 +1869,17 @@ function FFTable(settings) {
             field.pin = side;
           }
         }
+        const st = saved.state ?? {};
+        if (Number(st.pos) >= 0) this.params.pos = Number(st.pos);
+        if (typeof st.search === "string") this.params.search = st.search;
+        if (typeof st.quick === "string") this.quick = st.quick;
+        for (const entry of Array.isArray(st.filter) ? st.filter : []) {
+          const target = this.params.filter.find((e) => e.name === entry.name);
+          if (target) {
+            target.value = String(entry.value ?? "");
+            target.value2 = String(entry.value2 ?? "");
+          }
+        }
       } catch {
       }
     },
@@ -1872,13 +1890,57 @@ function FFTable(settings) {
       for (const e of this.fields) {
         if (!e.hidden && e.pin) pins[e.name] = e.pin;
       }
+      const state = {
+        pos: this.state.pos ?? 0,
+        search: String(this.params.search ?? ""),
+        quick: String(this.quick ?? ""),
+        filter: (this.params.filter ?? []).filter(
+          (e) => String(e.value ?? "").trim() !== "" || String(e.value2 ?? "").trim() !== ""
+        ).map(({ name, value, value2 }) => ({
+          name,
+          value: String(value ?? ""),
+          value2: String(value2 ?? "")
+        }))
+      };
       try {
         localStorage.setItem(
           "fftable.layout." + this.table.stateKey,
-          JSON.stringify({ v: 1, widths: this.colWidths, hidden, pins })
+          JSON.stringify({ v: 1, widths: this.colWidths, hidden, pins, state })
         );
       } catch {
       }
+    },
+    // Clear the saved layout + state (if any) and restore config defaults.
+    resetState() {
+      if (this.table.stateKey) {
+        try {
+          localStorage.removeItem("fftable.layout." + this.table.stateKey);
+        } catch {
+        }
+      }
+      for (const d of this._fieldDefaults ?? []) {
+        const field = this.fields.find((e) => e.name === d.name);
+        if (field) {
+          field.visible = d.visible;
+          field.pin = d.pin;
+        }
+      }
+      this.colWidths = {};
+      this.quick = "";
+      this.params.search = "";
+      for (const entry of this.params.filter) {
+        entry.value = "";
+        entry.value2 = "";
+      }
+      this.sort = this.table.sort.map((e) => ({ ...e }));
+      this.pruneSort();
+      this.params.sort = this.sort.map((e) => ({
+        ...e,
+        col: this.queryColumns[e.col] ?? e.col
+      }));
+      this.params.pos = 0;
+      this.buildCols();
+      this.fetch();
     },
     captureWidths() {
       document.querySelectorAll(`#${this.table.containerId} th[data-col]`).forEach((th) => {
@@ -2010,6 +2072,7 @@ function FFTable(settings) {
       this.rows = quickMatch(this._rawRows ?? [], this.quick, this.cols);
       this.syncRowState();
       this.clearSelection();
+      this.saveLayout();
     },
     doSort(event, col) {
       this.toggleSortColumn(col, event?.shiftKey);

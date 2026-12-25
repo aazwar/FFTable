@@ -22,10 +22,15 @@
       number formatting via <code>decoder/encoder</code>, <code>cellClass</code> tinting rows by value,
       and pinned columns — pin any column with the 📌 button in the Columns menu, it freezes at the edge.
       Shift+click a sort arrow to stack a second sort column. The quick filter
-      input narrows the loaded rows across every visible column — client-side only.</p>
+      input narrows the loaded rows across every visible column — client-side only.
+      Column layout, filters, search and page survive a reload
+      (<code>table.stateKey</code>); “Reset saved state” restores the config defaults.</p>
 
     <div x-data="grid()">
       <div id="cols" data-fftable></div>
+      <button type="button" x-on:click="resetState()"
+        class="mt-2 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm hover:bg-neutral-50">
+        Reset saved state</button>
     </div>
   </div>
 

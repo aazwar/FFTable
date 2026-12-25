@@ -1,0 +1,167 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { FFTable } from "../src/js/fftable.js";
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://fftable.test/",
+});
+globalThis.window = dom.window;
+globalThis.document = dom.window.document;
+globalThis.localStorage = dom.window.localStorage;
+globalThis.location = dom.window.location;
+globalThis.history = dom.window.history;
+// fetch() re-scrolls the container 100 ms after loading; jsdom has no scroller
+dom.window.HTMLElement.prototype.scroll = () => {};
+// fetch() re-scrolls the container by id 100 ms after loading: keep one in the DOM
+document.body.appendChild(Object.assign(document.createElement("div"), { id: "st" }));
+
+after(() => dom.window.close());
+
+const ROWS = [
+    { id: 1, name: "Alpha Corp", qty: 12500 },
+    { id: 2, name: "Beta Ltd", qty: 900 },
+    { id: 3, name: "Gamma BV", qty: 210 },
+];
+
+function makeGrid(stateKey, fields = undefined) {
+    const grid = FFTable({
+        fields: fields ?? [
+            { name: "id", title: "ID" },
+            { name: "name", title: "Name", searchable: "like", filter: { op: "LIKE" } },
+            { name: "qty", title: "Qty" },
+        ],
+        form: { pk: "id" },
+        table: { data: ROWS, pageSize: 2, containerId: "st", ...(stateKey ? { stateKey } : {}) },
+    });
+    return grid;
+}
+
+test("a saved state restores filter, search, quick filter and page", async () => {
+    localStorage.clear();
+    localStorage.setItem(
+        "fftable.layout.s1",
+        JSON.stringify({
+            v: 1,
+            widths: { id: 90 },
+            hidden: ["qty"],
+            pins: { name: "left" },
+            state: {
+                pos: 2,
+                search: "ltd",
+                quick: "beta",
+                filter: [{ name: "name", value: "beta", value2: "" }],
+            },
+        }),
+    );
+    const grid = makeGrid("s1");
+    grid.init();
+    await grid.fetch();
+    // pos 2 was restored, but the filters leave 1 row: localPage clamps to the
+    // last page, mirroring pageFromResponse
+    assert.equal(grid.params.pos, 0);
+    assert.equal(grid.params.search, "ltd");
+    assert.equal(grid.quick, "beta");
+    // the filter value merged onto the config-defined panel entry
+    assert.equal(grid.params.filter.find((e) => e.name === "name").value, "beta");
+    // the whole pipeline applied it: quick "beta" + filter "beta" + search "ltd"
+    assert.deepEqual(grid.rows, [ROWS[1]]);
+    assert.equal(grid.cols.includes("qty"), false); // hidden restored as before
+});
+
+test("a saved filter entry for an unknown column is ignored", async () => {
+    localStorage.clear();
+    localStorage.setItem(
+        "fftable.layout.s2",
+        JSON.stringify({
+            v: 1,
+            state: { filter: [{ name: "ghost", value: "x" }, { name: "qty", value: "y" }] },
+        }),
+    );
+    const grid = makeGrid("s2");
+    grid.init();
+    assert.equal(grid.params.filter.find((e) => e.name === "name").value, "");
+    // qty is a real field but has no panel entry (not searchable) — ignored too
+    assert.equal(grid.params.filter.some((e) => e.name === "qty"), false);
+});
+
+test("fetch and applyQuickFilter snapshot the current state", async () => {
+    localStorage.clear();
+    const grid = makeGrid("s3");
+    grid.init();
+    await grid.fetch();
+    grid.quick = "gamma";
+    grid.applyQuickFilter();
+    const saved = JSON.parse(localStorage.getItem("fftable.layout.s3"));
+    assert.equal(saved.state.quick, "gamma");
+    assert.ok(saved.state.filter.length === 0); // empty panel entries are not persisted
+    grid.params.pos = 0;
+    await grid.fetch();
+    const again = JSON.parse(localStorage.getItem("fftable.layout.s3"));
+    assert.equal(again.state.quick, "gamma"); // survives a plain fetch too
+    assert.equal(again.state.pos, 0);
+});
+
+test("a pre-state layout (v:1 without state) still loads", async () => {
+    localStorage.clear();
+    localStorage.setItem(
+        "fftable.layout.s4",
+        JSON.stringify({ v: 1, widths: { id: 120 }, hidden: ["qty"] }),
+    );
+    const grid = makeGrid("s4");
+    grid.init();
+    assert.equal(grid.colWidths.id, 120);
+    assert.equal(grid.params.pos, 0);
+    assert.equal(grid.quick, "");
+    // params.search has no default key: untouched means undefined, not ""
+    assert.equal(grid.params.search ?? "", "");
+});
+
+test("resetState clears storage and restores config defaults", async () => {
+    localStorage.clear();
+    localStorage.setItem(
+        "fftable.layout.s5",
+        JSON.stringify({
+            v: 1,
+            widths: { id: 90 },
+            hidden: ["name"],
+            state: { pos: 4, search: "ltd", quick: "beta" },
+        }),
+    );
+    const grid = makeGrid("s5", [
+        { name: "id", title: "ID" },
+        { name: "name", title: "Name", searchable: "like" },
+        { name: "qty", title: "Qty", pin: "left" },
+    ]);
+    grid.init();
+    await grid.fetch();
+    // drift away from config: hide a column, re-pin the other, type a filter
+    grid.toggleColumn("id");
+    grid.fields.find((f) => f.name === "qty").pin = "";
+    grid.buildCols();
+    grid.quick = "gamma";
+    grid.params.search = "x";
+    grid.params.pos = 8;
+    grid.resetState();
+    assert.equal(grid.params.pos, 0);
+    assert.equal(grid.params.search, "");
+    assert.equal(grid.quick, "");
+    assert.deepEqual(grid.cols, ["qty", "id", "name"]); // config pin left on qty restored
+    assert.equal(grid.fields.find((f) => f.name === "name").visible, true); // un-hidden again
+    await grid.fetch();
+    assert.deepEqual(grid.rows, ROWS.slice(0, 2)); // unfiltered first page
+    // the fetch after the reset re-persists a defaults snapshot: storage keeps
+    // mirroring what is on screen
+    const saved = JSON.parse(localStorage.getItem("fftable.layout.s5"));
+    assert.deepEqual(saved.pins, { qty: "left" });
+    assert.equal(saved.state.pos, 0);
+    assert.equal(saved.state.quick, "");
+});
+
+test("resetState works without a stateKey (memory-only reset)", async () => {
+    const grid = makeGrid(undefined);
+    grid.init();
+    grid.quick = "x";
+    grid.resetState();
+    assert.equal(grid.quick, "");
+});

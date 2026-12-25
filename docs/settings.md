@@ -49,7 +49,7 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `progressiveLoad` | `false` | load the next page when the scroll nears the bottom |
 | `resizable` | `true` | drag a column's edge to resize (double-click resets; arrow keys on a focused handle). The first resize switches the grid to fixed layout using widths captured from the current render |
 | `columnsMenu` | `false` | toolbar menu to show/hide columns; the last visible column cannot be hidden |
-| `stateKey` | — | stable localStorage key (`fftable.layout.<key>`): column visibility + widths survive a reload. Needs a stable id — `table.id` is a per-instance random UUID |
+| `stateKey` | — | stable localStorage key (`fftable.layout.<key>`): column layout (visibility, widths, pins), filter values, search, quick filter and page survive a reload; `resetState()` clears them and restores config defaults. Needs a stable id — `table.id` is a per-instance random UUID |
 
 **Event naming.** `on<Verb>` fires at or before the moment (`onShow`,
 `table.onInit`); `on<Verbed>` fires after it completed (`onFetched`,

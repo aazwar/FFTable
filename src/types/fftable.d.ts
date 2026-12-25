@@ -304,6 +304,8 @@ export interface FFTableComponent {
     quick: string;
     /** Re-apply the quick filter to the loaded rows. */
     applyQuickFilter(): void;
+    /** Clear the saved layout + state and restore config defaults. */
+    resetState(): void;
     /** Set a footer summary cell. */
     setFooterVal(prop: string, newValue: any): void;
     [key: string]: any;
