@@ -5,9 +5,31 @@
 // from en.ini and mirror the component's own English defaults. Apps add
 // locales by extending `messages` and passing settings.locale.
 
-/** @type {Record<string, Record<string, string>>} */
+// Shape per locale: flat "table.*" string keys for t(), plus a nested
+// `captions` object whose values are strings and (n) => string plucks.
+/** @type {Record<string, any>} */
 export const messages = {
     en: {
+        // captions mirror the component defaults; a page overrides via
+        // settings.captions regardless of locale
+        captions: {
+            Add: "New", Edit: "Edit", Delete: "Delete", Print: "Print",
+            Search: "Search", Filter: "Filter", Apply: "Apply", Clear: "Clear",
+            Select: "-- Select --", SelectAll: "Select all", SelectRow: "Select row",
+            From: "From", To: "To", Enter: "Enter ",
+            Ok: "Save", Cancel: "Cancel", Previous: "Previous", Next: "Next",
+            Retry: "Retry", Dismiss: "Dismiss", LoadError: "Failed to load data",
+            LoadErrorHint: "An error occurred while loading data", NoData: "No data available",
+            Showing: "Showing", Of: "of",
+            Required: "This field is required", InvalidEmail: "Invalid email format",
+            InvalidFormat: "Invalid format", FieldsMatch: "Fields must match",
+            InvalidValue: "Invalid value", ValidationFailed: "Validation failed",
+            MinLength: (/** @type {number} */ n) => `Minimum ${n} characters`, MaxLength: (/** @type {number} */ n) => `Maximum ${n} characters`,
+            MinValue: (/** @type {number} */ n) => `Minimum ${n}`, MaxValue: (/** @type {number} */ n) => `Maximum ${n}`,
+            ConfirmDelete: "Delete this data?", Discard: "Discard changes?",
+            DiscardMessage: "Unsaved changes on this form. Close it?",
+            AnErrorOccurred: "An error occurred",
+        },
         "table.showing": "Showing",
         "table.of": "of",
         "table.loading": "Loading",
@@ -38,6 +60,25 @@ export const messages = {
         "table.clear_filter": "Clear",
     },
     id: {
+        // Indonesian, verbatim from the framework's id.ini-era component defaults
+        captions: {
+            Add: "Baru", Edit: "Edit", Delete: "Hapus", Print: "Cetak",
+            Search: "Cari", Filter: "Filter", Apply: "Terapkan", Clear: "Bersihkan",
+            Select: "-- Pilih --", SelectAll: "Pilih semua", SelectRow: "Pilih baris",
+            From: "Dari", To: "Sampai", Enter: "Isi ",
+            Ok: "Simpan", Cancel: "Batal", Previous: "Sebelumnya", Next: "Berikutnya",
+            Retry: "Coba lagi", Dismiss: "Tutup", LoadError: "Gagal memuat data",
+            LoadErrorHint: "Terjadi kesalahan saat memuat data", NoData: "Tidak ada data",
+            Showing: "Menampilkan", Of: "dari",
+            Required: "Wajib diisi", InvalidEmail: "Format email tidak valid",
+            InvalidFormat: "Format tidak valid", FieldsMatch: "Isian harus sama",
+            InvalidValue: "Isian tidak valid", ValidationFailed: "Validasi gagal",
+            MinLength: (/** @type {number} */ n) => `Minimal ${n} karakter`, MaxLength: (/** @type {number} */ n) => `Maksimal ${n} karakter`,
+            MinValue: (/** @type {number} */ n) => `Minimal ${n}`, MaxValue: (/** @type {number} */ n) => `Maksimal ${n}`,
+            ConfirmDelete: "Hapus data ini?", Discard: "Buang perubahan?",
+            DiscardMessage: "Perubahan pada form ini belum disimpan. Tutup form?",
+            AnErrorOccurred: "Terjadi kesalahan",
+        },
         "table.showing": "Menampilkan",
         "table.of": "dari",
         "table.loading": "Memuat",

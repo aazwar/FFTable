@@ -1,6 +1,7 @@
 "use strict";
 
 import dayjs from "dayjs";
+import { messages } from "./i18n.js";
 import { pagination } from "./pager.js";
 import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
@@ -89,25 +90,27 @@ export function FFTable(settings) {
 
     // settings for the developer to override
     fields: [],
-    // Every word the grid shows. A page overrides any entry: captions: { Ok: 'Save' }
+    // Every word the grid shows. Defaults are English (the neutral library
+    // language); the `locale` option overlays the matching dictionary from
+    // i18n.js, and a page overrides any entry last: captions: { Ok: 'Save' }
     captions: {
-        Add: "Baru", Edit: "Edit", Delete: "Hapus", Print: "Cetak",
-        Search: "Cari", Filter: "Filter", Apply: "Terapkan", Clear: "Bersihkan",
-        Select: "-- Pilih --", SelectAll: "Pilih semua", SelectRow: "Pilih baris",
-        From: "Dari", To: "Sampai", Enter: "Isi ",
-        Ok: "Simpan", Cancel: "Batal", Previous: "Sebelumnya", Next: "Berikutnya",
-        Retry: "Coba lagi", Dismiss: "Tutup", LoadError: "Gagal memuat data",
-        LoadErrorHint: "Terjadi kesalahan saat memuat data", NoData: "Tidak ada data",
-        Showing: "Menampilkan", Of: "dari",
+        Add: "New", Edit: "Edit", Delete: "Delete", Print: "Print",
+        Search: "Search", Filter: "Filter", Apply: "Apply", Clear: "Clear",
+        Select: "-- Select --", SelectAll: "Select all", SelectRow: "Select row",
+        From: "From", To: "To", Enter: "Enter ",
+        Ok: "Save", Cancel: "Cancel", Previous: "Previous", Next: "Next",
+        Retry: "Retry", Dismiss: "Dismiss", LoadError: "Failed to load data",
+        LoadErrorHint: "An error occurred while loading data", NoData: "No data available",
+        Showing: "Showing", Of: "of",
         // Messages of the built-in validation rules. Those with a number take it as an argument.
-        Required: "Wajib diisi", InvalidEmail: "Format email tidak valid",
-        InvalidFormat: "Format tidak valid", FieldsMatch: "Isian harus sama",
-        InvalidValue: "Isian tidak valid", ValidationFailed: "Validasi gagal",
-        MinLength: (n) => `Minimal ${n} karakter`, MaxLength: (n) => `Maksimal ${n} karakter`,
-        MinValue: (n) => `Minimal ${n}`, MaxValue: (n) => `Maksimal ${n}`,
-        ConfirmDelete: "Hapus data ini?", Discard: "Buang perubahan?",
-        DiscardMessage: "Perubahan pada form ini belum disimpan. Tutup form?",
-        AnErrorOccurred: "Terjadi kesalahan",
+        Required: "This field is required", InvalidEmail: "Invalid email format",
+        InvalidFormat: "Invalid format", FieldsMatch: "Fields must match",
+        InvalidValue: "Invalid value", ValidationFailed: "Validation failed",
+        MinLength: (n) => `Minimum ${n} characters`, MaxLength: (n) => `Maximum ${n} characters`,
+        MinValue: (n) => `Minimum ${n}`, MaxValue: (n) => `Maximum ${n}`,
+        ConfirmDelete: "Delete this data?", Discard: "Discard changes?",
+        DiscardMessage: "Unsaved changes on this form. Close it?",
+        AnErrorOccurred: "An error occurred",
       },
     form: {
       id: "form_" + crypto.randomUUID(),
@@ -180,9 +183,15 @@ export function FFTable(settings) {
     init() {
       // 1. Initialize core settings (captions merge key-by-key; sections merge too)
       let coreField = ["fields", "table", "form", "captions"];
-      coreField.forEach((section) =>
-        Object.assign(this[section], settings[section]),
-      );
+      coreField.forEach((section) => {
+        // captions: the locale dictionary sits between the English defaults
+        // and user overrides, so settings.captions always wins. settings.locale
+        // is read directly — locale itself is assigned after this block.
+        if (section === "captions") {
+          Object.assign(this[section], messages[settings.locale ?? this.locale]?.captions);
+        }
+        Object.assign(this[section], settings[section]);
+      });
       Object.keys(settings)
         .filter((k) => !coreField.includes(k))
         .forEach((k) => (this[k] = settings[k]));
