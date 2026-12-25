@@ -11,7 +11,8 @@
       "default": "./dist/fftable.min.js"
     },
     "./dist/fftable.css": "./dist/fftable.css",
-    "./src/css/preset.css": "./src/css/preset.css"
+    "./src/css/preset.css": "./src/css/preset.css",
+    "./src/js/http.js": "./src/js/http.js"
   },
   "files": [
     "dist",
