@@ -1041,7 +1041,7 @@ function FFTable(settings) {
         this.table.sortable[f.name] = typeof f.sortable === "boolean" ? f.sortable : true;
         f.visible = typeof f.visible === "boolean" ? f.visible : true;
         const prefix = f.queryPrefix ? `${f.queryPrefix}.` : "";
-        this.state.queryColumns[f.name] = prefix + f.name;
+        this.queryColumns[f.name] = prefix + f.name;
         if (f.searchable) {
           this.params.searchable.push({
             col: prefix + f.name,
@@ -1439,7 +1439,7 @@ function FFTable(settings) {
         this.sort = sorts;
         this.params.sort = sorts.map((e) => ({
           ...e,
-          col: this.state.queryColumns[e.col] ?? e.col
+          col: this.queryColumns[e.col] ?? e.col
         }));
       }
       query.forEach((value, key) => {
@@ -1484,7 +1484,7 @@ function FFTable(settings) {
       this.toggleSortColumn(col);
       this.params.sort = this.sort.map((e) => ({
         ...e,
-        col: this.state.queryColumns[e.col]
+        col: this.queryColumns[e.col]
       }));
       this.params.pos = 0;
       this.fetch();
