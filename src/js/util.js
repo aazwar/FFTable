@@ -96,7 +96,11 @@ export function alpining(...args) {
  * @returns {{value: any, label: any}[]}
  */
 export function ffOptions(option) {
-    if (Array.isArray(option)) return option;
+    // plain strings are value=label pairs — without this the grid's
+    // auto-formatter (.find(e => e.value == v)) matches nothing and the
+    // cell renders empty even though the form select works
+    if (Array.isArray(option))
+        return option.map((e) => (typeof e === "string" ? { value: e, label: e } : e));
     if (!option) return [];
     let opts = option.split("|");
     if (opts[0].match(/#/)) {
