@@ -1,0 +1,30 @@
+# Rilis npm via trusted publishing (OIDC): dipicu tag v*, tanpa token di secrets.
+# Prasyarat sekali: entri Trusted Publishing di npmjs.com (aazwar/FFTable, publish.yml,
+# Allow npm publish) — publish pertama harus terjadi dalam 2 hari setelah entri dibuat.
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  id-token: write # wajib untuk OIDC trusted publishing
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false # jangan pakai cache di build rilis
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm publish
