@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Server-side mode (the wire protocol)</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1rem; }
+    pre { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 1rem; font-size: 0.75rem; font-family: ui-monospace, monospace; overflow: auto; }
+    .note { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.82rem; color: #374151; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Server-side mode</h1>
+    <p class="lead">Set <code>table.url</code> instead of <code>table.data</code> and the grid posts the
+      <a href="../../spec/PROTOCOL.md">wire protocol</a> — paging, search, filter, and sort all move to the backend.</p>
+
+    <div class="note">
+      <strong>This page needs a backend.</strong> Start the PHP demo from the adapters package
+      (<code>php -S 127.0.0.1:8124 demo/index.php</code> in <code>adapters/php</code>) or implement the
+      40-line contract in <code>spec/PROTOCOL.md</code> on any stack. Request and response shapes:
+    </div>
+
+    <pre>
+POST /api/users                       ← table.url
+{
+  "pos": 0,                          // row offset (0-based)
+  "size": 10,                        // rows per page
+  "sort":   [{ "col": "users.name", "sort": "asc" }],
+  "searchable": [{ "col": "users.name", "op": "like" }],
+  "filter":   [{ "col": "users.amount", "op": "BETWEEN", "value": "50000", "value2": "100000" }],
+  "limit":   [],                     // standing conditions (master-detail), cannot be cleared by the user
+  "fields": ["users.id", "users.name", "users.amount"],  // allowlist — unknown → rejected
+  "search": "37"                     // current search box text
+}
+
+→ 200
+{
+  "success": true,
+  "data": {
+    "subset": [{ "id": 30, "name": "User 30", "amount": 750000 }, …],
+    "count": 8,                      // rows matching AFTER search/filter (drives the pager)
+    "pos": 0                         // the applied offset (server may clamp)
+  }
+}</pre>
+
+    <p class="lead">Reference adapters: PDO (<code>adapters/php</code>), Dapper + EF
+      (<code>pro/adapters</code>, private). CSRF: token from <code>window.csrfToken</code>, sent as
+      <code>X-CSRF-TOKEN</code> (JSON) or the <code>__RequestVerificationToken</code> field (FormData).</p>
+
+    <div x-data="grid()">
+      <div id="ss" data-fftable></div>
+    </div>
+  </div>
+
+  <script>
+    function grid() {
+      return FFTable({
+        // demo backend from adapters/php — started separately
+        table: {
+          url: "http://127.0.0.1:8124/api/users",
+          containerId: "ss",
+          pageSize: 10,
+          searchBox: true,
+          searchable: [{ col: "users.name", op: "like" }],
+          sort: [{ col: "users.id", sort: "asc" }],
+        },
+        queryPrefix: "users",
+        fields: [
+          { name: "id", title: "#" },
+          { name: "name", title: "Name", searchable: "like" },
+          { name: "amount", title: "Amount", searchable: "gte", filter: { op: "BETWEEN" } },
+        ],
+        form: { url: "http://127.0.0.1:8124/api/users", pk: "id" },
+      });
+    }
+  </script>
+</body>
+</html>

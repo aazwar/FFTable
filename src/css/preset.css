@@ -22,6 +22,10 @@
     --color-ff-accent-soft: var(--color-blue-50);
     /* destructive indicator (empty-state icon) */
     --color-ff-danger: var(--color-red-500);
+    --color-ff-ok: var(--color-emerald-600);
+    --color-ff-ok-soft: var(--color-emerald-100);
+    --color-ff-warn: var(--color-amber-600);
+    --color-ff-warn-soft: var(--color-amber-100);
 }
 
 /* Dark mode: these defaults are light-only. Consumers using class-based dark
@@ -46,4 +50,30 @@
   font-weight: 700;
   line-height: 1;
   color: #fff;
+}
+
+/* status pills for cells: raw: true + formatter returns the pill markup.
+   Theme via --color-ff-ok / -warn / -danger and their -soft tokens. */
+.ff-badge-ok,
+.ff-badge-warn,
+.ff-badge-err,
+.ff-badge-mute {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.ff-badge-ok { background: var(--color-ff-ok-soft); color: var(--color-ff-ok); }
+.ff-badge-warn { background: var(--color-ff-warn-soft); color: var(--color-ff-warn); }
+.ff-badge-err { background: var(--color-ff-danger); color: #fff; }
+.ff-badge-mute { background: var(--color-ff-subtle); color: var(--color-ff-muted); }
+
+/* numeric cells: flush right, tabular digits so columns of numbers line up */
+.ff-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Selection, rowClass, footer summary</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    .bar { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.75rem; font-size: 0.8rem; color: #374151; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Selection, rowClass, footer</h1>
+    <p class="lead">Multiple selection with the leading checkbox (<code>selectionCheckbox</code>),
+      <code>rowClass</code> highlighting big orders, and a sticky <code>footerData</code> summary row.
+      Keyboard: arrows move, space toggles, Enter selects.</p>
+
+    <div x-data="grid()">
+      <div id="sel" data-fftable></div>
+      <div class="bar">
+        Selected ids: <strong x-text="selectedSummary()"></strong> ·
+        Selected amount: <strong x-text="selectedAmount()"></strong>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function grid() {
+      const c = FFTable({
+        table: {
+          containerId: "sel",
+          data: Array.from({ length: 15 }, (_, i) => ({
+            id: i + 1,
+            order: `SO-${1000 + i}`,
+            amount: 5000 * (i + 1),
+          })),
+          pageSize: 10,
+          selection: "multiple",
+          selectionCheckbox: true,
+          // static string or (idx, row) function — applied to the <tr>
+          rowClass: (idx, row) => (row.amount >= 50000 ? "bg-amber-50" : ""),
+          // footerData: array of rows; each row is an array of cells
+          footerData: [[
+            { name: "order", value: "Page total" },
+            { name: "amount", value: 0, formatter: (v) => "$" + (v ?? 0).toLocaleString("en-US") },
+          ]],
+          onFetched: () => c.syncFooter?.(),
+        },
+        fields: [
+          { name: "order", title: "Order" },
+          { name: "amount", title: "Amount", searchable: "gte" },
+        ],
+      });
+      // summary helpers must read through `this` (Alpine's reactive proxy) —
+      // a closure over the factory's raw object reads untracked values and
+      // the bindings never re-run.
+      c.syncFooter = function () {
+        const total = this.rows.reduce((s, r) => s + (r.amount || 0), 0);
+        this.setFooterVal("amount", total);
+      };
+      c.selectedSummary = function () {
+        return this.selection.map((i) => this.rows[i]?.id).join(", ") || "none";
+      };
+      c.selectedAmount = function () {
+        return "$" + this.selection.reduce((s, i) => s + (this.rows[i]?.amount || 0), 0).toLocaleString("en-US");
+      };
+      c.syncFooter();
+      return c;
+    }
+  </script>
+</body>
+</html>

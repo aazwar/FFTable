@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Toolbar: exports, print, custom buttons, action overrides</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    .log { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.75rem; font-size: 0.8rem; color: #374151; min-height: 2rem; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Toolbar</h1>
+    <p class="lead">Built-in export dropdown (<code>exportable</code>), print (<code>printable</code> — try it: toolbar
+      and pager disappear on paper), custom <code>toolbar</code> buttons, <code>actions</code> overrides,
+      and a search box fed by the field's <code>searchable</code> flag.</p>
+
+    <div x-data="grid()">
+      <div id="tb" data-fftable></div>
+      <div class="log" x-text="log || 'Interact with the toolbar — overrides log here.'"></div>
+    </div>
+  </div>
+
+  <script>
+    function grid() {
+      const log = (msg) => { const el = document.querySelector(".log"); if (el) el.textContent = msg; };
+      return FFTable({
+        table: {
+          containerId: "tb",
+          data: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Item ${String(i + 1).padStart(2, "0")}`, qty: (i + 1) * 3 })),
+          pageSize: 8,
+          searchBox: true,
+          searchable: [{ col: "name", op: "like" }],
+          exportable: true,
+          printable: true,
+          // custom toolbar buttons: { title, icon?, show(selCount, data), action(data, component), first_position? }
+          // `show` is required — the button binds x-show to it
+          toolbar: [
+            { title: "Audit log", show: () => true, action: () => log(`custom button clicked`) },
+          ],
+          // overrides intercept the built-ins before their default runs
+          actions: {
+            csv: (rows) => log(`csv override — ${rows.length} rows (default download skipped)`),
+            json: (rows) => log(`json override — ${rows.length} rows`),
+            excel: (rows) => log(`excel override — ${rows.length} rows`),
+            print: (rows) => log("print override — window.print() skipped"),
+          },
+        },
+        fields: [{ name: "name", title: "Item", searchable: "like" }, { name: "qty", title: "Qty" }],
+      });
+    }
+  </script>
+</body>
+</html>

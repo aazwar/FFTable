@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable examples — index</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+    h1 { font-size: 1.2rem; margin: 0 0 0.5rem; }
+    p.lead { color: #6b7280; font-size: 0.9rem; margin: 0 0 1.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.75rem; }
+    a.card { display: block; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.9rem 1rem; text-decoration: none; color: inherit; }
+    a.card:hover { border-color: #93c5fd; }
+    a.card b { display: block; font-size: 0.9rem; margin-bottom: 0.2rem; }
+    a.card span { font-size: 0.78rem; color: #6b7280; }
+    .tag { display: inline-block; margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 700; }
+    .pro { background: #dbeafe; color: #1d4ed8; }
+    .core { background: #dcfce7; color: #15803d; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>FFTable examples</h1>
+    <p class="lead">Runnable, dependency-free pages over the built bundles. Core features run on client-side data.</p>
+    <div class="grid">
+      <a class="card" href="getting-started.html"><b>Getting started <span class="tag core">core</span></b><span>data mode, width, density, containerClass, deferLoading, noDataMessage</span></a>
+      <a class="card" href="columns.html"><b>Columns <span class="tag core">core</span></b><span>formatter, .ff-badge-* status pills, raw HTML, hidden fields, decoder, cellClass</span></a>
+      <a class="card" href="toolbar.html"><b>Toolbar <span class="tag core">core</span></b><span>export dropdown, print, custom buttons, actions overrides</span></a>
+      <a class="card" href="selection-footer.html"><b>Selection & footer <span class="tag core">core</span></b><span>selection modes, checkbox, rowClass, keyboard, footerData summary</span></a>
+      <a class="card" href="events.html"><b>Events <span class="tag core">core</span></b><span>onInit, onFetched lifecycle log</span></a>
+      <a class="card" href="../rtl.html"><b>Locales & RTL <span class="tag core">core</span></b><span>en/id/ar/ja dictionaries, automatic dir=rtl</span></a>
+      <a class="card" href="server-side.html"><b>Server-side <span class="tag core">core</span></b><span>the wire protocol: request/response contract, adapters</span></a>
+    </div>
+
+    <h1 style="margin-top: 2rem;">Pro examples</h1>
+    <p class="lead">Served from the Pro package demo (<code>pro/demo/examples/</code> in the private repo).</p>
+    <div class="grid">
+      <a class="card" href="http://127.0.0.1:8126/examples/crud-modal.html"><b>CRUD modal <span class="tag pro">pro</span></b><span>form generator, validation (sync + async), cascading selects, onSubmitted</span></a>
+      <a class="card" href="http://127.0.0.1:8126/examples/inline-edit.html"><b>Inline edit <span class="tag pro">pro</span></b><span>double-click cells, validation, local + server commit</span></a>
+      <a class="card" href="http://127.0.0.1:8126/examples/master-detail.html"><b>Master–detail <span class="tag pro">pro</span></b><span>two linked grids, limit conditions, deselect reset</span></a>
+      <a class="card" href="http://127.0.0.1:8126/examples/upload.html"><b>Uploader <span class="tag pro">pro</span></b><span>uploadUrl flow, file descriptor value, delete</span></a>
+    </div>
+  </div>
+</body>
+</html>

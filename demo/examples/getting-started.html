@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Getting started</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    .row { display: flex; gap: 1rem; }
+    .row > div { flex: 1; }
+    h2 { font-size: 0.9rem; color: #374151; margin: 1.5rem 0 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Getting started</h1>
+    <p class="lead">Client-side data, one script tag. The three grids differ only in
+      <code>table.width</code>, <code>table.density</code> and <code>table.containerClass</code> — see the source.</p>
+
+    <h2>Default (width: lg, density: normal)</h2>
+    <div x-data="grid({ containerId: 'g1', width: 'lg' })">
+      <div id="g1" data-fftable></div>
+    </div>
+
+    <h2>Compact density + md width + capped height (containerClass)</h2>
+    <div x-data="grid({ containerId: 'g2', width: 'md', density: 'compact', containerClass: 'max-h-[16rem]' })">
+      <div id="g2" data-fftable></div>
+    </div>
+
+    <h2>Full width + deferLoading (loads on a button)</h2>
+    <div x-data="gridDeferred()">
+      <button type="button" x-on:click="load()" class="mb-2 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm">Load now</button>
+      <div id="g3" data-fftable></div>
+    </div>
+  </div>
+
+  <script>
+    const ROWS = Array.from({ length: 23 }, (_, i) => ({
+      id: i + 1,
+      name: `User ${String(i + 1).padStart(2, "0")}`,
+      email: `user${i + 1}@example.com`,
+      amount: 25000 * (i + 1),
+    }));
+    function grid(table) {
+      return FFTable({
+        table: { ...table, data: ROWS, pageSize: 10, searchBox: true, noDataMessage: "Nothing here", noDataDescription: "Adjust the search to see rows." },
+        fields: [
+          { name: "name", title: "Name", searchable: "like" },
+          { name: "email", title: "Email" },
+          { name: "amount", title: "Amount" },
+        ],
+      });
+    }
+    function gridDeferred() {
+      const c = FFTable({
+        table: { containerId: "g3", width: "full", data: ROWS, pageSize: 10, deferLoading: true },
+        fields: [
+          { name: "name", title: "Name" },
+          { name: "email", title: "Email" },
+          { name: "amount", title: "Amount" },
+        ],
+      });
+      c.load = () => c.fetch();
+      return c;
+    }
+  </script>
+</body>
+</html>

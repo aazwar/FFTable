@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Columns: formatters, status badges, hidden fields</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    code { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 0 0.25rem; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Columns</h1>
+    <p class="lead">Per-column <code>formatter</code>, the <code>.ff-badge-*</code> status pills,
+      a <code>hidden</code> column still available to the form, a <code>raw</code> HTML column,
+      number formatting via <code>decoder/encoder</code>, and <code>cellClass</code> tinting rows by value.</p>
+
+    <div x-data="grid()">
+      <div id="cols" data-fftable></div>
+    </div>
+  </div>
+
+  <script>
+    function grid() {
+      return FFTable({
+        table: {
+          containerId: "cols",
+          data: [
+            { id: 1, name: "Alpha Corp", status: "active", balance: 1250000, qty: 12500, rating: 4.5, internal: "vip-tier", homepage: "<a href='https://example.com' target='_blank' rel='noopener'>example.com</a>" },
+            { id: 2, name: "Beta Ltd", status: "trial", balance: 90000, qty: 900, rating: 3.2, internal: "standard", homepage: "" },
+            { id: 3, name: "Gamma BV", status: "suspended", balance: -45000, qty: 210, rating: 2.1, internal: "standard", homepage: "" },
+            { id: 4, name: "Delta GmbH", status: "active", balance: 780000, qty: 4900, rating: 4.9, internal: "vip-tier", homepage: "<a href='https://example.org' target='_blank' rel='noopener'>example.org</a>" },
+            { id: 5, name: "Epsilon SA", status: "trial", balance: 0, qty: 380, rating: 3.8, internal: "standard", homepage: "" },
+          ],
+          pageSize: 10,
+          // cellClass: numeric columns get .ff-num (flush right, tabular digits —
+          // a preset class, so it works without a Tailwind build); balance
+          // tints red while negative
+          cellClass: (idx, cidx, row, col) => {
+            if (col === "balance") return row.balance < 0 ? { "ff-num": true, "text-ff-danger": true } : { "ff-num": true };
+            if (col === "qty") return { "ff-num": true };
+            return {};
+          },
+        },
+        fields: [
+          { name: "name", title: "Customer", searchable: "like" },
+          {
+            name: "status", title: "Status", raw: true,
+            // the pill markup comes from the preset: .ff-badge-ok / -warn / -err
+            formatter: (v) => ({ active: '<span class="ff-badge-ok">Active</span>', trial: '<span class="ff-badge-warn">Trial</span>', suspended: '<span class="ff-badge-err">Suspended</span>' }[v] ?? `<span class="ff-badge-mute">${v}</span>`),
+          },
+          {
+            name: "balance", title: "Balance", searchable: "gte",
+            // decoder: string on the wire → number in the grid
+            decoder: (v) => Number(v),
+            // thousand separators via Intl + right alignment: numbers read
+            // best flush right (the cellClass function handles the tint)
+            formatter: (v) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v ?? 0),
+          },
+          {
+            name: "qty", title: "Qty", searchable: "gte",
+            formatter: (v) => (v ?? 0).toLocaleString("en-US"),
+          },
+          { name: "rating", title: "Rating", formatter: (v) => "★".repeat(Math.round(v)) || "—" },
+          { name: "internal", title: "Internal tier", hidden: true }, // not shown, but the form/formatters can use it
+          { name: "homepage", title: "Site", raw: true }, // formatter output is trusted HTML
+        ],
+      });
+    }
+  </script>
+</body>
+</html>

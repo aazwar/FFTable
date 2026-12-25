@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Lifecycle events</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    .log { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.78rem; font-family: ui-monospace, monospace; min-height: 6rem; margin-top: 1rem; }
+    .log div { padding: 0.1rem 0; }
+    .log .t { color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Lifecycle events</h1>
+    <p class="lead"><code>table.onInit</code> fires once when the component is ready (before any data),
+      <code>table.onFetched</code> after every load. Sort, search, and page — watch the log.</p>
+
+    <div x-data="grid()">
+      <div id="ev" data-fftable></div>
+      <div class="log" x-html="logHtml"></div>
+    </div>
+  </div>
+
+  <script>
+    function grid() {
+      let log = [];
+      const c = FFTable({
+        locale: "en",
+        table: {
+          containerId: "ev",
+          data: Array.from({ length: 21 }, (_, i) => ({ id: i + 1, name: `Event ${String(i + 1).padStart(2, "0")}` })),
+          pageSize: 7,
+          searchBox: true,
+          searchable: [{ col: "name", op: "like" }],
+          onInit: () => push("onInit — component ready, no data yet"),
+          onFetched: (params) => push(`onFetched — pos=${params.pos} size=${params.size}`),
+        },
+        fields: [{ name: "name", title: "Name", searchable: "like" }],
+      });
+      function push(msg) {
+        const t = new Date().toISOString().slice(11, 23);
+        log.unshift(`<div><span class="t">${t}</span> ${msg}</div>`);
+        c.logHtml = log.slice(0, 8).join("");
+      }
+      push("before init");
+      return c;
+    }
+  </script>
+</body>
+</html>
