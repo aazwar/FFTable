@@ -60,3 +60,10 @@ test("inline edit seam: dblclick hook + editor gated on state.editingCell", () =
     assert.ok(table.includes("commitInlineEdit?.($event.target"));
     assert.ok(table.includes("cancelInlineEdit?.()"));
 });
+
+test("print polish: toolbar and pager hide on print (pdf via browser)", () => {
+    const toolbar = table.split("\n").find((l) => l.includes("justify-between gap-3 border-b"));
+    const pager = table.split("\n").find((l) => l.includes("-space-x-px bg-white"));
+    assert.ok(toolbar?.includes("print:hidden"), "toolbar hidden on print");
+    assert.ok(pager?.includes("print:hidden"), "pager hidden on print");
+});
