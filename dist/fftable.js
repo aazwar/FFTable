@@ -877,78 +877,76 @@ function FFTable(settings) {
     },
     // settings for the developer to override
     fields: [],
+    // Every word the grid shows. A page overrides any entry: captions: { Ok: 'Save' }
+    captions: {
+      Add: "Baru",
+      Edit: "Edit",
+      Delete: "Hapus",
+      Print: "Cetak",
+      Search: "Cari",
+      Filter: "Filter",
+      Apply: "Terapkan",
+      Clear: "Bersihkan",
+      Select: "-- Pilih --",
+      SelectAll: "Pilih semua",
+      SelectRow: "Pilih baris",
+      From: "Dari",
+      To: "Sampai",
+      Enter: "Isi ",
+      Ok: "Simpan",
+      Cancel: "Batal",
+      Previous: "Sebelumnya",
+      Next: "Berikutnya",
+      Retry: "Coba lagi",
+      Dismiss: "Tutup",
+      LoadError: "Gagal memuat data",
+      LoadErrorHint: "Terjadi kesalahan saat memuat data",
+      NoData: "Tidak ada data",
+      Showing: "Menampilkan",
+      Of: "dari",
+      // Messages of the built-in validation rules. Those with a number take it as an argument.
+      Required: "Wajib diisi",
+      InvalidEmail: "Format email tidak valid",
+      InvalidFormat: "Format tidak valid",
+      FieldsMatch: "Isian harus sama",
+      InvalidValue: "Isian tidak valid",
+      ValidationFailed: "Validasi gagal",
+      MinLength: (n) => `Minimal ${n} karakter`,
+      MaxLength: (n) => `Maksimal ${n} karakter`,
+      MinValue: (n) => `Minimal ${n}`,
+      MaxValue: (n) => `Maksimal ${n}`,
+      ConfirmDelete: "Hapus data ini?",
+      Discard: "Buang perubahan?",
+      DiscardMessage: "Perubahan pada form ini belum disimpan. Tutup form?",
+      AnErrorOccurred: "Terjadi kesalahan"
+    },
     form: {
       id: "form_" + crypto.randomUUID(),
       modalId: "modal" + crypto.randomUUID(),
-      class: {},
-      size: "small",
-      // small, normal, large, huge
-      columns: 1,
-      // 2, 3, 4
-      formInit: null,
+      onInit: null,
+      // runs once, after the first fetch succeeds; populates form data and options
       onShow: null,
       // before show event
-      onSubmitted: null,
+      onSubmit: null,
       // after submit event
-      watch: [],
+      watch: []
       // watch list of select/radio for cascading select purpose, e.g. list of city is depend on province value
-      // Every word the grid shows. A page overrides any entry: form: { captions: { Ok: 'Save' } }
-      captions: {
-        Add: "Baru",
-        Edit: "Edit",
-        Delete: "Hapus",
-        Print: "Cetak",
-        Search: "Cari",
-        Filter: "Filter",
-        Apply: "Terapkan",
-        Clear: "Bersihkan",
-        Select: "-- Pilih --",
-        SelectAll: "Pilih semua",
-        SelectRow: "Pilih baris",
-        From: "Dari",
-        To: "Sampai",
-        Enter: "Isi ",
-        Ok: "Simpan",
-        Cancel: "Batal",
-        Previous: "Sebelumnya",
-        Next: "Berikutnya",
-        Retry: "Coba lagi",
-        Dismiss: "Tutup",
-        LoadError: "Gagal memuat data",
-        LoadErrorHint: "Terjadi kesalahan saat memuat data",
-        NoData: "Tidak ada data",
-        Showing: "Menampilkan",
-        Of: "dari",
-        // Messages of the built-in validation rules. Those with a number take it as an argument.
-        Required: "Wajib diisi",
-        InvalidEmail: "Format email tidak valid",
-        InvalidFormat: "Format tidak valid",
-        FieldsMatch: "Isian harus sama",
-        InvalidValue: "Isian tidak valid",
-        ValidationFailed: "Validasi gagal",
-        MinLength: (n) => `Minimal ${n} karakter`,
-        MaxLength: (n) => `Maksimal ${n} karakter`,
-        MinValue: (n) => `Minimal ${n}`,
-        MaxValue: (n) => `Maksimal ${n}`,
-        ConfirmDelete: "Hapus data ini?",
-        Discard: "Buang perubahan?",
-        DiscardMessage: "Perubahan pada form ini belum disimpan. Tutup form?",
-        AnErrorOccurred: "Terjadi kesalahan"
-      }
     },
     table: {
       id: "table" + crypto.randomUUID(),
       masterId: "",
       // master table id, for master-slave tables
-      masterChanged: null,
-      // master change event handler, return sql limiter condition
-      afterFetch: null,
-      // after fetch event handler
+      onMasterChange: null,
+      // master change handler, returns the wire limit conditions
+      onFetch: null,
+      // after every load
+      onInit: null,
+      // after the component is initialized
       containerId: "tabCont_" + crypto.randomUUID(),
       addable: true,
       editable: true,
       deletable: true,
-      searchable: true,
+      searchBox: true,
       printable: false,
       exportable: false,
       // CSV, JSON, XLS export dropdown in the toolbar (PHP fork feature)
@@ -964,7 +962,6 @@ function FFTable(settings) {
       sort: [],
       // initial sorting [{ col: colname, sort: 'asc' }]
       pageSize: 30,
-      class: {},
       formatter: {},
       sortable: {},
       // default true, set this property to false to set unsortable
@@ -972,16 +969,15 @@ function FFTable(settings) {
       // empty → t('table.no_data') supplies the localized text
       noDataDescription: "",
       // empty → t('table.no_data_description')
-      display: "normal",
-      // compact
+      density: "normal",
+      // compact tightens cell padding
       containerClass: "max-h-[60vh]",
       // extra class on the scroll container; pairs with containerId
       rowClass: "",
-      size: "large",
-      // small, normal, large, full
-      queryTrans: {},
-      functions: {},
-      // add, edit(data), del(data), print(rows)
+      width: "lg",
+      // sm, md, lg, dynamic, full — page width of the table wrapper
+      actions: {},
+      // overrides: add(), edit(data), del(data), csv(rows), json(rows), excel(rows), print(rows)
       deferLoading: false,
       progressiveLoad: false
     },
@@ -989,6 +985,8 @@ function FFTable(settings) {
     // stores the ui state
     // stores the parameters passed in query string
     // table state
+    queryColumns: {},
+    // field name → wire column (from queryPrefix); built in init
     cols: [],
     // table columns
     titles: [],
@@ -1005,16 +1003,14 @@ function FFTable(settings) {
     data: {},
     errors: {},
     formModal: null,
-    formInitDone: false,
-    // formInit runs once, after the first fetch succeeds
+    onInitDone: false,
+    // form.onInit runs once, after the first fetch succeeds
     // initial setup before interaction
     init() {
-      let coreField = ["fields", "table", "form"];
-      const captions = { ...this.form.captions, ...settings.form?.captions };
+      let coreField = ["fields", "table", "form", "captions"];
       coreField.forEach(
         (section) => Object.assign(this[section], settings[section])
       );
-      this.form.captions = captions;
       Object.keys(settings).filter((k) => !coreField.includes(k)).forEach((k) => this[k] = settings[k]);
       this.data = {};
       this.errors = {};
@@ -1028,9 +1024,7 @@ function FFTable(settings) {
         this.form.pk = this.form.pk.split(/[\s,\|]+/);
       }
       this.fields.forEach((f) => {
-        if (f.fclass) this.form.class[f.name] = f.fclass;
         if (f.watch) this.form.watch.push(...f.watch);
-        if (f.class) this.table.class[f.name] = f.class;
         if (f.type?.match(/select|radio/) && !isFunction(f.formatter) && f.options) {
           f.formatter = (v) => ffOptions(f.options).find((e) => e.value == v)?.label;
         }
@@ -1047,7 +1041,7 @@ function FFTable(settings) {
         this.table.sortable[f.name] = typeof f.sortable === "boolean" ? f.sortable : true;
         f.visible = typeof f.visible === "boolean" ? f.visible : true;
         const prefix = f.queryPrefix ? `${f.queryPrefix}.` : "";
-        this.table.queryTrans[f.name] = prefix + f.name;
+        this.state.queryColumns[f.name] = prefix + f.name;
         if (f.searchable) {
           this.params.searchable.push({
             col: prefix + f.name,
@@ -1088,13 +1082,13 @@ function FFTable(settings) {
       this.params.limit = this.table.limit;
       this.params.sort = this.table.sort;
       this.sort = this.table.sort.map((e) => ({ ...e }));
-      if (isFunction(this.form.formInit) && this.table.deferLoading) {
-        this.data = this.form.formInit(this.data);
+      if (isFunction(this.form.onInit) && this.table.deferLoading) {
+        this.data = this.form.onInit(this.data);
       }
       this.urlState = gridsOnPage === 1 && !this.table.progressiveLoad;
       this.urlState && this.readUrl();
-      if (isFunction(this.table.tableInit)) {
-        this.table.tableInit(this.$data);
+      if (isFunction(this.table.onInit)) {
+        this.table.onInit(this.$data);
       }
       window.addEventListener("pagehide", () => this.cleanup());
       if (!this.table.deferLoading) {
@@ -1184,7 +1178,7 @@ function FFTable(settings) {
           document.getElementById(this.table.containerId).scroll({ top: 0, left: 0, behavior: "auto" });
         }, 100);
         this._runFormInitOnce();
-        isFunction(this.table.afterFetch) && this.table.afterFetch(this.params);
+        isFunction(this.table.onFetch) && this.table.onFetch(this.params);
         this.urlState && this.writeUrl();
         return;
       }
@@ -1222,7 +1216,7 @@ function FFTable(settings) {
             this.paging = pagination(this.state.pos + 1, this.state.count);
           }
           this._runFormInitOnce();
-          isFunction(this.table.afterFetch) && this.table.afterFetch(this.params);
+          isFunction(this.table.onFetch) && this.table.onFetch(this.params);
           this.urlState && this.writeUrl();
         }
       } catch (error) {
@@ -1239,12 +1233,12 @@ function FFTable(settings) {
       this.meta.error = null;
       this.fetch();
     },
-    // Runs formInit exactly once, after the first fetch succeeds; init() calls
+    // Runs form.onInit exactly once, after the first fetch succeeds; init() calls
     // it immediately instead when deferLoading skips fetching.
     _runFormInitOnce() {
-      if (isFunction(this.form.formInit) && !this.formInitDone) {
-        this.formInitDone = true;
-        this.data = this.form.formInit(this.data);
+      if (isFunction(this.form.onInit) && !this.onInitDone) {
+        this.onInitDone = true;
+        this.data = this.form.onInit(this.data);
       }
     },
     /**
@@ -1280,8 +1274,8 @@ function FFTable(settings) {
           this.addObserver(observer);
         }
       }
-      if (isFunction(this.form.formInit)) {
-        this.data = this.form.formInit(this.data);
+      if (isFunction(this.form.onInit)) {
+        this.data = this.form.onInit(this.data);
       }
     },
     /**
@@ -1445,7 +1439,7 @@ function FFTable(settings) {
         this.sort = sorts;
         this.params.sort = sorts.map((e) => ({
           ...e,
-          col: this.table.queryTrans[e.col] ?? e.col
+          col: this.state.queryColumns[e.col] ?? e.col
         }));
       }
       query.forEach((value, key) => {
@@ -1490,7 +1484,7 @@ function FFTable(settings) {
       this.toggleSortColumn(col);
       this.params.sort = this.sort.map((e) => ({
         ...e,
-        col: this.table.queryTrans[e.col]
+        col: this.state.queryColumns[e.col]
       }));
       this.params.pos = 0;
       this.fetch();
@@ -1694,28 +1688,28 @@ function FFTable(settings) {
     // which is where the captions (and the data a `matches` rule compares with) live.
     validationRules: {
       required: function(value) {
-        return value !== null && value !== void 0 && value !== "" || this.form.captions.Required;
+        return value !== null && value !== void 0 && value !== "" || this.captions.Required;
       },
       email: function(value) {
-        return !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || this.form.captions.InvalidEmail;
+        return !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || this.captions.InvalidEmail;
       },
       minLength: function(value, min) {
-        return !value || value.length >= min || this.form.captions.MinLength(min);
+        return !value || value.length >= min || this.captions.MinLength(min);
       },
       maxLength: function(value, max) {
-        return !value || value.length <= max || this.form.captions.MaxLength(max);
+        return !value || value.length <= max || this.captions.MaxLength(max);
       },
       min: function(value, min) {
-        return !value || Number(value) >= min || this.form.captions.MinValue(min);
+        return !value || Number(value) >= min || this.captions.MinValue(min);
       },
       max: function(value, max) {
-        return !value || Number(value) <= max || this.form.captions.MaxValue(max);
+        return !value || Number(value) <= max || this.captions.MaxValue(max);
       },
       pattern: function(value, pattern) {
-        return !value || new RegExp(pattern).test(value) || this.form.captions.InvalidFormat;
+        return !value || new RegExp(pattern).test(value) || this.captions.InvalidFormat;
       },
       matches: function(value, field) {
-        return value === this.data[field] || this.form.captions.FieldsMatch;
+        return value === this.data[field] || this.captions.FieldsMatch;
       }
       // No "custom" here: validateField runs a page's own function in its own branch below.
     },
@@ -1753,7 +1747,7 @@ function FFTable(settings) {
         if (rule === "custom") {
           const result = config(value);
           if (result !== true) {
-            errors.push(typeof result === "string" ? result : this.form.captions.InvalidValue);
+            errors.push(typeof result === "string" ? result : this.captions.InvalidValue);
           }
         }
       }
@@ -1768,7 +1762,7 @@ function FFTable(settings) {
             return false;
           }
         } catch (error) {
-          this.errors[field.name] = this.form.captions.ValidationFailed;
+          this.errors[field.name] = this.captions.ValidationFailed;
           return false;
         }
       }
@@ -1783,13 +1777,13 @@ function FFTable(settings) {
           value
         });
         if (!response.valid) {
-          this.errors[field.name] = response.message || this.form.captions.InvalidValue;
+          this.errors[field.name] = response.message || this.captions.InvalidValue;
           return false;
         }
         delete this.errors[field.name];
         return true;
       } catch (error) {
-        this.errors[field.name] = this.form.captions.ValidationFailed;
+        this.errors[field.name] = this.captions.ValidationFailed;
         return false;
       }
     },
@@ -1857,7 +1851,7 @@ function FFTable(settings) {
       if (!this.selection.length) return;
       const pk = this.pk();
       const delDisplay = isFunction(this.form.deleteDisplay) ? this.form.deleteDisplay(this.data) : Object.values(pk).join(", ");
-      const { Delete, ConfirmDelete } = this.form.captions;
+      const { Delete, ConfirmDelete } = this.captions;
       this.confirmPopup(Delete, `${ConfirmDelete} ${delDisplay}`, () => {
         this.form.oper = "del";
         this.validate();
@@ -1879,7 +1873,7 @@ function FFTable(settings) {
             }
           },
           {
-            title: this.form.captions.Cancel,
+            title: this.captions.Cancel,
             type: "cancel",
             onclick() {
               this.close();
@@ -1903,7 +1897,7 @@ function FFTable(settings) {
     /** Esc: a form nothing was typed into closes at once; typed input is asked about first. */
     cancelForm() {
       if (JSON.stringify(this.data) === this.form.snapshot) return this.closeForm();
-      const { Discard, DiscardMessage } = this.form.captions;
+      const { Discard, DiscardMessage } = this.captions;
       this.confirmPopup(Discard, DiscardMessage, () => this.closeForm());
     },
     /** Puts the cursor on the first field an error names, so the message is not missed. */
@@ -1988,7 +1982,7 @@ function FFTable(settings) {
             if (this.selection.length) {
               this.data = { ...this.rows[this.selection[0]] };
             }
-            isFunction(this.form.onSubmitted) && await this.form.onSubmitted(row, this.form.oper);
+            isFunction(this.form.onSubmit) && await this.form.onSubmit(row, this.form.oper);
             this.state.total++;
             this.syncPaging();
             if (this.form.continousInsert) {
@@ -1999,7 +1993,7 @@ function FFTable(settings) {
           case "edit":
             this.rows[idx] = row;
             this.data = { ...row };
-            isFunction(this.form.onSubmitted) && (this.data = await this.form.onSubmitted(row, this.form.oper));
+            isFunction(this.form.onSubmit) && (this.data = await this.form.onSubmit(row, this.form.oper));
             break;
           case "del":
             this.rows.splice(idx, 1);
@@ -2019,7 +2013,7 @@ function FFTable(settings) {
         this.closeForm();
       } catch (err) {
         const errorObj = typeof err === "object" && err !== null ? err : { message: err, errors: null };
-        const message = errorObj.message || err || this.form.captions.AnErrorOccurred;
+        const message = errorObj.message || err || this.captions.AnErrorOccurred;
         if (errorObj.errors && typeof errorObj.errors === "object") {
           this.errors = errorObj.errors;
         } else {
@@ -2147,7 +2141,7 @@ function FFTable(settings) {
       });
     },
     // Export: CSV, JSON, XLS-as-HTML. Ported from the PHP fork; the toolbar
-    // dropdown wiring (table.exportable, table.functions overrides) lands
+    // dropdown wiring (table.exportable, table.actions overrides) lands
     // with the neutral templates in phase 2.
     saveCsv() {
       const csv = toCsv(this.titles, this.cols, this.rows);
@@ -2184,8 +2178,8 @@ function FFTable(settings) {
       if (event.table === this.table.id) {
         this.table.eventHandler?.(event.event, event.data);
       }
-      if (event.table === this.table.masterId && isFunction(this.table.masterChanged)) {
-        this.params.limit = event.event === "select" ? this.table.masterChanged(event.data) : this.table.limit;
+      if (event.table === this.table.masterId && isFunction(this.table.onMasterChange)) {
+        this.params.limit = event.event === "select" ? this.table.onMasterChange(event.data) : this.table.limit;
         this.fetch();
       }
     },
