@@ -10,7 +10,8 @@
         body { background: #f5f5f5; margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; }
         .page { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
         .page > p { color: #525252; font-size: .875rem; }
-        dialog.ff-custom { border: 0; border-radius: .75rem; padding: 0; background: #fff; color: #404040;
+        dialog.ff-custom { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content;
+            border: 0; border-radius: .75rem; padding: 0; background: #fff; color: #404040;
             box-shadow: 0 20px 25px -5px rgb(0 0 0 / .1), 0 8px 10px -6px rgb(0 0 0 / .1); }
         dialog.ff-custom::backdrop { background: rgb(0 0 0 / .4); }
         .ff-custom header { font-size: 1.05rem; font-weight: 600; color: #171717; padding: 1rem 1.5rem; border-bottom: 1px solid #e5e5e5; }
@@ -39,7 +40,7 @@
     <!-- Hand-written ADD modal; id referenced by settings.form.addFormModal -->
     <dialog class="ff-custom" id="add-modal">
         <header>New member</header>
-        <form class="body" @submit.prevent="submitForm()">
+        <form class="body" @submit.prevent="validate()">
             <label>Name <b>*</b>
                 <input name="form_name" x-model="data.name" />
                 <span class="err" x-show="errors.name" x-text="errors.name"></span>
@@ -68,7 +69,7 @@
     <!-- Hand-written EDIT modal: same fields, own header + read-only id line -->
     <dialog class="ff-custom" id="edit-modal">
         <header>Edit member</header>
-        <form class="body" @submit.prevent="submitForm()">
+        <form class="body" @submit.prevent="validate()">
             <p style="margin:0; font-size:.75rem; color:#a3a3a3;">Editing id <code x-text="data.id"></code></p>
             <label>Name <b>*</b>
                 <input name="form_name" x-model="data.name" />
@@ -102,14 +103,16 @@
 <script>
     function demoGrid() {
         return FFTable({
-            columns: [
-                { name: "name", title: "Name", sortable: true },
-                { name: "email", title: "Email" },
+            table: {
+                data: [
+                    { id: 1, name: "Rina", email: "rina@example.com", role: "admin" },
+                    { id: 2, name: "Budi", email: "budi@example.com", role: "viewer" },
+                ],
+            },
+            fields: [
+                { name: "name", title: "Name", sortable: true, validation: { required: true } },
+                { name: "email", title: "Email", validation: { required: true, email: true } },
                 { name: "role", title: "Role", formatter: (v) => (v ? v[0].toUpperCase() + v.slice(1) : "--") },
-            ],
-            data: [
-                { id: 1, name: "Rina", email: "rina@example.com", role: "admin" },
-                { id: 2, name: "Budi", email: "budi@example.com", role: "viewer" },
             ],
             toolbar: { show: true, new: true, edit: true },
             form: {
@@ -118,16 +121,17 @@
                 // hand-written modals per operation (core feature)
                 addFormModal: "add-modal",
                 editFormModal: "edit-modal",
-                fields: {
-                    name: { required: true },
-                    email: { required: true, email: true },
-                },
                 onShow: (data, oper) => { this.log += "onShow — " + oper + "\n"; return data; },
                 onSubmitted: (row) => { this.log += "onSubmitted — " + JSON.stringify(row) + "\n"; },
             },
-            // demo stub: replaces the §4 POST so the page runs without a backend.
-            // Runs after the field rules pass; `this` is the component.
+            // demo stub: replaces the §4 POST. It first runs the CORE rules
+            // (validateForm reads field.validation above) so the .err spans
+            // fill exactly as with the generated modal, then upserts locally.
             validate: async function () {
+                if (!(await this.validateForm())) {
+                    this.focusFirstError();
+                    return;
+                }
                 const row = { ...this.data };
                 if (this.form.oper === "edit") {
                     this.rows = this.rows.map((r) => (r.id === row.id ? { ...r, ...row } : r));

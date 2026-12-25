@@ -1,0 +1,77 @@
+# Feature reference
+
+Everything FFTable (Core) and FFTable Pro offer, with the knob that controls
+each and a runnable example where one exists. Settings live on the object you
+pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
+
+## Data source
+
+| Feature | Knob | Example |
+|---|---|---|
+| Server-side (protocol §2) | `table.url` | [server-side](../demo/examples/server-side.html) |
+| Local data (client search/filter/sort/paging) | `table.data` | [getting-started](../demo/examples/getting-started.html) |
+| Master-detail (detail rows scoped by `limit[]`) | `table.masterId`, `table.limit`, `table.onMasterChange` | Pro example (private repo) |
+| Deferred first load | `table.deferLoading` | getting-started |
+
+## Columns
+
+| Feature | Knob | Example |
+|---|---|---|
+| Cell formatting | `column.formatter(value)` | [columns](../demo/examples/columns.html) |
+| Status badges | `formatter` returning `.ff-badge-ok / -warn / -err / -mute` | columns |
+| Right-aligned numbers | `column.class: "ff-num"` (tabular, `text-end`) | columns |
+| Raw HTML cells | `column.raw: true` (link, image) | columns |
+| Hide / show columns | `column.hidden`, `column.visible` | columns |
+| Per-cell classes | `table.cellClass(idx, cidx, row, col)` | columns (`rowClass` shown) |
+| Per-row classes | `table.rowClass(idx, row)` | [selection-footer](../demo/examples/selection-footer.html) |
+| Field decoding (wire → cell) | `column.decoder` / `column.encoder` | — |
+| Query prefix (joined tables) | `column.queryPrefix` | — |
+| Sortable columns | `column.sortable`, `table.sorting: "single" \| "multiple"` | every example |
+
+## Toolbar & filters
+
+| Feature | Knob | Example |
+|---|---|---|
+| Toolbar + search box | `table.showToolbar`, `table.searchBox` | all |
+| Filter panel (per-field ops) | `field.searchable: "like" \| "gte" \| …` | selection-footer |
+| Export CSV / JSON / XLS | `table.exportable` | [toolbar](../demo/examples/toolbar.html) |
+| Custom toolbar buttons | `table.toolbar: [{ title, icon, show, action, first_position }]` | toolbar |
+| Action overrides | `table.actions.{add, edit, del, print, csv, excel, json, csvSelected}` | toolbar (log instead of export) |
+| Print / Save as PDF | toolbar print button, `form.printTitle` | print via any page (Ctrl+P) |
+
+## Selection & footer
+
+| Feature | Knob | Example |
+|---|---|---|
+| Row selection | `table.selection: "none" \| "single" \| "multiple"`, `table.selectionCheckbox` | selection-footer |
+| Keyboard selection | arrows / space / enter (built in) | selection-footer |
+| Footer summary rows | `table.footerData`, `setFooterVal(name, value)` | selection-footer |
+
+## Forms & editing
+
+| Feature | Knob | Example |
+|---|---|---|
+| **Custom hand-written modal** | `form.addFormModal` / `form.editFormModal` (element ids) | [custom-form](../demo/examples/custom-form.html) |
+| **Generated modal (Pro)** | `form.fields`, `form.pk`, `form.url` | Pro example (private repo) |
+| Validation rules | `form.fields.{required, email, min, max, …}` + async rules | custom-form |
+| Lifecycle hooks | `form.onShow`, `form.onFirstLoad`, `form.onSubmitted`, `table.onInit`, `table.onFetched` | [events](../demo/examples/events.html) |
+| Inline cell editing (Pro) | `field.inline: true` | Pro example (private repo) |
+| File upload | `table.uploadUrl`, `field.type: "uploader"`, `table.UploadCallback` | Pro example (private repo) |
+| Continue-insert mode | `form.continousInsert` | — |
+
+## Look & feel
+
+| Feature | Knob | Example |
+|---|---|---|
+| Width / density | `table.width`, `table.density` | getting-started |
+| Scroll container | `table.containerId`, `table.containerClass` | any page with many rows |
+| Mobile cards (Pro) | `table.cards: false` to opt out | shrink any page below 768px |
+| Theming | `--color-ff-*` tokens — [theming.md](theming.md) | [theming](../demo/tailwind.html) |
+| RTL (Arabic etc.) | automatic from `table.locale` | [rtl](../demo/rtl.html) |
+| Localization | `table.locale: "en" \| "id" \| "ar" \| "ja"`, `captions` override — [i18n.md](i18n.md) | rtl |
+
+## Pro-only summary
+
+Form modal generator, inline editing, mobile cards, print polish, reference
+adapters (PDO / Dapper / EF integration) — live in the private repository.
+Everything else above ships in the MIT package.

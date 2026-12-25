@@ -76,6 +76,7 @@ Point `table.url` at a backend that answers the [table protocol](spec/PROTOCOL.m
 
 | Document | Contents |
 |---|---|
+| [Feature reference](docs/features.md) | every feature with its knob and a runnable example |
 | [Settings reference](docs/settings.md) | every `FFTable({...})` option and field property |
 | [Theming](docs/theming.md) | the `--ff-*` tokens, retheming, building with your own Tailwind |
 | [Localization](docs/i18n.md) | the string dictionary, adding a language, overriding captions |
