@@ -15,9 +15,9 @@ await build({
     loader: { ".html": "text" },
 });
 
-// ESM for bundler/npm consumers.
+// ESM for bundler/npm consumers (component + i18n dictionary).
 await build({
-    entryPoints: ["src/js/fftable.js"],
+    entryPoints: ["src/js/esm.js"],
     bundle: true,
     format: "esm",
     outfile: "dist/fftable.js",

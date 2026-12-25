@@ -2280,5 +2280,6 @@ function FFTable(settings) {
   };
 }
 export {
-  FFTable
+  FFTable,
+  messages
 };
