@@ -35,7 +35,7 @@
   ],
   "author": "Azrul Azwar",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --import ./test/register-html.mjs --test test/",
     "check": "tsc --noEmit",
     "build": "node build.mjs"
   },

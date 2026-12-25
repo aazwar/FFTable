@@ -11,6 +11,8 @@
 // Not ported from the framework: dialog input rendering (inputs/renderInput,
 // unused by FFTable) and the hand-rolled focus trap.
 
+import dialogShell from "../templates/dialog.html";
+
 /** @type {Record<string, string>} */
 const ICONS = {
     info: `<svg class="mx-auto text-ff-accent size-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
@@ -56,24 +58,23 @@ function openDialog(opts) {
                     : []),
             ];
 
-        el.innerHTML = `
-            <div class="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-xl">
-                ${ICONS[opts.type ?? "info"] ?? ""}
-                <h3 class="py-2 text-xl font-bold text-neutral-700">${opts.title ?? ""}</h3>
-                <ul class="mx-2 mb-5 w-full list-disc text-start text-sm font-normal text-neutral-600 ${opts.align === "center" ? "text-center" : ""}">${opts.message ?? ""}</ul>
-                <div class="mb-4 flex justify-center gap-2">
-                    ${buttons
-                        .map(
-                            (b, i) => `
+        // The static shell lives in templates/dialog.html (plain text import,
+        // inlined by esbuild); runtime values fill the %TOKEN% slots.
+        el.innerHTML = dialogShell
+            .replace("%ICONS%", ICONS[opts.type ?? "info"] ?? "")
+            .replace("%TITLE%", opts.title ?? "")
+            .replace("%ALIGN%", opts.align === "center" ? "text-center" : "")
+            .replace("%MESSAGE%", opts.message ?? "")
+            .replace("%BUTTONS%", buttons
+                .map(
+                    (b, i) => `
                         <button type="button" data-ff-button="${i}" class="min-w-24 rounded-md border border-neutral-200 px-4 py-2 text-sm ${
                             b.type === "ok"
                                 ? "bg-ff-accent text-white hover:bg-ff-accent/90"
                                 : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
                         }">${b.title}</button>`,
-                        )
-                        .join("")}
-                </div>
-            </div>`;
+                )
+                .join(""));
 
         /** @type {{ close(value?: string): void }} */
         const ctrl = {
