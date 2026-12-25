@@ -1,0 +1,144 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { FFTable } from "../src/js/fftable.js";
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://fftable.test/",
+});
+globalThis.window = dom.window;
+globalThis.document = dom.window.document;
+globalThis.localStorage = dom.window.localStorage;
+globalThis.location = dom.window.location;
+globalThis.MouseEvent = dom.window.MouseEvent;
+
+// jsdom keeps timers alive and would hang the test process otherwise.
+after(() => dom.window.close());
+
+function makeGrid(tableExtra = {}, topExtra = {}) {
+    const grid = FFTable({
+        ...topExtra,
+        fields: [
+            { name: "id", title: "ID" },
+            { name: "name", title: "Name" },
+            { name: "amount", title: "Amount", visible: false },
+            { name: "internal", title: "Internal", hidden: true },
+        ],
+        form: { pk: "id" },
+        table: { deferLoading: true, ...tableExtra },
+    });
+    grid.init();
+    return grid;
+}
+
+test("cols/titles derive from visible non-hidden fields", () => {
+    const grid = makeGrid();
+    assert.deepEqual(grid.cols, ["id", "name"]);
+    assert.deepEqual(grid.titles, ["ID", "Name"]);
+    assert.ok(grid.menuFields.every((f) => f.name !== "internal"));
+});
+
+test("toggleColumn hides and restores", () => {
+    const grid = makeGrid();
+    grid.toggleColumn("name");
+    assert.deepEqual(grid.cols, ["id"]);
+    assert.deepEqual(grid.titles, ["ID"]);
+    grid.toggleColumn("name");
+    assert.deepEqual(grid.cols, ["id", "name"]);
+    assert.deepEqual(grid.titles, ["ID", "Name"]);
+});
+
+test("the last visible column cannot be hidden", () => {
+    const grid = makeGrid();
+    grid.toggleColumn("id");
+    grid.toggleColumn("name");
+    assert.deepEqual(grid.cols, ["name"]);
+    grid.toggleColumn("name");
+    assert.deepEqual(grid.cols, ["name"]);
+    const name = grid.fields.find((f) => f.name === "name");
+    assert.equal(name.visible, true);
+});
+
+test("showAllColumns restores every non-hidden column", () => {
+    const grid = makeGrid();
+    grid.toggleColumn("id");
+    assert.deepEqual(grid.cols, ["name"]);
+    grid.showAllColumns();
+    // amount starts visible:false in config; show-all wins over that too
+    assert.deepEqual(grid.cols, ["id", "name", "amount"]);
+});
+
+test("layout persists under stateKey and restores into a new grid", () => {
+    localStorage.clear();
+    const grid = makeGrid({ stateKey: "k1" });
+    grid.toggleColumn("name");
+    // name was just toggled off; amount is config visible:false
+    const saved = JSON.parse(localStorage.getItem("fftable.layout.k1"));
+    assert.deepEqual(saved.hidden, ["name", "amount"]);
+
+    const reloaded = makeGrid({ stateKey: "k1" });
+    assert.deepEqual(reloaded.cols, ["id"]);
+    assert.equal(reloaded.fields.find((f) => f.name === "name").visible, false);
+
+    reloaded.showAllColumns();
+    assert.deepEqual(JSON.parse(localStorage.getItem("fftable.layout.k1")).hidden, []);
+});
+
+test("unknown columns are dropped and corrupt entries behave like no layout", () => {
+    localStorage.clear();
+    localStorage.setItem(
+        "fftable.layout.k2",
+        JSON.stringify({ widths: { name: 180, ghost: 999, id: -5 }, hidden: ["ghost2"] }),
+    );
+    const grid = makeGrid({ stateKey: "k2" });
+    assert.deepEqual(grid.colWidths, { name: 180 });
+    assert.deepEqual(grid.cols, ["id", "name"]);
+
+    localStorage.setItem("fftable.layout.k3", "{corrupt");
+    const other = makeGrid({ stateKey: "k3" });
+    assert.deepEqual(other.cols, ["id", "name"]);
+});
+
+test("drag resizes, clamps to 40px, and mouseup persists", () => {
+    localStorage.clear();
+    const grid = makeGrid({ stateKey: "k4" });
+    grid.colWidths.name = 100;
+
+    grid.startColumnResize(
+        { button: 0, clientX: 100, preventDefault() {} },
+        "name",
+    );
+    window.dispatchEvent(new MouseEvent("mousemove", { clientX: 160, buttons: 1 }));
+    assert.equal(grid.colWidths.name, 160);
+    window.dispatchEvent(new MouseEvent("mousemove", { clientX: 0, buttons: 1 }));
+    assert.equal(grid.colWidths.name, 40); // clamp
+
+    window.dispatchEvent(new MouseEvent("mouseup"));
+    assert.equal(
+        JSON.parse(localStorage.getItem("fftable.layout.k4")).widths.name,
+        40,
+    );
+});
+
+test("RTL flips the drag direction", () => {
+    const grid = makeGrid({}, { locale: "ar" });
+    grid.colWidths.name = 100;
+    grid.startColumnResize(
+        { button: 0, clientX: 100, preventDefault() {} },
+        "name",
+    );
+    window.dispatchEvent(new MouseEvent("mousemove", { clientX: 160, buttons: 1 }));
+    assert.equal(grid.colWidths.name, 40); // +60 px to the right shrinks in RTL
+    window.dispatchEvent(new MouseEvent("mouseup"));
+});
+
+test("arrow keys resize and resetColumnWidth clears", () => {
+    const grid = makeGrid();
+    grid.colWidths.name = 100;
+    grid.resizeColumnByKey({ key: "ArrowRight", preventDefault() {} }, "name");
+    assert.equal(grid.colWidths.name, 108);
+    grid.resizeColumnByKey({ key: "ArrowLeft", preventDefault() {} }, "name");
+    assert.equal(grid.colWidths.name, 100);
+    grid.resetColumnWidth("name");
+    assert.ok(!("name" in grid.colWidths));
+});

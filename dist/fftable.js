@@ -362,6 +362,8 @@ var messages = {
       of: "of",
       loading: "Loading",
       load_more: "Load more",
+      columns: "Columns",
+      show_all: "Show all",
       no_data: "No data available",
       no_data_description: "Try adjusting your search or filter criteria",
       error_title: "Unable to load data",
@@ -436,6 +438,8 @@ var messages = {
       of: "dari",
       loading: "Memuat",
       load_more: "Muat lagi",
+      columns: "Kolom",
+      show_all: "Tampilkan semua",
       no_data: "Tidak ada data yang tersedia",
       no_data_description: "Coba sesuaikan kriteria pencarian atau filter Anda",
       error_title: "Tidak dapat memuat data",
@@ -509,6 +513,8 @@ var messages = {
       of: "\u0645\u0646",
       loading: "\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u062D\u0645\u064A\u0644",
       load_more: "\u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u0632\u064A\u062F",
+      columns: "\u0627\u0644\u0623\u0639\u0645\u062F\u0629",
+      show_all: "\u0625\u0638\u0647\u0627\u0631 \u0627\u0644\u0643\u0644",
       no_data: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A",
       no_data_description: "\u062D\u0627\u0648\u0644 \u062A\u0639\u062F\u064A\u0644 \u0645\u0639\u0627\u064A\u064A\u0631 \u0627\u0644\u0628\u062D\u062B \u0623\u0648 \u0627\u0644\u062A\u0635\u0641\u064A\u0629",
       error_title: "\u062A\u0639\u0630\u0631 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A",
@@ -582,6 +588,8 @@ var messages = {
       of: "\u4EF6\u4E2D",
       loading: "\u8AAD\u307F\u8FBC\u307F\u4E2D",
       load_more: "\u3055\u3089\u306B\u8AAD\u307F\u8FBC\u3080",
+      columns: "\u5217",
+      show_all: "\u3059\u3079\u3066\u8868\u793A",
       no_data: "\u30C7\u30FC\u30BF\u304C\u3042\u308A\u307E\u305B\u3093",
       no_data_description: "\u691C\u7D22\u6761\u4EF6\u3084\u30D5\u30A3\u30EB\u30BF\u30FC\u3092\u8ABF\u6574\u3057\u3066\u304F\u3060\u3055\u3044",
       error_title: "\u30C7\u30FC\u30BF\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093",
@@ -1242,7 +1250,13 @@ function FFTable(settings) {
       actions: {},
       // overrides: add(), edit(data), del(data), csv(rows), json(rows), excel(rows), print(rows)
       deferLoading: false,
-      progressiveLoad: false
+      progressiveLoad: false,
+      resizable: true,
+      // drag the column edge to resize; double-click resets
+      columnsMenu: false,
+      // toolbar menu to show/hide columns
+      stateKey: ""
+      // stable localStorage key for the column layout
     },
     // built-in formatter
     // stores the ui state
@@ -1253,6 +1267,8 @@ function FFTable(settings) {
     cols: [],
     // table columns
     titles: [],
+    colWidths: {},
+    // name → px; empty = auto layout, rendering identical to a page without widths
     paging: [],
     rows: [],
     // stores the table rows
@@ -1340,8 +1356,8 @@ function FFTable(settings) {
         }
       }
       this.form.watch = [...new Set(this.form.watch)];
-      this.cols = this.fields.filter((e) => e.visible && !e.hidden).toSorted((a, b) => a.order - b.order).map((e) => e.name);
-      this.titles = this.fields.filter((e) => e.visible && !e.hidden).toSorted((a, b) => a.order - b.order).map((e) => e.title);
+      if (this.table.stateKey) this.loadLayout();
+      this.buildCols();
       this.form.fields = this.fields.filter((e) => !(e.virtual || e.hidden));
       this.params.fields = this.fields.filter((e) => !e.virtual).map((e) => e.queryPrefix ? e.queryPrefix + "." + e.name : e.name);
       this.params.size = this.table.pageSize;
@@ -1758,6 +1774,104 @@ function FFTable(settings) {
         "",
         `${location.pathname}${search ? "?" + search : ""}${location.hash}`
       );
+    },
+    // Column layout: visibility + widths derive from fields (buildCols); with
+    // table.stateKey set they persist under fftable.layout.<key>.
+    buildCols() {
+      const visible = this.fields.filter((e) => e.visible && !e.hidden).toSorted((a, b) => a.order - b.order);
+      this.cols = visible.map((e) => e.name);
+      this.titles = visible.map((e) => e.title);
+    },
+    get menuFields() {
+      return this.fields.filter((e) => !e.hidden).toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    },
+    toggleColumn(name) {
+      const field = this.fields.find((e) => e.name === name);
+      if (!field) return;
+      if (field.visible && this.cols.length <= 1) return;
+      field.visible = !field.visible;
+      this.buildCols();
+      this.saveLayout();
+    },
+    showAllColumns() {
+      this.fields.forEach((e) => {
+        if (!e.hidden) e.visible = true;
+      });
+      this.buildCols();
+      this.saveLayout();
+    },
+    loadLayout() {
+      let raw;
+      try {
+        raw = localStorage.getItem("fftable.layout." + this.table.stateKey);
+      } catch {
+        return;
+      }
+      if (!raw) return;
+      try {
+        const saved = JSON.parse(raw);
+        for (const name of saved.hidden ?? []) {
+          const field = this.fields.find((e) => e.name === name);
+          if (field && !field.hidden) field.visible = false;
+        }
+        for (const [name, width] of Object.entries(saved.widths ?? {})) {
+          if (this.fields.some((e) => e.name === name) && Number(width) > 0) {
+            this.colWidths[name] = Number(width);
+          }
+        }
+      } catch {
+      }
+    },
+    saveLayout() {
+      if (!this.table.stateKey) return;
+      const hidden = this.fields.filter((e) => !e.hidden && !e.visible).map((e) => e.name);
+      try {
+        localStorage.setItem(
+          "fftable.layout." + this.table.stateKey,
+          JSON.stringify({ v: 1, widths: this.colWidths, hidden })
+        );
+      } catch {
+      }
+    },
+    startColumnResize(event, col) {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      if (!Object.keys(this.colWidths).length) {
+        document.querySelectorAll(`#${this.table.containerId} th[data-col]`).forEach((th) => {
+          if (th.offsetWidth > 0) this.colWidths[th.dataset.col] = th.offsetWidth;
+        });
+      }
+      const startX = event.clientX;
+      const startWidth = this.colWidths[col] ?? 0;
+      const dir = isRtl(this.locale) ? -1 : 1;
+      const move = (e) => {
+        if (!e.buttons) {
+          up();
+          return;
+        }
+        this.colWidths[col] = Math.max(40, startWidth + dir * (e.clientX - startX));
+      };
+      const up = () => {
+        window.removeEventListener("mousemove", move);
+        window.removeEventListener("mouseup", up);
+        this.saveLayout();
+      };
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", up);
+    },
+    resetColumnWidth(col) {
+      delete this.colWidths[col];
+      this.saveLayout();
+    },
+    resizeColumnByKey(event, col) {
+      const step = { ArrowLeft: -8, ArrowRight: 8 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      this.colWidths[col] = Math.max(
+        40,
+        (this.colWidths[col] ?? 0) + step * (isRtl(this.locale) ? -1 : 1)
+      );
+      this.saveLayout();
     },
     /**
      * Clear filter and reload

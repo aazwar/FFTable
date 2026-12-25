@@ -272,6 +272,51 @@
                         </div>
                     </div>
                 </div>
+                <!-- Column show/hide menu -->
+                <div class="relative" x-data="{ colsOpen: false }" x-show="table.columnsMenu" x-cloak>
+                    <button
+                        type="button"
+                        x-on:click="colsOpen = !colsOpen"
+                        class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
+                    >
+                        <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5h4v14H4zM10 5h4v14h-4zM16 5h4v14h-4z" />
+                        </svg>
+                        <span x-text="t('table.columns')"></span>
+                        <svg class="size-3 transition-transform duration-200" :class="colsOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+                    <div
+                        x-show="colsOpen"
+                        x-on:click.away="colsOpen = false"
+                        x-cloak
+                        class="absolute start-0 z-50 mt-2 w-56 origin-top-left rounded-md bg-white shadow-lg ring-1 ring-black/5"
+                    >
+                        <div class="py-1 max-h-72 overflow-y-auto">
+                            <template x-for="f in menuFields" :key="f.name">
+                                <label class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-ff-row hover:bg-ff-row-hover">
+                                    <input
+                                        type="checkbox"
+                                        :checked="f.visible"
+                                        :disabled="f.visible && cols.length <= 1"
+                                        x-on:change="toggleColumn(f.name)"
+                                        class="rounded-sm outline-hidden size-4 bg-ff-input border-ff-border outline-0 focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
+                                    />
+                                    <span x-text="f.title || f.name"></span>
+                                </label>
+                            </template>
+                            <div class="my-1 border-t border-ff-border"></div>
+                            <button
+                                type="button"
+                                x-on:click="showAllColumns(); colsOpen = false"
+                                class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover"
+                            >
+                                <span x-text="t('table.show_all')"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
                 <template x-for="button in table.toolbar.filter(e => !e.first_position)">
                     <button
                         type="button"
@@ -332,7 +377,13 @@
                     <table
                         class="w-full min-w-full border-separate overscroll-none border-spacing-0 text-ff-row"
                         role="table"
+                        x-bind:class="Object.keys(colWidths).length ? 'table-fixed' : ''"
                     >
+                        <colgroup>
+                            <template x-for="col in cols" :key="col">
+                                <col x-bind:style="colWidths[col] ? `width: ${colWidths[col]}px` : undefined" />
+                            </template>
+                        </colgroup>
                         <thead class="sticky top-0 z-20">
                             <template x-if="!table.customHeader">
                                 <tr role="row">
@@ -355,7 +406,8 @@
                                     </template>
                                     <template x-for="(col, index) in cols">
                                         <th
-                                            class="ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
+                                            :data-col="col"
+                                            class="relative ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
                                             x-bind:class="table.density == 'compact' ? 'py-1.5' : 'py-3.5'"
                                             role="columnheader"
                                             scope="col"
@@ -375,6 +427,16 @@
                                                     ></button>
                                                 </template>
                                             </div>
+                                            <div
+                                                x-show="table.resizable"
+                                                x-on:mousedown="startColumnResize($event, col)"
+                                                x-on:dblclick="resetColumnWidth(col)"
+                                                x-on:keydown="resizeColumnByKey($event, col)"
+                                                tabindex="0"
+                                                role="separator"
+                                                aria-orientation="vertical"
+                                                class="absolute inset-y-0 end-0 w-1.5 cursor-col-resize hover:bg-ff-ring/30 print:hidden"
+                                            ></div>
                                         </th>
                                     </template>
                                 </tr>

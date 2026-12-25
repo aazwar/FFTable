@@ -153,6 +153,9 @@ export function FFTable(settings) {
       actions: {}, // overrides: add(), edit(data), del(data), csv(rows), json(rows), excel(rows), print(rows)
       deferLoading: false,
       progressiveLoad: false,
+      resizable: true, // drag the column edge to resize; double-click resets
+      columnsMenu: false, // toolbar menu to show/hide columns
+      stateKey: "", // stable localStorage key for the column layout
     },
 
     // built-in formatter
@@ -162,6 +165,7 @@ export function FFTable(settings) {
     queryColumns: {}, // field name → wire column (from queryPrefix); built in init
     cols: [], // table columns
     titles: [],
+    colWidths: {}, // name → px; empty = auto layout, rendering identical to a page without widths
     paging: [],
     rows: [], // stores the table rows
     sort: [], // of { col, sort } e.g. { col: 'date', sort: 'asc' }
@@ -291,14 +295,9 @@ export function FFTable(settings) {
 
       // 7. Setup form and table columns
       this.form.watch = [...new Set(this.form.watch)];
-      this.cols = this.fields
-        .filter((e) => e.visible && !e.hidden)
-        .toSorted((a, b) => a.order - b.order)
-        .map((e) => e.name);
-      this.titles = this.fields
-        .filter((e) => e.visible && !e.hidden)
-        .toSorted((a, b) => a.order - b.order)
-        .map((e) => e.title);
+      // restore the saved layout (visibility + widths) before deriving columns
+      if (this.table.stateKey) this.loadLayout();
+      this.buildCols();
       this.form.fields = this.fields.filter((e) => !(e.virtual || e.hidden));
 
       // 8. Setup parameters
@@ -837,6 +836,129 @@ export function FFTable(settings) {
         "",
         `${location.pathname}${search ? "?" + search : ""}${location.hash}`,
       );
+    },
+
+    // Column layout: visibility + widths derive from fields (buildCols); with
+    // table.stateKey set they persist under fftable.layout.<key>.
+
+    buildCols() {
+      const visible = this.fields
+        .filter((e) => e.visible && !e.hidden)
+        .toSorted((a, b) => a.order - b.order);
+      this.cols = visible.map((e) => e.name);
+      this.titles = visible.map((e) => e.title);
+    },
+
+    get menuFields() {
+      // init fills order for every field when any field sets one, so this
+      // comparator is a no-op sort otherwise
+      return this.fields
+        .filter((e) => !e.hidden)
+        .toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    },
+
+    toggleColumn(name) {
+      const field = this.fields.find((e) => e.name === name);
+      if (!field) return;
+      // a grid with zero columns is a broken page, not a feature
+      if (field.visible && this.cols.length <= 1) return;
+      field.visible = !field.visible;
+      this.buildCols();
+      this.saveLayout();
+    },
+
+    showAllColumns() {
+      this.fields.forEach((e) => {
+        if (!e.hidden) e.visible = true;
+      });
+      this.buildCols();
+      this.saveLayout();
+    },
+
+    loadLayout() {
+      let raw;
+      try {
+        raw = localStorage.getItem("fftable.layout." + this.table.stateKey);
+      } catch {
+        return; // privacy mode / disabled storage: no layout
+      }
+      if (!raw) return;
+      try {
+        const saved = JSON.parse(raw);
+        // a saved layout outlives a rename: unknown names are dropped
+        for (const name of saved.hidden ?? []) {
+          const field = this.fields.find((e) => e.name === name);
+          if (field && !field.hidden) field.visible = false;
+        }
+        for (const [name, width] of Object.entries(saved.widths ?? {})) {
+          if (this.fields.some((e) => e.name === name) && Number(width) > 0) {
+            this.colWidths[name] = Number(width);
+          }
+        }
+      } catch {
+        // corrupted entry behaves like no saved layout
+      }
+    },
+
+    saveLayout() {
+      if (!this.table.stateKey) return;
+      const hidden = this.fields.filter((e) => !e.hidden && !e.visible).map((e) => e.name);
+      try {
+        localStorage.setItem(
+          "fftable.layout." + this.table.stateKey,
+          JSON.stringify({ v: 1, widths: this.colWidths, hidden }),
+        );
+      } catch {
+        // quota exceeded: layout just does not persist
+      }
+    },
+
+    startColumnResize(event, col) {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      // first resize flips auto → fixed layout; capture the current widths so
+      // the flip is visually a no-op
+      if (!Object.keys(this.colWidths).length) {
+        document
+          .querySelectorAll(`#${this.table.containerId} th[data-col]`)
+          .forEach((th) => {
+            if (th.offsetWidth > 0) this.colWidths[th.dataset.col] = th.offsetWidth;
+          });
+      }
+      const startX = event.clientX;
+      const startWidth = this.colWidths[col] ?? 0;
+      const dir = isRtl(this.locale) ? -1 : 1;
+      const move = (e) => {
+        // mouse released outside the window: stop instead of sticking to the cursor
+        if (!e.buttons) {
+          up();
+          return;
+        }
+        this.colWidths[col] = Math.max(40, startWidth + dir * (e.clientX - startX));
+      };
+      const up = () => {
+        window.removeEventListener("mousemove", move);
+        window.removeEventListener("mouseup", up);
+        this.saveLayout();
+      };
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", up);
+    },
+
+    resetColumnWidth(col) {
+      delete this.colWidths[col];
+      this.saveLayout();
+    },
+
+    resizeColumnByKey(event, col) {
+      const step = { ArrowLeft: -8, ArrowRight: 8 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      this.colWidths[col] = Math.max(
+        40,
+        (this.colWidths[col] ?? 0) + step * (isRtl(this.locale) ? -1 : 1),
+      );
+      this.saveLayout();
     },
 
     /**

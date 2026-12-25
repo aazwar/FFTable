@@ -47,6 +47,9 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `masterId`, `onMasterChange` | — | master–detail wiring (Pro): set `masterId` to the master's `table.id`; on the master's row `select` the handler receives the selected row and returns wire `limit` conditions, on `deselect` the detail resets to its own `limit` and reloads |
 | `deferLoading` | `false` | skip the first fetch until told |
 | `progressiveLoad` | `false` | load the next page when the scroll nears the bottom |
+| `resizable` | `true` | drag a column's edge to resize (double-click resets; arrow keys on a focused handle). The first resize switches the grid to fixed layout using widths captured from the current render |
+| `columnsMenu` | `false` | toolbar menu to show/hide columns; the last visible column cannot be hidden |
+| `stateKey` | — | stable localStorage key (`fftable.layout.<key>`): column visibility + widths survive a reload. Needs a stable id — `table.id` is a per-instance random UUID |
 
 **Event naming.** `on<Verb>` fires at or before the moment (`onShow`,
 `table.onInit`); `on<Verbed>` fires after it completed (`onFetched`,

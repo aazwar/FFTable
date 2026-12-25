@@ -187,6 +187,12 @@ export interface TableSettings {
     deferLoading?: boolean;
     /** Load the next page when scrolling nears the bottom. */
     progressiveLoad?: boolean;
+    /** Drag a column's edge to resize; double-click a handle resets the width. */
+    resizable?: boolean;
+    /** Toolbar menu to show/hide columns. */
+    columnsMenu?: boolean;
+    /** Stable localStorage key for the column layout (visibility + widths). */
+    stateKey?: string;
     /** Footer summary rows: name → value. */
     footerData?: Row[];
 }
@@ -276,7 +282,13 @@ export interface FFTableComponent {
     data: Row;
     errors: Record<string, string>;
     firstLoadDone: boolean;
+    /** Per-column pixel widths (name → px); empty = auto layout. */
+    colWidths: Record<string, number>;
     init(): void;
+    /** Show/hide a column; hiding the last visible one is a no-op. */
+    toggleColumn(name: string): void;
+    /** Make every non-hidden column visible. */
+    showAllColumns(): void;
     /** Set a footer summary cell. */
     setFooterVal(prop: string, newValue: any): void;
     [key: string]: any;

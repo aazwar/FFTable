@@ -19,6 +19,7 @@ Most grid libraries build their DOM in JavaScript, which makes the markup hard t
 - **Sorting** — single or multi-column, with ¹²³ order markers and sticky header
 - **Export** — CSV, JSON, Excel (HTML-table format, no dependency)
 - **Selection** — single/multiple, optional checkboxes, export selected rows
+- **Column control** — drag to resize, show/hide from a toolbar menu, layout persisted under a `table.stateKey`
 - **Dialogs** — confirm, error and info popups on the native `<dialog>` element
 - **URL state** — sort, search, filter and page survive a reload
 - **Localizable** — English and Indonesian built in, one dictionary to add more

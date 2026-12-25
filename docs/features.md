@@ -21,7 +21,8 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Status badges | `formatter` returning `.ff-badge-ok / -warn / -err / -mute` | columns |
 | Right-aligned numbers | `column.class: "ff-num"` (tabular, `text-end`) | columns |
 | Raw HTML cells | `column.raw: true` (link, image) | columns |
-| Hide / show columns | `column.hidden`, `column.visible` | columns |
+| Hide / show columns | `column.hidden`, `column.visible`, toolbar menu `table.columnsMenu` | columns |
+| Column resize, persisted | `table.resizable`, `table.stateKey` | columns |
 | Per-cell classes | `table.cellClass(idx, cidx, row, col)` | columns (`rowClass` shown) |
 | Per-row classes | `table.rowClass(idx, row)` | [selection-footer](../demo/examples/selection-footer.html) |
 | Field decoding (wire → cell) | `column.decoder` / `column.encoder` | — |
