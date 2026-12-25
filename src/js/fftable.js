@@ -146,7 +146,7 @@ export function FFTable(settings) {
       noDataMessage: "", // empty → t('table.no_data') supplies the localized text
       noDataDescription: "", // empty → t('table.no_data_description')
       display: "normal", // compact
-      displayClass: "max-h-[60vh]", // additional table css class; a short table stays short
+      containerClass: "max-h-[60vh]", // extra class on the scroll container; pairs with containerId
       rowClass: "",
       size: "large", // small, normal, large, full
       queryTrans: {},

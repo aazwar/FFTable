@@ -324,7 +324,7 @@
         <div class="w-full">
                 <div
                     class="w-full overflow-auto"
-                    x-bind:class="table.displayClass"
+                    x-bind:class="table.containerClass"
                     x-bind:id="table.containerId"
                     x-on:scroll="table.progressiveLoad && $event.target.scrollHeight - $event.target.scrollTop === $event.target.clientHeight && loadMore()"
                 >

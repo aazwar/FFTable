@@ -35,7 +35,7 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `formatter` | `{}` | per-column cell formatters, `{ name: (value, name, row) => string }` |
 | `noDataMessage`, `noDataDescription` | `""` | empty-state text; empty falls back to the localized strings |
 | `display` | `"normal"` | `"compact"` tightens row padding |
-| `displayClass` | `"max-h-[60vh]"` | class on the scrolling container |
+| `containerClass` | `"max-h-[60vh]"` | extra class on the scroll container (pairs with `containerId`) |
 | `rowClass` | `""` | extra class per row |
 | `functions` | `{}` | action overrides: `csv(rows)`, `csvSelected(rows)`, `json(rows)`, `excel(rows)`, `print(rows)`; the row actions `add` / `edit(data)` / `del(data)` belong to the Pro CRUD layer |
 | `afterFetch` | `null` | callback after every load, receives `params` |
