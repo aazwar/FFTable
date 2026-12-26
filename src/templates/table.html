@@ -42,7 +42,7 @@
                                             :checked="facetState(field.name).includes(opt.value)"
                                             x-on:change="toggleFacet(field.name, opt.value)"
                                         />
-                                        <span x-text="opt.value"></span>
+                                        <span x-text="opt.value === '' ? t('table.facet_blank') : opt.value"></span>
                                         <span class="ff-badge" x-text="opt.count"></span>
                                     </label>
                                 </template>

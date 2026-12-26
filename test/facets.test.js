@@ -1,6 +1,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { readFile } from "node:fs/promises";
 import { FFTable } from "../src/js/fftable.js";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -183,6 +184,13 @@ test("local facet selection survives a save/restore cycle as an IN entry", async
     assert.equal(entry.value, "trial");
     assert.equal(grid2.rows.length, 2);
     localStorage.removeItem("fftable.layout." + KEY);
+});
+
+test("blank facet values are labeled and bookmarks restore op IN", async () => {
+    const tpl = await readFile(new URL("../src/templates/table.html", import.meta.url), "utf8");
+    assert.match(tpl, /facet_blank/, "blank facet values must be labeled, not unnamed");
+    const src = await readFile(new URL("../src/js/fftable.js", import.meta.url), "utf8");
+    assert.match(src, /filter\?\.facet && filter\.value !== ""\) filter\.op = "IN"/, "bookmarked facets must restore op IN");
 });
 
 test("clearFilter wipes facets in both modes", async () => {

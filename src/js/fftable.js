@@ -874,6 +874,8 @@ export function FFTable(settings) {
           prefix && this.params.filter.find((e) => e.name === key.slice(prefix.length));
         if (filter && prefix === "f2_") filter.value2 = value;
         else if (filter) filter.value = value;
+        // a bookmarked facet list only matches through IN (same guard as loadLayout)
+        if (filter?.facet && filter.value !== "") filter.op = "IN";
       });
     },
 

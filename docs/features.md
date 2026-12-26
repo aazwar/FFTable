@@ -29,7 +29,7 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Accessibility (WCAG 2.2 AA) | labels, roving tabindex, `aria-sort`/`role=grid`, named sort/resize controls, 4.5:1 contrast tokens | built-in |
 | Row grouping + per-group sums (client-side, page-local) | `table.groupBy`, `toggleGroup()`; sorting orders members inside their block | grouping |
 | Tree data (parent-id; wire-mode children lazy-fetched with a `=` filter — no new wire vocabulary, up to the adapter's 500-row clamp) | `table.parentKey`, `toggleNode()`; siblings sort inside their parent; rows in a parent cycle are not rendered | tree |
-| Set filter (checkbox facets with self-excluding counts) | `filter: { facet: true }`; local grids filter the full dataset via IN, wire grids narrow the loaded page client-side (protocol v1 has no IN) | facets |
+| Set filter (checkbox facets with self-excluding counts) | `filter: { facet: true }`; local grids filter the full dataset via IN, wire grids narrow the loaded page client-side (protocol v1 has no IN). Facet values must not contain `\|` (pipe-joined IN list); empty values show as "(blank)" | facets |
 | Per-cell classes | `table.cellClass(idx, cidx, row, col)` | columns (`rowClass` shown) |
 | Per-row classes | `table.rowClass(idx, row)` | [selection-footer](../demo/examples/selection-footer.html) |
 | Field decoding (wire → cell) | `column.decoder` / `column.encoder` | — |
