@@ -14,6 +14,9 @@ globalThis.history = dom.window.history;
 globalThis.CustomEvent = dom.window.CustomEvent;
 globalThis.csrfToken = "test-token"; // fetchData refuses to send without one
 dom.window.HTMLElement.prototype.scroll = () => {};
+// openDialog calls showModal(); jsdom has no dialog implementation
+dom.window.HTMLDialogElement.prototype.showModal = () => {};
+dom.window.HTMLDialogElement.prototype.close = () => {};
 document.body.appendChild(Object.assign(document.createElement("div"), { id: "tree" }));
 
 after(() => dom.window.close());
@@ -152,6 +155,42 @@ test("parentKey wins over groupBy", async () => {
     await grid.fetch();
     // tree entries are singletons; grouping would produce multi-row blocks
     assert.ok(grid.rowGroups.every((e) => e.rows.length === 1));
+});
+
+test("children fetch asks for the clamp size, not the page size", async () => {
+    let sent = null;
+    globalThis.fetch = async (url, config) => {
+        sent = JSON.parse(config.body);
+        return new Response(
+            JSON.stringify({ success: true, data: { subset: [], total: 0 } }),
+            { status: 200, headers: { "content-type": "application/json" } },
+        );
+    };
+    try {
+        const grid = makeGrid({ data: undefined, url: "/rows", deferLoading: true, pageSize: 30 });
+        grid.init();
+        await grid.toggleNode(4);
+        assert.equal(sent.size, 500); // 30 would silently truncate a 40-child node
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test("a failed children fetch surfaces an error and stays retryable", async () => {
+    globalThis.csrfToken = "test-token";
+    globalThis.fetch = async () => new Response("boom", { status: 500, statusText: "boom" });
+    try {
+        const grid = makeGrid({ data: undefined, url: "/rows", deferLoading: true });
+        grid.init();
+        const dialogs = document.querySelectorAll("dialog").length;
+        await grid.toggleNode(4);
+        // popupError ran: the failure is visible as an error dialog, not a swallowed rejection
+        assert.ok(document.querySelectorAll("dialog").length > dialogs);
+        assert.equal(grid.childrenLoaded.has("4"), false); // retry stays possible
+        document.querySelectorAll("dialog").forEach((d) => d.remove());
+    } finally {
+        globalThis.fetch = realFetch;
+    }
 });
 
 test("isBranch knows local children and goes optimistic in wire mode", async () => {

@@ -2220,19 +2220,27 @@ function FFTable(settings) {
       this.expandedNodes.add(key);
     },
     async loadChildren(id) {
-      const field = this.fields.find((f) => f.name === this.table.parentKey);
-      const col = field ? field.queryPrefix ? `${field.queryPrefix}.${field.name}` : field.name : this.table.parentKey;
-      const payload = {
-        ...this.params,
-        pos: 0,
-        filter: [...this.params.filter || [], { col, op: "=", value: id }]
-      };
-      const response = await fetchData(this.table.url, payload);
-      const rows = decodeRows(response?.subset || [], this.fields);
-      this.rows.push(...rows);
-      this.childrenLoaded.add(String(id));
-      this.expandedNodes.add(String(id));
-      this.syncRowState();
+      try {
+        const field = this.fields.find((f) => f.name === this.table.parentKey);
+        const col = field ? field.queryPrefix ? `${field.queryPrefix}.${field.name}` : field.name : this.table.parentKey;
+        const payload = {
+          ...this.params,
+          pos: 0,
+          // one shot: a node's children are not paged inside the tree, so ask
+          // for the protocol's documented adapter clamp instead of pageSize
+          // (30 default would silently truncate large sub-trees)
+          size: 500,
+          filter: [...this.params.filter || [], { col, op: "=", value: id }]
+        };
+        const response = await fetchData(this.table.url, payload);
+        const rows = decodeRows(response?.subset || [], this.fields);
+        this.rows.push(...rows);
+        this.childrenLoaded.add(String(id));
+        this.expandedNodes.add(String(id));
+        this.syncRowState();
+      } catch (err) {
+        popupError(err?.message || err);
+      }
     },
     // a row inside a collapsed group or under a collapsed tree ancestor is
     // not rendered; arrows must skip it

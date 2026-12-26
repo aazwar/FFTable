@@ -561,7 +561,7 @@
                              render layer — this.rows stays flat for selection/keyboard/export. -->
                             <template x-for="group in rowGroups" :key="group.key">
                                 <tbody>
-                                    <template x-if="table.groupBy">
+                                    <template x-if="table.groupBy && !table.parentKey">
                                         <tr class="bg-ff-header/60" role="row">
                                             <template
                                                 x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
