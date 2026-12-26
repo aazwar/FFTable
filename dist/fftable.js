@@ -2109,7 +2109,7 @@ function FFTable(settings) {
       const order = [];
       const byValue = /* @__PURE__ */ new Map();
       this.rows.forEach((row, idx) => {
-        const key = String(row[col]);
+        const key = row[col] == null ? "\0" : String(row[col]);
         if (!byValue.has(key)) {
           byValue.set(key, { value: row[col], key, rows: [] });
           order.push(byValue.get(key));

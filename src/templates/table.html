@@ -594,7 +594,9 @@
                                                         </button>
                                                     </template>
                                                     <template x-if="col !== table.groupBy && group.sums[col] != null">
-                                                        <div class="ff-num" x-text="valuing(table.formatter[col], group.sums[col], col, null)"></div>
+                                                        <!-- formatters taking a row (documented (value, name, row) API) get the raw
+                                                             number here: a sum has no single row, and calling with null would crash them -->
+                                                        <div class="ff-num" x-text="table.formatter[col] && table.formatter[col].length < 3 ? valuing(table.formatter[col], group.sums[col], col, null) : group.sums[col]"></div>
                                                     </template>
                                                 </td>
                                             </template>

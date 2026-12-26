@@ -129,6 +129,33 @@ test("arrows skip hidden rows in both directions", async () => {
     assert.equal(grid.state.cursorIndex, 2);
 });
 
+test("the sum guard skips formatters that expect a row", async () => {
+    // the marker cell renders a sum, which has no row: formatters declared the
+    // documented (value, name, row) way would crash on null — the template must
+    // pass them the raw number instead
+    const table = (await import("../src/templates/table.html")).default;
+    assert.ok(table.includes("table.formatter[col].length < 3"));
+});
+
+test("null and the literal string null stay separate groups", async () => {
+    const rows = [
+        { id: 1, customer: null, order: "A", amount: 1 },
+        { id: 2, customer: "null", order: "B", amount: 2 },
+    ];
+    const grid = FFTable({
+        fields: [
+            { name: "customer", title: "Customer" },
+            { name: "order", title: "Order" },
+            { name: "amount", title: "Amount", type: "number" },
+        ],
+        form: { pk: "id" },
+        table: { containerId: "grp", data: rows, pageSize: 10, groupBy: "customer" },
+    });
+    grid.init();
+    await grid.fetch();
+    assert.equal(grid.rowGroups.length, 2); // was 1 merged block before the sentinel
+});
+
 test("quick filter rebuilds groups from the narrowed rows", async () => {
     const grid = makeGrid({ groupBy: "customer" });
     grid.init();

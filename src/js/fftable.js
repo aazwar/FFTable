@@ -1213,7 +1213,8 @@ export function FFTable(settings) {
       const order = [];
       const byValue = new Map();
       this.rows.forEach((row, idx) => {
-        const key = String(row[col]);
+        // \u0000 sentinel keeps null/undefined from merging with a literal "null" string
+        const key = row[col] == null ? "\u0000" : String(row[col]);
         if (!byValue.has(key)) {
           byValue.set(key, { value: row[col], key, rows: [] });
           order.push(byValue.get(key));
