@@ -55,5 +55,8 @@
   },
   "dependencies": {
     "dayjs": "^1.11.23"
+  },
+  "peerDependencies": {
+    "alpinejs": ">=3.5.0 <5"
   }
 }

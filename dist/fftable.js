@@ -308,6 +308,968 @@ var require_dayjs_min = __commonJS({
   }
 });
 
+// src/js/esm.js
+import { Alpine } from "alpinejs";
+
+// src/templates/table.html
+var table_default = `<div
+    class="w-full py-4"
+    x-bind:class="{
+    'max-w-(--breakpoint-lg)': table.width == 'lg',
+    'max-w-(--breakpoint-md)': table.width == 'md',
+    'max-w-(--breakpoint-sm)': table.width == 'sm',
+    'max-w-full md:max-w-(--breakpoint-md) lg:max-w-(--breakpoint-lg)': table.width == 'dynamic',
+    'w-full': table.width == 'full' || !table.width,
+   }"
+    x-on:table-event.window="eventHandler($event.detail)"
+    x-on:value-change.window="valueChange($event.detail)"
+    x-init="$nextTick(() => { afterConstruct() });"
+>
+    <!-- Filter panel: collapsible, above the table card -->
+<template x-if="params.filter.length">
+    <div
+        class="relative mb-4 rounded-lg border border-ff-border bg-white p-4 shadow-sm"
+        x-bind:class="table.filter?.width || 'xl:w-2/3'"
+        x-show="table.showFilter"
+        x-cloak
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 -translate-y-2"
+        x-transition:enter-end="opacity-100 translate-y-0"
+    >
+        <form class="grid w-full gap-3" x-bind:class="{ 'md:grid-cols-2': table.filter?.cols == 2 }" x-on:submit.prevent="goFirstPage()">
+            <template x-for="(field, index) in params.filter" :key="index">
+                <div class="flex flex-col gap-2 py-1 sm:flex-row sm:items-center">
+                    <label
+                        :for="'filter_' + field.name"
+                        class="shrink-0 text-sm font-medium text-ff-row sm:w-28 sm:text-end"
+                        x-text="field.title"
+                    ></label>
+                    <div class="min-w-0 flex-1">
+                        <!-- Facet: checkbox list of distinct loaded values with counts -->
+                        <template x-if="field.facet">
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1" role="group" :aria-label="field.title || field.name">
+                                <template x-for="opt in facetValues(field.name)" :key="opt.value">
+                                    <label class="inline-flex cursor-pointer items-center gap-1.5 text-sm text-ff-row">
+                                        <input
+                                            type="checkbox"
+                                            class="checkbox"
+                                            :checked="facetState(field.name).includes(opt.value)"
+                                            x-on:change="toggleFacet(field.name, opt.value)"
+                                        />
+                                        <span x-text="opt.value === '' ? t('table.facet_blank') : opt.value"></span>
+                                        <span class="ff-badge" x-text="opt.count"></span>
+                                    </label>
+                                </template>
+                                <button
+                                    type="button"
+                                    x-show="facetState(field.name).length"
+                                    class="text-xs text-ff-ring hover:underline"
+                                    x-text="t('table.facet_clear')"
+                                    x-on:click="setFacet(field.name, [])"
+                                ></button>
+                            </div>
+                        </template>
+                        <!-- Text/Number/Date inputs -->
+                        <template x-if="!field.facet && field.op != 'BETWEEN' && ['number', 'date', 'datetime-local', 'email', 'month', 'password', 'tel', 'time', 'text', 'url', 'week'].includes(fprop(field.name)?.type || 'text')">
+                            <input
+                                :type="fprop(field.name)?.type || 'text'"
+                                :id="'filter_' + field.name"
+                                x-model="params.filter[index].value"
+                                class="w-full rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring"
+                                :placeholder="t('table.enter') + ' ' + (field.title || field.name)"
+                                autocomplete="off"
+                                x-on:keyup.enter="goToPage(1)"
+                            />
+                        </template>
+                        <!-- BETWEEN inputs -->
+                        <template x-if="field.op == 'BETWEEN'">
+                            <div class="flex items-center gap-2">
+                                <template x-if="['number', 'date', 'datetime-local', 'email', 'month', 'password', 'tel', 'time', 'text', 'url', 'week'].includes(fprop(field.name)?.type || 'text')">
+                                    <input
+                                        :type="fprop(field.name)?.type || 'text'"
+                                        :id="'filter_' + field.name"
+                                        x-model="params.filter[index].value"
+                                        class="min-w-0 flex-1 rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring"
+                                        :placeholder="t('table.from')"
+                                        autocomplete="off"
+                                        x-on:keyup.enter="goToPage(1)"
+                                    />
+                                </template>
+                                <span class="px-1 text-neutral-400">\u2013</span>
+                                <template x-if="['number', 'date', 'datetime-local', 'email', 'month', 'password', 'tel', 'time', 'text', 'url', 'week'].includes(fprop(field.name)?.type || 'text')">
+                                    <input
+                                        :type="fprop(field.name)?.type || 'text'"
+                                        :id="'filter_' + field.name + '2'"
+                                        x-model="params.filter[index].value2"
+                                        class="min-w-0 flex-1 rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring"
+                                        :placeholder="t('table.to')"
+                                        autocomplete="off"
+                                        x-on:keyup.enter="goToPage(1)"
+                                    />
+                                </template>
+                            </div>
+                        </template>
+                        <!-- Select (select/radio/checkbox field types) -->
+                        <template x-if="!field.facet && fprop(field.name)?.type?.match(/select|radio|checkboxes/)">
+                            <select
+                                :id="'filter_' + field.name"
+                                x-model="params.filter[index].value"
+                                class="w-full rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row focus:outline-none focus:ring-2 focus:ring-ff-ring"
+                                x-on:change="goFirstPage()"
+                                :aria-label="t('table.select') + ' ' + (field.title || field.name)"
+                            >
+                                <option value="" x-text="t('table.select_option')"></option>
+                                <template x-for="option in ffOptions(fprop(field.name).options)">
+                                    <option x-bind:value="option.value" x-text="option.label"></option>
+                                </template>
+                            </select>
+                        </template>
+                        <!-- Boolean filter -->
+                        <template x-if="!field.facet && fprop(field.name)?.type?.match(/checkbox/)">
+                            <input
+                                type="checkbox"
+                                :id="'filter_' + field.name"
+                                :checked="Boolean(params.filter[index].value)"
+                                class="size-4 rounded border-ff-border"
+                                x-on:change="params.filter[index].value = +!params.filter[index].value; goFirstPage()"
+                            />
+                        </template>
+                    </div>
+                </div>
+            </template>
+            <div class="mt-2 flex items-center gap-2">
+                <button
+                    type="submit"
+                    class="inline-flex items-center gap-1.5 rounded-md bg-ff-accent px-3 py-1.5 text-sm text-white hover:bg-ff-accent/90 disabled:cursor-not-allowed disabled:opacity-50"
+                    :disabled="meta.loading || !params.filter.some(f => f.value || f.value2)"
+                >
+                    <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707l-7 7V21a1 1 0 01-2 0v-7.293l-7-7A1 1 0 013 6V4z" />
+                    </svg>
+                    <span x-text="t('table.apply_filter')"></span>
+                </button>
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    x-on:click="clearFilter(); document.getElementById('filter_' + params.filter[0].col)?.focus()"
+                    :disabled="meta.loading"
+                >
+                    <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    <span x-text="t('table.clear_filter')"></span>
+                </button>
+                <template x-if="meta.loading">
+                    <span class="ms-1 animate-spin text-ff-ring">
+                        <svg class="size-5" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                        </svg>
+                    </span>
+                </template>
+            </div>
+        </form>
+    </div>
+</template>
+
+    <!-- Table -->
+        <div class="relative w-full print:w-full print:min-w-0 break-after-page printable">
+            <input type="file" class="hidden" x-ref="fileUpload" x-on:change="uploadFile($event)" />
+        <!-- only print a title a page actually named; x-show's inline style outranks print:block -->
+        <div class="hidden my-2 print:block" x-show="form.printTitle || form.object" x-text="form.printTitle || form.object || ''"></div>
+        <div
+        class="w-full border border-ff-border shadow-md sm:rounded-lg isolate rounded-xl print:h-auto bg-white"
+    >
+        <!-- Toolbar: actions on the left, search and filter toggle on the right -->
+        <div
+            class="flex flex-wrap items-center justify-between gap-3 border-b border-ff-border px-4 py-3 print:hidden"
+            x-show="table.showToolbar"
+            x-cloak
+        >
+            <div class="flex flex-wrap items-center gap-2">
+                <template x-for="button in table.toolbar?.filter(e => e.first_position)">
+                    <button
+                        type="button"
+                        x-on:click="button.action(data, $data)"
+                        x-show="button.show && button.show(selection.length, $data.data)"
+                        x-cloak
+                        class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
+                    >
+                        <span class="size-4 text-neutral-500" x-html="button.icon"></span>
+                        <span x-text="button.title"></span>
+                    </button>
+                </template>
+                <button
+                    type="button"
+                    x-on:click="table.actions.add?.() ?? addForm()"
+                    x-show="table.addable"
+                    x-cloak
+                    class="inline-flex items-center gap-1.5 rounded-md bg-ff-accent px-2.5 py-1.5 text-sm text-white hover:bg-ff-accent/90"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="12" y1="18" x2="12" y2="12"></line>
+                        <line x1="9" y1="15" x2="15" y2="15"></line>
+                    </svg>
+                    <span x-text="t('table.new_btn')"></span>
+                </button>
+                <button
+                    type="button"
+                    x-on:click="table.actions.edit?.(data) ?? editForm()"
+                    x-show="table.editable && selection.length == 1"
+                    x-cloak
+                    class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-4 text-neutral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                    <span x-text="t('table.edit_btn')"></span>
+                </button>
+                <button
+                    type="button"
+                    x-on:click="table.actions.del?.(data) ?? deleteDialog()"
+                    x-show="table.deletable && selection.length == 1"
+                    x-cloak
+                    class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-4 text-neutral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        <line x1="10" y1="11" x2="10" y2="17"></line>
+                        <line x1="14" y1="11" x2="14" y2="17"></line>
+                    </svg>
+                    <span x-text="t('table.delete_btn')"></span>
+                </button>
+                <button
+                    type="button"
+                    x-on:click="table.actions.print?.(rows) ?? window.print()"
+                    x-show="table.printable"
+                    x-cloak
+                    class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-4 text-neutral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                        <rect x="6" y="14" width="12" height="8"></rect>
+                    </svg>
+                    <span x-text="t('table.print_btn')"></span>
+                </button>
+                <!-- Export dropdown -->
+                <div class="relative" x-data="{ exportOpen: false }" x-show="table.exportable" x-cloak>
+                    <button
+                        type="button"
+                        x-on:click="exportOpen = !exportOpen"
+                        class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
+                        :class="exportOpen ? 'bg-ff-row-hover' : ''"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="size-4 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                        </svg>
+                        <span x-text="t('table.export_btn')"></span>
+                        <svg class="size-3 transition-transform duration-200" :class="exportOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+                    <div
+                        x-show="exportOpen"
+                        x-on:click.away="exportOpen = false"
+                        x-cloak
+                        class="absolute start-0 z-50 mt-2 w-48 origin-top-left rounded-md bg-white shadow-lg ring-1 ring-black/5"
+                    >
+                        <div class="py-1">
+                            <button x-on:click="table.actions.csv?.(rows) ?? saveCsv(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                                <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                </svg>
+                                <span x-text="t('table.export_csv')"></span>
+                            </button>
+                            <button x-show="selection.length" x-on:click="table.actions.copySelected?.(getSelectedData()) ?? copySelected(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                                <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V5a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2h-2M5 9h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2v-8a2 2 0 012-2z"></path>
+                                </svg>
+                                <span x-text="t('table.copy_selected')"></span>
+                            </button>
+                            <button x-on:click="table.actions.excel?.(rows) ?? saveExcel(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                                <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                </svg>
+                                <span x-text="t('table.export_excel')"></span>
+                            </button>
+                            <button x-on:click="table.actions.json?.(rows) ?? saveJson(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                                <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
+                                </svg>
+                                <span x-text="t('table.export_json')"></span>
+                            </button>
+                            <template x-if="selection.length > 0">
+                                <div class="my-1 border-t border-ff-border"></div>
+                            </template>
+                            <template x-if="selection.length > 0">
+                                <button x-on:click="table.actions.csvSelected?.(getSelectedData()) ?? saveCsvSelected(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                                    <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+                                    </svg>
+                                    <span x-text="t('table.export_selected') + ' (' + selection.length + ')'"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+                <!-- Column show/hide menu -->
+                <div class="relative" x-data="{ colsOpen: false }" x-show="table.columnsMenu" x-cloak>
+                    <button
+                        type="button"
+                        x-on:click="colsOpen = !colsOpen"
+                        class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
+                    >
+                        <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5h4v14H4zM10 5h4v14h-4zM16 5h4v14h-4z" />
+                        </svg>
+                        <span x-text="t('table.columns')"></span>
+                        <svg class="size-3 transition-transform duration-200" :class="colsOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+                    <div
+                        x-show="colsOpen"
+                        x-on:click.away="colsOpen = false"
+                        x-cloak
+                        class="absolute start-0 z-50 mt-2 w-56 origin-top-left rounded-md bg-white shadow-lg ring-1 ring-black/5"
+                    >
+                        <div class="py-1 max-h-72 overflow-y-auto">
+                            <template x-for="f in menuFields" :key="f.name">
+                                <div class="flex items-center gap-1 px-3 py-2 text-sm hover:bg-ff-row-hover">
+                                    <label class="flex flex-1 cursor-pointer items-center gap-2 text-ff-row">
+                                        <input
+                                            type="checkbox"
+                                            :checked="f.visible"
+                                            :disabled="f.visible && cols.length <= 1"
+                                            x-on:change="toggleColumn(f.name)"
+                                            class="rounded-sm outline-hidden size-4 bg-ff-input border-ff-border outline-0 focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
+                                        />
+                                        <span x-text="f.title || f.name"></span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        :title="t('table.pin')"
+                                        :aria-label="t('table.pin') + ' ' + (f.title || f.name)"
+                                        x-on:click="cyclePin(f)"
+                                        class="rounded p-0.5 outline-0 focus-visible:ring-2 focus-visible:ring-ff-ring"
+                                        x-bind:class="f.pin ? 'text-ff-ring' : 'text-neutral-400 hover:text-ff-row'"
+                                    >
+                                        <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" x-bind:class="f.pin === 'right' ? '-scale-x-100' : ''">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a1 1 0 0 0 0-2H8a1 1 0 0 0 0 2h1z" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </template>
+                            <div class="my-1 border-t border-ff-border"></div>
+                            <button
+                                type="button"
+                                x-on:click="showAllColumns(); colsOpen = false"
+                                class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover"
+                            >
+                                <span x-text="t('table.show_all')"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <template x-for="button in table.toolbar.filter(e => !e.first_position)">
+                    <button
+                        type="button"
+                        x-on:click="button.action(data, $data)"
+                        x-show="button.show && button.show(selection.length, $data.data)"
+                        x-cloak
+                        class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
+                    >
+                        <span class="size-4 text-neutral-500" x-html="button.icon"></span>
+                        <span x-text="button.title"></span>
+                    </button>
+                </template>
+            </div>
+            <div class="flex items-center gap-2">
+                <label for="table-quick" class="sr-only" x-text="t('table.quick_filter')"></label>
+                <div class="relative" x-show="table.quickFilter" x-cloak>
+                    <input
+                        type="text"
+                        id="table-quick"
+                        class="w-36 rounded-md border border-ff-border bg-white py-1.5 pe-8 ps-3 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring"
+                        :placeholder="t('table.quick_filter')"
+                        x-model="quick"
+                        x-on:input.debounce="applyQuickFilter()"
+                        autocomplete="off"
+                        spellcheck="false"
+                    />
+                    <svg class="pointer-events-none absolute inset-y-0 end-2.5 my-auto size-4 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M7 12h10m-7 6h4"></path>
+                    </svg>
+                </div>
+                <label for="table-search" class="sr-only" x-text="t('table.search')"></label>
+                <div class="relative" x-show="table.searchBox && params.searchable.length" x-cloak>
+                    <input
+                        type="text"
+                        id="table-search"
+                        class="w-48 rounded-md border border-ff-border bg-white py-1.5 pe-8 ps-3 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring md:w-60"
+                        :placeholder="t('table.search')"
+                        x-model="params.search"
+                        x-on:input.debounce="doSearch()"
+                        autocomplete="one-time-code"
+                        spellcheck="false"
+                    />
+                    <svg class="pointer-events-none absolute inset-y-0 end-2.5 my-auto size-4 text-neutral-400" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"></path>
+                    </svg>
+                </div>
+                    <button
+                        type="button"
+                        x-on:click="table.showFilter = !table.showFilter"
+                        :aria-label="t('table.filter_panel')"
+                        x-show="params.filter.length"
+                    x-cloak
+                    class="relative rounded-md border p-2 transition-colors hover:bg-ff-row-hover"
+                    :class="table.showFilter ? 'border-ff-ring bg-ff-row-hover' : 'border-ff-border bg-white'"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" class="size-5 text-neutral-500">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+                    </svg>
+                    <span
+                        x-show="params.filter.some(e => e.value || e.value2) || facetActiveCount()"
+                        class="ff-badge"
+                        x-text="params.filter.filter(e => e.value || e.value2).length + facetActiveCount()"
+                    ></span>
+                </button>
+            </div>
+        </div>
+
+        <div class="w-full">
+                <div
+                    class="w-full overflow-auto"
+                    x-bind:class="table.containerClass"
+                    x-bind:id="table.containerId"
+                    x-on:scroll="table.progressiveLoad && $event.target.scrollHeight - $event.target.scrollTop === $event.target.clientHeight && loadMore()"
+                >
+                    <table
+                        class="w-full min-w-full border-separate overscroll-none border-spacing-0 text-ff-row"
+                        role="grid"
+                        :aria-rowcount="state.total"
+                        x-bind:class="Object.keys(colWidths).length ? 'table-fixed' : ''"
+                    >
+                        <colgroup>
+                            <template x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox">
+                                <col x-bind:style="colWidths.__selection ? \`width: \${colWidths.__selection}px\` : undefined" />
+                            </template>
+                            <template x-for="col in cols" :key="col">
+                                <col x-bind:style="colWidths[col] ? \`width: \${colWidths[col]}px\` : undefined" />
+                            </template>
+                        </colgroup>
+                        <thead class="sticky top-0 z-20">
+                            <template x-if="!table.customHeader">
+                                <tr role="row">
+                                    <template
+                                        x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                    >
+                                        <th
+                                            data-col="__selection"
+                                            class="ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
+                                            x-bind:class="hasLeftPin ? 'sticky z-30' : ''"
+                                            x-bind:style="pinStyle('__selection')"
+                                            role="columnheader"
+                                            scope="col"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                :aria-label="t('table.select_all')"
+                                                x-on:click.stop="toggleSelect()"
+                                                :checked="selection.length > 0"
+                                                :indeterminate="selection.length > 0 && selection.length < rows.length"
+                                                class="rounded-sm outline-hidden size-4 bg-ff-input border-ff-border bg-ff-input outline-0 focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
+                                            />
+                                        </th>
+                                    </template>
+                                    <template x-for="(col, index) in cols">
+                                        <th
+                                            :data-col="col"
+                                            class="relative ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
+                                            x-bind:class="[table.density == 'compact' ? 'py-1.5' : 'py-3.5', pinSide(col) ? 'sticky z-30' : '']"
+                                            x-bind:style="pinStyle(col)"
+                                            role="columnheader"
+                                            scope="col"
+                                            :aria-sort="table.sorting && table.sorting != 'none' && table.sortable[col] ? ariaSort(col) : undefined"
+                                            :title="titles[index]"
+                                        >
+                                            <div class="flex items-center">
+                                                <span x-text="sidx(col)" class="pe-0.5 text-ff-muted"></span>
+                                                <span x-text="titles[index]" class="whitespace-nowrap"></span>
+                                                <template
+                                                    x-if="table.sorting && table.sorting != 'none' && table.sortable[col]"
+                                                >
+                                                    <button
+                                                        class="w-3 h-3 ms-1 print:hidden focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
+                                                        :aria-label="titles[index] ?? col"
+                                                        x-html="getSortIcon(col)"
+                                                        x-on:click="doSort($event, col)"
+                                                    ></button>
+                                                </template>
+                                            </div>
+                                            <div
+                                                x-show="table.resizable"
+                                                x-on:mousedown="startColumnResize($event, col)"
+                                                x-on:dblclick="resetColumnWidth(col)"
+                                                x-on:keydown="resizeColumnByKey($event, col)"
+                                                tabindex="0"
+                                                role="slider"
+                                                aria-orientation="vertical"
+                                                :aria-label="titles[index] ?? col"
+                                                aria-valuemin="40"
+                                                aria-valuemax="800"
+                                                :aria-valuenow="colWidths[col] != null ? Math.round(colWidths[col]) : Math.round($el.closest('th')?.offsetWidth ?? 40)"
+                                                class="absolute inset-y-0 end-0 w-1.5 cursor-col-resize hover:bg-ff-ring/30 print:hidden"
+                                            ></div>
+                                        </th>
+                                    </template>
+                                </tr>
+                            </template>
+                            <template x-if="table.customHeader">
+                                <template x-for="row in table.customHeader">
+                                    <tr role="row">
+                                        <template x-for="col in row">
+                                            <th
+                                                class="px-4 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
+                                                :class="{
+                                                    'py-1.5' : table.density == 'compact',
+                                                    'py-3.5': table.density != 'compact',
+                                                    ...alpining(functioning(col.class)(row[col]))
+                                                }"
+                                                x-init="col.attr && Object.keys(col.attr).forEach(e => $el.setAttribute(e, col.attr[e]))"
+                                                role="columnheader"
+                                                scope="col"
+                                            >
+                                                <div class="flex items-center justify-center">
+                                                    <span x-html="col.title" class="whitespace-nowrap"></span>
+                                                </div>
+                                            </th>
+                                        </template>
+                                    </tr>
+                                </template>
+                            </template>
+                        </thead>
+                        <tbody>
+                            <!-- Skeleton loader rows: first load (no rows yet) or
+                                 progressive append. During page navigation the stale
+                                 rows stay until replaced \u2014 skeleton + stale rows
+                                 together double the height and flash a scrollbar. -->
+                            <template x-if="meta.progressiveLoading || (meta.loading && rows.length === 0)">
+                                <template x-for="n in (table.density == 'compact' ? 8 : 5)" :key="n">
+                                    <tr role="row" aria-hidden="true" class="animate-pulse">
+                                        <template
+                                            x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                        >
+                                            <td
+                                                role="cell"
+                                                x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': hasLeftPin }"
+                                                x-bind:style="pinStyle('__selection')"
+                                                class="px-3 text-sm border-b border-ff-border lg:text-base"
+                                            >
+                                                <div class="w-4 h-4 rounded bg-ff-subtle"></div>
+                                            </td>
+                                        </template>
+                                        <template x-for="(col, index) in cols" :key="col">
+                                            <td
+                                                role="cell"
+                                                x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': pinSide(col) }"
+                                                x-bind:style="pinStyle(col)"
+                                                class="px-3 text-sm border-b border-ff-border lg:text-base"
+                                            >
+                                                <div
+                                                    x-bind:class="{
+                                                    'h-3': table.density == 'compact',
+                                                    'h-4': table.density != 'compact'
+                                                }"
+                                                    x-bind:style="\`width: \${(index * 17) % 41 + 60}%\`"
+                                                    class="rounded bg-ff-subtle"
+                                                ></div>
+                                            </td>
+                                        </template>
+                                    </tr>
+                                </template>
+                            </template>
+                        </tbody>
+                        <!-- Data rows: one <tbody> per group (HTML allows many); a group
+                             without groupBy renders as a single identity block. Grouping is a
+                             render layer \u2014 this.rows stays flat for selection/keyboard/export. -->
+                            <template x-for="group in rowGroups" :key="group.key">
+                                <tbody>
+                                    <template x-if="table.groupBy && !table.parentKey">
+                                        <tr class="bg-ff-header/60" role="row">
+                                            <template
+                                                x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                            >
+                                                <td
+                                                    x-bind:class="{ 'sticky z-10 bg-white': hasLeftPin }"
+                                                    x-bind:style="pinStyle('__selection')"
+                                                    class="px-3 py-1.5 text-sm border-b border-ff-border"
+                                                    role="cell"
+                                                ></td>
+                                            </template>
+                                            <template x-for="col in cols" :key="col">
+                                                <td
+                                                    x-bind:class="{
+                                                        'sticky z-10 bg-white': pinSide(col),
+                                                        'font-semibold': col === table.groupBy,
+                                                        'text-end': fprop(col)?.type == 'number'
+                                                    }"
+                                                    x-bind:style="pinStyle(col)"
+                                                    class="px-3 py-1.5 text-sm border-b border-ff-border"
+                                                    role="cell"
+                                                >
+                                                    <template x-if="col === table.groupBy">
+                                                        <button type="button" class="inline-flex items-center gap-1.5 hover:text-ff-row" :aria-expanded="String(!group.collapsed)" :aria-label="t('table.toggle_group')" x-on:click="toggleGroup(group.key)">
+                                                            <svg class="size-3 transition-transform" x-bind:class="group.collapsed ? '' : 'rotate-90'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                                                            </svg>
+                                                            <span x-text="group.value"></span>
+                                                            <span class="ff-badge" x-text="group.count"></span>
+                                                        </button>
+                                                    </template>
+                                                    <template x-if="col !== table.groupBy && group.sums[col] != null">
+                                                        <!-- formatters taking a row (documented (value, name, row) API) get the raw
+                                                             number here: a sum has no single row, and calling with null would crash them -->
+                                                        <div class="ff-num" x-text="table.formatter[col] && table.formatter[col].length < 3 ? valuing(table.formatter[col], group.sums[col], col, null) : group.sums[col]"></div>
+                                                    </template>
+                                                </td>
+                                            </template>
+                                        </tr>
+                                    </template>
+                                    <template x-for="r in group.rows" :key="r.row.id || r.idx">
+                                        <tr
+                                            x-bind:class="rowClasses(r.idx, r.row)"
+                                            :data-index="r.idx"
+                                            x-on:click="handleRowClick($event, r.idx)"
+                                            x-on:keydown="handleKeyboardShortcut"
+                                            :tabindex="state.cursorIndex === r.idx ? 0 : -1"
+                                            :aria-selected="table.selection ? !!state.rowState[r.idx]?.selected : undefined"
+                                            class="group relative transition-colors duration-150 border-b focus:outline-hidden focus:ring-2 focus:ring-ff-ring focus:ring-inset hover:bg-ff-subtle"
+                                            role="row"
+                                        >
+                                            <template
+                                                x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                            >
+                                                <td
+                                                    x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': hasLeftPin }"
+                                                    x-bind:style="pinStyle('__selection')"
+                                                    class="px-3 text-sm border-b border-ff-border lg:text-base"
+                                                    role="cell"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        class="checkbox"
+                                                        :aria-label="t('table.select_row')"
+                                                        x-model="state.rowState[r.idx].selected"
+                                                        x-on:change="handleCheckboxChange(r.idx)"
+                                                        x-on:click.stop
+                                                    />
+                                                </td>
+                                            </template>
+                                            <template x-for="(col, cidx) in cols">
+                                                <td
+                                                    x-bind:class="{
+                                                    'py-2': table.density == 'compact',
+                                                    'py-4': table.density != 'compact',
+                                                    'text-end': !fprop(col).class && fprop(col)?.type == 'number',
+                                                    'sticky z-10 bg-white group-hover:bg-ff-subtle': pinSide(col),
+                                                    'flex items-center gap-1': table.parentKey && cidx === 0,
+                                                    ...alpining(functioning(table.cellClass)(r.idx, cidx, r.row, col), functioning(fprop(col).class)(col[r.row]))
+                                                }"
+                                                    valign="top"
+                                                    x-bind:style="pinStyle(col)"
+                                                    class="max-w-xs px-3 text-sm truncate border-b border-ff-border lg:text-base"
+                                                    role="cell"
+                                                    :title="r.row[col] && (typeof r.row[col] === 'string' || typeof r.row[col] === 'number') && r.row[col].toString().length > 20 ? r.row[col] : null"
+                                                x-on:dblclick="startInlineEdit?.(r.idx, col, r.row)"
+                                                >
+                                                    <!-- tree indent + expand chevron on the first column; the tree
+                                                         entry rides the group loop as a singleton, so group.depth is the node depth -->
+                                                    <template x-if="table.parentKey && cidx === 0 && group.depth > 0">
+                                                        <span class="inline-block shrink-0" x-bind:style="'width:' + (group.depth * 16) + 'px'"></span>
+                                                    </template>
+                                                    <template x-if="table.parentKey && cidx === 0 && isBranch(r.row)">
+                                                        <button type="button" class="shrink-0 rounded hover:bg-ff-row-hover focus:outline-hidden focus:ring-2 focus:ring-ff-ring" :aria-expanded="String(nodeExpanded(r.row))" :aria-label="t('table.toggle_node')" x-on:click.stop="toggleNode(r.row[form.pk])">
+                                                            <svg class="size-3 transition-transform" x-bind:class="nodeExpanded(r.row) ? 'rotate-90' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                                                            </svg>
+                                                        </button>
+                                                    </template>
+                                                    <template x-if="state.editingCell && state.editingCell.key === r.idx + ':' + col">
+                                                        <div class="w-full">
+                                                            <template x-if="fprop(col)?.type === 'textarea'">
+                                                                <textarea data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, r.idx, col, r.row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, r.idx, col, r.row)"></textarea>
+                                                            </template>
+                                                            <template x-if="fprop(col)?.type !== 'textarea'">
+                                                                <input data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-bind:type="['number', 'email', 'date'].includes(fprop(col)?.type) ? fprop(col).type : 'text'" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, r.idx, col, r.row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, r.idx, col, r.row)" />
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                    <template x-if="!(state.editingCell && state.editingCell.key === r.idx + ':' + col) && !fprop(col)?.raw">
+                                                        <div x-text="valuing(table.formatter[col], r.row[col], col, r.row)"></div>
+                                                    </template>
+                                                    <template x-if="!(state.editingCell && state.editingCell.key === r.idx + ':' + col) && fprop(col)?.raw">
+                                                        <div x-html="valuing(table.formatter[col], r.row[col], col, r.row)"></div>
+                                                    </template>
+                                                </td>
+                                            </template>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </template>
+                            <template x-if="rows.length == 0 && !meta.loading">
+                                <tbody>
+                                <tr role="row">
+                                    <td
+                                        x-bind:class="{ 'py-8': table.density == 'compact', 'py-12': table.density != 'compact' }"
+                                        class="px-3 text-sm border-b border-ff-border lg:text-base text-center"
+                                        x-bind:colspan="cols.length + (table.selection?.match(/single|multiple/) && table.selectionCheckbox ? 1 : 0)"
+                                        role="cell"
+                                    >
+                                        <div class="flex flex-col items-center justify-center gap-3">
+                                            <svg
+                                                class="w-12 h-12 text-ff-muted"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                viewBox="0 0 24 24"
+                                            >
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="1"
+                                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                                ></path>
+                                            </svg>
+                                            <div class="text-center">
+                                                <p
+                                                    class="text-ff-muted font-medium"
+                                                    x-text="table.noDataMessage || t('table.no_data')"
+                                                ></p>
+                                                <p
+                                                    class="text-sm text-ff-muted mt-1"
+                                                    x-text="t('table.no_data_description')"
+                                                ></p>
+                                            </div>
+                                        </div>
+                                     </td>
+                                 </tr>
+                                </tbody>
+                             </template>
+                         <template x-if="table.footerData">
+                            <tfoot class="sticky -bottom-1 z-10 bg-ff-header">
+                                <template x-for="row in table.footerData">
+                                    <tr role="row">
+                                        <td
+                                            x-show="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                            class="px-3 text-sm border-b border-ff-border lg:text-base"
+                                            role="cell"
+                                        ></td>
+                                        <template x-for="fcol in cols">
+                                            <td
+                                                x-bind:class="{
+                                                'py-2': table.density == 'compact',
+                                                'py-4': table.density != 'compact',
+                                                ...alpining(functioning(footerCell(row, fcol).class)(footerCell(row, fcol).value))
+                                            }"
+                                                class="px-3 text-sm border-b border-ff-border lg:text-base"
+                                                role="cell"
+                                            >
+                                                <template x-if="!footerCell(row, fcol)?.raw">
+                                                    <div x-text="valuing(footerCell(row, fcol).formatter, footerCell(row, fcol).value)"></div>
+                                                </template>
+                                                <template x-if="footerCell(row, fcol)?.raw">
+                                                    <div x-html="valuing(footerCell(row, fcol).formatter, footerCell(row, fcol).value)"></div>
+                                                </template>
+                                            </td>
+                                        </template>
+                                    </tr>
+                                </template>
+                            </tfoot>
+                        </template>
+                    </table>
+                </div>
+
+
+                <!-- Error state -->
+                <div
+                    x-show="meta.error && !meta.loading"
+                    x-cloak
+                    class="flex items-center justify-center p-8 bg-surface"
+                >
+                    <div class="text-center max-w-md">
+                        <div class="mb-4">
+                            <svg
+                                class="w-12 h-12 mx-auto text-ff-danger"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="1"
+                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
+                                ></path>
+                            </svg>
+                        </div>
+                        <h3
+                            class="text-lg font-medium text-ff-row mb-2"
+                            x-text="t('table.error_title')"
+                        ></h3>
+                        <p
+                            class="text-sm text-ff-muted mb-4"
+                            x-text="meta.error?.message || t('table.error_generic')"
+                        ></p>
+                        <div class="flex gap-2 justify-center">
+                            <button
+                                x-on:click="retry()"
+                                class="px-4 py-2 text-sm font-medium text-white bg-ff-accent hover:brightness-110 rounded-lg transition-colors"
+                                x-text="t('table.retry')"
+                            ></button>
+                            <button
+                                x-on:click="meta.error = null"
+                                class="px-4 py-2 text-sm font-medium text-ff-muted bg-ff-subtle hover:bg-ff-row-hover rounded-lg transition-colors"
+                                x-text="t('table.dismiss')"
+                            ></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="flex flex-col gap-4 pt-4 print:hidden">
+        <!-- Pending transactions bar (\xA74.2): staged ops await commit or discard -->
+        <template x-if="state.pendingOps.length">
+            <div class="flex items-center justify-between rounded-lg border border-ff-border bg-ff-accent-soft px-4 py-2 text-sm" role="status" :aria-label="t('table.pending_changes')">
+                <span class="flex items-center gap-2 text-ff-row">
+                    <span class="ff-badge" x-text="state.pendingOps.length"></span>
+                    <span x-text="t('table.pending_changes')"></span>
+                </span>
+                <span class="flex items-center gap-3">
+                    <button type="button" class="text-xs text-ff-muted hover:underline" x-on:click="undoChange()" x-text="t('table.undo')"></button>
+                    <button type="button" class="text-xs text-ff-muted hover:underline" x-on:click="discardChanges()" x-text="t('table.discard')"></button>
+                    <button type="button" class="rounded-md bg-ff-accent px-3 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50" x-on:click="commitChanges()" :disabled="meta.saving" x-text="t('table.commit')"></button>
+                </span>
+            </div>
+        </template>
+        <!-- Record count and loading indicator - always visible -->
+        <div class="flex items-center justify-between text-ff-muted">
+            <div class="flex items-center gap-2">
+                <span class="text-sm font-normal">
+                    <template x-if="table.progressiveLoad">
+                        <span>
+                            <span x-text="t('table.showing')"></span>
+                            <span class="font-semibold" x-text="rows.length"></span>
+                            <span x-text="t('table.of')"></span>
+                            <span class="font-semibold" x-text="state.total"></span>
+                        </span>
+                    </template>
+                    <template x-if="!table.progressiveLoad">
+                        <span>
+                            <span x-text="t('table.showing')"></span>
+                            <span class="font-semibold" dir="ltr">
+                                <span x-text="firstDisplayedRow"></span>
+                                -
+                                <span x-text="lastDisplayedRow"></span>
+                            </span>
+                            <span x-text="t('table.of')"></span>
+                            <span class="font-semibold" x-text="totalDisplayedRow"></span>
+                        </span>
+                    </template>
+                </span>
+
+            </div>
+
+            <!-- Load More button - only visible in progressive load mode when there's more data -->
+            <button
+                x-show="table.progressiveLoad && rows.length < state.total"
+                x-on:click="loadMore()"
+                :disabled="meta.progressiveLoading"
+                class="px-4 py-2 text-sm font-medium rounded-lg bg-ff-subtle hover:bg-ff-row-hover disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+                <span x-show="!meta.progressiveLoading" x-text="t('table.load_more')"></span>
+                <span x-show="meta.progressiveLoading" x-text="t('table.loading') + '...'"></span>
+            </button>
+        </div>
+
+        <!-- Pagination controls - only visible when progressive load is disabled -->
+        <div
+            x-show="!table.progressiveLoad && table.paging !== false"
+            class="flex items-center justify-between"
+            role="group"
+            aria-label="Table navigation"
+        >
+            <ul
+            class="inline-flex items-center -space-x-px bg-white text-ff-row print:hidden"
+            x-show="state.total > params.size"
+                x-cloak
+            >
+                <li>
+                    <a
+                        x-on:click="goPrevPage()"
+                        class="block px-3 py-2 ms-0 leading-tight border rounded-s-lg bg-white border-ff-border hover:bg-ff-row-hover"
+                    >
+                        <span class="sr-only">Previous</span>
+                        <svg
+                            class="size-5"
+                            aria-hidden="true"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                            xmlns="http://www.w3.org/2000/svg"
+                        >
+                            <path
+                                fill-rule="evenodd"
+                                d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
+                                clip-rule="evenodd"
+                            ></path>
+                        </svg>
+                    </a>
+                </li>
+                <template x-for="(p, i) in paging" :key="i">
+                    <li>
+                        <a
+                            x-on:click="Number.isInteger(p) && currentPage != p && goToPage(p)"
+                            :class="paging[i] == currentPage ? 'z-10 text-ff-accent bg-ff-accent-soft border-ff-border hover:bg-ff-row-hover ' : 'bg-white border-ff-border hover:bg-ff-row-hover '"
+                            class="px-3 py-2 leading-tight border"
+                            x-text="p"
+                        ></a>
+                    </li>
+                </template>
+                <li>
+                    <a
+                        x-on:click="goNextPage()"
+                        class="block px-3 py-2 leading-tight border rounded-e-lg bg-white border-ff-border hover:bg-ff-row-hover"
+                    >
+                        <span class="sr-only">Next</span>
+                        <svg
+                            class="size-5"
+                            aria-hidden="true"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                            xmlns="http://www.w3.org/2000/svg"
+                        >
+                            <path
+                                fill-rule="evenodd"
+                                d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                                clip-rule="evenodd"
+                            ></path>
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+`;
+
 // src/js/fftable.js
 var import_dayjs = __toESM(require_dayjs_min(), 1);
 
@@ -1003,6 +1965,35 @@ function secureRandom(max) {
   }
   return array[0] % max;
 }
+function functioning(a, b) {
+  if (typeof a === "function") {
+    return (...args) => a(...args, b);
+  } else if (a === null || a === void 0) {
+    return () => null;
+  } else {
+    return () => a;
+  }
+}
+function valuing(a, b, ...args) {
+  if (typeof a == "function") {
+    return a(b, ...args);
+  } else {
+    return b;
+  }
+}
+function alpining(...args) {
+  const result = {};
+  args.forEach((arg) => {
+    if (typeof arg === "object" && arg !== null) {
+      Object.keys(arg).forEach((e) => {
+        if (arg[e]) result[e] = arg[e];
+      });
+    } else {
+      if (arg) result[arg] = true;
+    }
+  });
+  return result;
+}
 function ffOptions(option) {
   if (Array.isArray(option))
     return option.some((e) => typeof e === "string") ? option.map((e) => typeof e === "string" ? { value: e, label: e } : e) : option;
@@ -1264,6 +2255,12 @@ function popupInfo(message, title, onOk) {
 
 // src/js/fftable.js
 var gridsOnPage = 0;
+var alpineRef = null;
+function setAlpine(alpine2) {
+  alpineRef = alpine2;
+}
+var alpine = () => alpineRef ?? /** @type {any} */
+globalThis.Alpine;
 function FFTable(settings) {
   gridsOnPage += 1;
   const number = new Intl.NumberFormat(
@@ -1555,10 +2552,11 @@ function FFTable(settings) {
       if (!this.table.deferLoading) {
         queueMicrotask(() => {
           const root = [...document.querySelectorAll("[data-fftable]")].find((el) => {
-            const p = window.Alpine && window.Alpine.$data(el);
+            const a = alpine();
+            const p = a && a.$data(el);
             return p && p.meta && p.table && p.table.containerId === this.table.containerId;
           });
-          const proxy = root ? window.Alpine.$data(root) : this;
+          const proxy = root ? alpine().$data(root) : this;
           proxy.fetch();
         });
       }
@@ -1785,6 +2783,13 @@ function FFTable(settings) {
      * @param {string} key
      * @returns {string}
      */
+    // Template-expression helpers exposed on the component scope so Alpine
+    // resolves them there first and window globals become unnecessary
+    // (neutral templates, phase 2). The script-tag entry still also exposes
+    // them on window for pages that call them in their own markup.
+    valuing,
+    functioning,
+    alpining,
     t(key) {
       return translate(key, settings.locale);
     },
@@ -3503,13 +4508,42 @@ function FFTable(settings) {
     }
   };
 }
+
+// src/js/esm.js
+setAlpine(Alpine);
+var mountSeq = 0;
+var started = false;
+function mount(el, settings) {
+  const grid = FFTable(settings);
+  const name = `fftable_${++mountSeq}`;
+  Alpine.data(name, () => grid);
+  el.setAttribute("x-data", name);
+  el.setAttribute("data-fftable", "");
+  el.innerHTML = table_default;
+  if (el.id) el.removeAttribute("id");
+  if (!started) {
+    Alpine.start();
+    started = true;
+  } else {
+    Alpine.initTree(el);
+  }
+  return grid;
+}
+function unmount(el) {
+  Alpine.destroyTree(el);
+  el.removeAttribute("x-data");
+  el.innerHTML = "";
+}
 export {
-  FFTable,
+  Alpine,
   ffOptions,
   messages,
+  mount,
   popupDialog,
   popupError,
   popupInfo,
   popupWarning,
-  showPopup
+  setAlpine,
+  showPopup,
+  unmount
 };

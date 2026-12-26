@@ -15,11 +15,14 @@ await build({
     loader: { ".html": "text" },
 });
 
-// ESM for bundler/npm consumers (component + i18n dictionary).
+// ESM for bundler/npm consumers (component + i18n dictionary). Alpine stays
+// external: the consumer's bundler resolves the peer dependency to their own
+// instance, so an Alpine app and these grids share one runtime.
 await build({
     entryPoints: ["src/js/esm.js"],
     bundle: true,
     format: "esm",
+    external: ["alpinejs"],
     outfile: "dist/fftable.js",
     loader: { ".html": "text" },
 });

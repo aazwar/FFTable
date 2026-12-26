@@ -6,7 +6,7 @@ import { pagination } from "./pager.js";
 import { ariaSortValue, sortIndex, toggleSort } from "./sort.js";
 import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localMatch, localPage, pageFromResponse, quickMatch } from "./fetching.js";
-import { valuing } from "./util.js";
+import { alpining, functioning, valuing } from "./util.js";
 import { toCsv, toTsv, toXlsHtml, toJson } from "./exporting.js";
 import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
 import { fetchData } from "./http.js";
@@ -46,6 +46,19 @@ import { translate } from "./i18n.js";
 
 // Grids built on this page. The URL mirrors the state of a page's only grid (see readUrl).
 let gridsOnPage = 0;
+
+// The single Alpine coupling. Script-tag pages leave this unset and the
+// fallback reads window.Alpine (set by the bundled CDN build). The ESM entry
+// injects its own imported instance via setAlpine(), so bundler consumers
+// never need a window global.
+let alpineRef = null;
+
+/** Register the Alpine instance this grid talks to (ESM entry calls this). */
+export function setAlpine(alpine) {
+  alpineRef = alpine;
+}
+
+const alpine = () => alpineRef ?? /** @type {any} */ (globalThis).Alpine;
 
 export function FFTable(settings) {
   gridsOnPage += 1;
@@ -361,10 +374,11 @@ export function FFTable(settings) {
       if (!this.table.deferLoading) {
         queueMicrotask(() => {
           const root = [...document.querySelectorAll("[data-fftable]")].find((el) => {
-            const p = window.Alpine && window.Alpine.$data(el);
+            const a = alpine();
+            const p = a && a.$data(el);
             return p && p.meta && p.table && p.table.containerId === this.table.containerId;
           });
-          const proxy = root ? window.Alpine.$data(root) : this;
+          const proxy = root ? alpine().$data(root) : this;
           proxy.fetch();
         });
       }
@@ -655,6 +669,14 @@ export function FFTable(settings) {
      * @param {string} key
      * @returns {string}
      */
+    // Template-expression helpers exposed on the component scope so Alpine
+    // resolves them there first and window globals become unnecessary
+    // (neutral templates, phase 2). The script-tag entry still also exposes
+    // them on window for pages that call them in their own markup.
+    valuing,
+    functioning,
+    alpining,
+
     t(key) {
       return translate(key, settings.locale);
     },

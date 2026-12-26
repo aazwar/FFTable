@@ -3,7 +3,15 @@
 // Public ESM entry: the component plus the i18n dictionary, so bundler
 // consumers can do `import { messages } from "@aazwar/fftable"`.
 // The script-tag path (browser.js) attaches the same object to window.FFTable.
-export { FFTable } from "./fftable.js";
+// Alpine is a peer dependency and stays external in the build: the consumer's
+// bundler resolves it to their own instance, so an Alpine app and these grids
+// share one runtime.
+// Named import: the CJS build's default is a namespace wrapper ({ Alpine }),
+// the ESM build exports the same name — this resolves correctly in Node
+// tests and in every bundler.
+import { Alpine } from "alpinejs";
+import tableHtml from "../templates/table.html";
+import { FFTable, setAlpine } from "./fftable.js";
 // canonical option-list parser ("Label#value|…" / "a|b" / arrays) — shared by
 // the grid auto-formatter and Pro's form generator
 export { ffOptions } from "./util.js";
@@ -11,3 +19,49 @@ export { messages } from "./i18n.js";
 // Popup + modal API, so bundler and Pro consumers get dialogs without the
 // script-tag globals.
 export { showPopup, popupDialog, popupError, popupInfo, popupWarning } from "./dialog.js";
+export { setAlpine };
+
+// The injected injection point: from here on the grid talks to this Alpine
+// instance and window.Alpine becomes optional.
+setAlpine(Alpine);
+export { Alpine };
+
+let mountSeq = 0;
+let started = false;
+
+/**
+ * Mount a grid on a placeholder element without any script-tag entry or
+ * window globals — the bundler/React/Vue path. Injects the grid markup,
+ * registers the component under a unique per-grid Alpine.data name (two
+ * mounts never overwrite each other), starts Alpine once and scopes later
+ * mounts with initTree. Returns the un-started component object; Alpine
+ * drives init()/afterConstruct() as with any x-data component.
+ * @param {HTMLElement} el - placeholder carrying [data-fftable]-style id config
+ * @param {any} settings - the FFTable settings object
+ */
+export function mount(el, settings) {
+  const grid = FFTable(settings);
+  const name = `fftable_${++mountSeq}`;
+  Alpine.data(name, () => grid);
+  el.setAttribute("x-data", name);
+  // script-tag placeholders carry data-fftable; the init-time proxy lookup
+  // scans for it, so the mounted element self-identifies the same way
+  el.setAttribute("data-fftable", "");
+  el.innerHTML = tableHtml;
+  // the template's scroll container takes over the placeholder id via x-bind
+  if (el.id) el.removeAttribute("id");
+  if (!started) {
+    Alpine.start();
+    started = true;
+  } else {
+    Alpine.initTree(el);
+  }
+  return grid;
+}
+
+/** Tear down one mounted grid (wrapper frameworks call this on unmount). */
+export function unmount(el) {
+  Alpine.destroyTree(el);
+  el.removeAttribute("x-data");
+  el.innerHTML = "";
+}

@@ -67,6 +67,27 @@ Or grab `fftable.css`, `fftable.min.js` and `vendor/alpine.min.js` from the [lat
 
 Point `table.url` at a backend that answers the [table protocol](spec/PROTOCOL.md) (reference adapters for PHP/PDO, .NET/Dapper and .NET/EF Core are part of FFTable Pro, see [License](#license)), or replace it with `table.data` — a plain JavaScript array — for a fully client-side grid.
 
+### Bundlers (ESM) — no script-tag entry
+
+For React/Vue/HTMX-free bundler apps: import the ESM entry and `mount` grids
+programmatically. Alpine resolves as a peer dependency through your bundler,
+so an Alpine app and these grids share one runtime; no `window.FFTable` or
+`x-data` function is needed.
+
+```js
+import { mount, unmount } from "@aazwar/fftable";
+
+const grid = mount(document.querySelector("#users"), {
+  fields: [/* same shape */],
+  table: { url: "/api/users", pageSize: 10 },
+});
+// ... on unmount:
+unmount(document.querySelector("#users"));
+```
+
+See [demo/examples/esm-mount.html](demo/examples/esm-mount.html) for a
+runnable page (import-map based, no bundler needed to try it).
+
 ## A closer look
 
 | Export menu | Confirm dialog |

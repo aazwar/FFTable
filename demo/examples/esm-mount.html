@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — ESM mount (no script-tag entry)</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    code { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 0 0.25rem; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "alpinejs": "/node_modules/alpinejs/dist/module.esm.js",
+        "@aazwar/fftable": "/dist/fftable.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main class="page">
+    <h1>ESM mount</h1>
+    <p class="lead">The bundler path: <code>import { mount } from "@aazwar/fftable"</code> and
+      <code>mount(el, settings)</code> — no <code>fftable.min.js</code>, no <code>window.FFTable</code>,
+      no <code>x-data</code> function on the page. The grid markup is injected and Alpine is driven
+      programmatically (started once, later mounts scoped via <code>initTree</code>). Alpine resolves
+      as a peer dependency — here through an import map, in an app through the bundler. The second
+      grid below mounts through the same entry to prove the scoped <code>initTree</code> path.</p>
+    <div id="grid-one"></div>
+    <div class="mt-6" id="grid-two"></div>
+  </main>
+
+  <script type="module">
+    import { mount } from "@aazwar/fftable";
+
+    const ORDERS = [
+      { id: 1, customer: "Alpha Corp", order: "SO-1001", qty: 5 },
+      { id: 2, customer: "Beta Ltd", order: "SO-1002", qty: 2 },
+      { id: 3, customer: "Gamma BV", order: "SO-1003", qty: 8 },
+    ];
+
+    const fields = [
+      { name: "customer", title: "Customer" },
+      { name: "order", title: "Order" },
+      { name: "qty", title: "Qty", type: "number" },
+    ];
+
+    mount(document.getElementById("grid-one"), {
+      fields,
+      form: { pk: "id" },
+      table: { containerId: "grid-one", data: ORDERS, pageSize: 50 },
+    });
+
+    mount(document.getElementById("grid-two"), {
+      fields,
+      form: { pk: "id" },
+      table: { containerId: "grid-two", data: ORDERS, pageSize: 50, columnsMenu: true },
+    });
+  </script>
+</body>
+</html>

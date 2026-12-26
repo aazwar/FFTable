@@ -395,6 +395,28 @@ export function popupDialog(
 ): Promise<boolean | undefined>;
 
 /**
+ * Register the Alpine instance the grids talk to. mount() does this once
+ * with the ESM entry's own import; script-tag consumers need nothing (the
+ * fallback reads window.Alpine from the CDN build). Only needed if you
+ * bootstrap grids before the ESM entry import completes.
+ */
+export function setAlpine(alpine: any): void;
+
+/** The Alpine instance this entry resolved (re-export of "alpinejs"). */
+export const Alpine: any;
+
+/**
+ * Mount a grid on a placeholder element without any script-tag entry or
+ * window globals — the bundler/React/Vue path. Injects the markup, starts
+ * Alpine once and scopes later mounts with initTree. Returns the component
+ * object (Alpine drives init(); read state after a tick).
+ */
+export function mount(el: HTMLElement, settings: FFSettings): FFTableInstance;
+
+/** Tear down one mounted grid (wrapper frameworks call this on unmount). */
+export function unmount(el: HTMLElement): void;
+
+/**
  * Error/warning/info popup; `message` may be a string or the http error
  * object — an object renders its `message` field.
  */
