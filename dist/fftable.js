@@ -2992,6 +2992,13 @@ function FFTable(settings) {
         ([k, v]) => String(row?.[k]) === String(v)
       );
     },
+    /** Remove one row (and its rowState slot) from the flat view. */
+    removeRowAt(i) {
+      this.rows.splice(i, 1);
+      this.state.rowState.splice(i, 1);
+      this.state.total--;
+      this.syncPaging();
+    },
     /**
      * Re-apply uncommitted ops to freshly fetched rows. The server does not
      * know about staged ops yet, so any refetch (sort/page/filter/search)
@@ -3024,14 +3031,15 @@ function FFTable(settings) {
       const oper = requestData.oper;
       const data = requestData.data ?? {};
       if (oper === "add") {
-        const row = { ...data };
+        const seq = this.state.reqSeq++;
+        const row = { ...data, __temp: seq };
         this.rows.unshift(row);
         this.state.rowState.unshift({ selected: false });
         this.state.total++;
         this.syncPaging();
         this.state.pendingOps.push({
           oper,
-          pk: { __temp: this.state.reqSeq++ },
+          pk: { __temp: seq },
           data,
           before: null,
           row
@@ -3049,13 +3057,10 @@ function FFTable(settings) {
         (o) => o.oper === "add" && (o.row === this.rows[idx] || this.pkMatches(this.rows[idx], o.pk))
       );
       if (oper === "del" && stagedAdd) {
-        const i = this.rows.indexOf(stagedAdd.row);
-        if (i >= 0) {
-          this.rows.splice(i, 1);
-          this.state.rowState.splice(i, 1);
-          this.state.total--;
-          this.syncPaging();
-        }
+        const i = this.rows.findIndex(
+          (r) => r === stagedAdd.row || this.pkMatches(r, stagedAdd.pk)
+        );
+        if (i >= 0) this.removeRowAt(i);
         this.state.pendingOps.splice(this.state.pendingOps.indexOf(stagedAdd), 1);
         this.data = {};
         return;
@@ -3064,6 +3069,7 @@ function FFTable(settings) {
       (this.form.pk ?? []).forEach((k) => pk[k] = this.rows[idx][k]);
       if (oper === "edit" && stagedAdd) {
         Object.assign(stagedAdd.data, data);
+        Object.assign(this.rows[idx], data);
         this.data = { ...this.rows[idx] };
         this.closeForm();
         return;
@@ -3076,10 +3082,7 @@ function FFTable(settings) {
         this.closeForm();
       } else if (oper === "del") {
         const before = { ...this.rows[idx] };
-        this.rows.splice(idx, 1);
-        this.state.rowState.splice(idx, 1);
-        this.state.total--;
-        this.syncPaging();
+        this.removeRowAt(idx);
         this.data = this.selection.length ? { ...this.rows[this.selection[0]] } : {};
         this.state.pendingOps.push({ oper, pk, data: { ...pk }, before, index: idx });
       }
@@ -3099,13 +3102,8 @@ function FFTable(settings) {
       const op = this.state.pendingOps.pop();
       if (!op) return;
       if (op.oper === "add") {
-        const i = this.rows.indexOf(op.row);
-        if (i >= 0) {
-          this.rows.splice(i, 1);
-          this.state.rowState.splice(i, 1);
-          this.state.total--;
-          this.syncPaging();
-        }
+        const i = this.rows.findIndex((r) => r === op.row || this.pkMatches(r, op.pk));
+        if (i >= 0) this.removeRowAt(i);
       } else if (op.oper === "edit") {
         const row = this.rows.find((r) => this.pkMatches(r, op.pk)) ?? op.row;
         if (row && op.before) Object.assign(row, op.before);

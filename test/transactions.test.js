@@ -255,6 +255,31 @@ test("editing or deleting a staged add folds into the add op", async () => {
     assert.deepEqual(serverOps, []); // nothing to commit — the add was cancelled
 });
 
+test("staged add survives a refetch and still folds edit/del", async () => {
+    stubWire();
+    const grid = makeGrid();
+    await grid.fetch();
+    grid.data = { id: "", name: "Delta", qty: 4 };
+    grid.state.rowState.forEach((r) => (r.selected = false));
+    grid.form.oper = "add";
+    await grid.validate();
+    await grid.fetch(); // refetch: the on-screen row is now a mergePending copy
+    const di = grid.rows.findIndex((r) => r.name === "Delta");
+    assert.ok(di >= 0); // staged add still on screen (appended after server rows)
+    grid.state.rowState[di].selected = true;
+    grid.data = { ...grid.rows[di], qty: 99 };
+    grid.form.oper = "edit";
+    await grid.validate();
+    assert.equal(grid.state.pendingOps.length, 1); // folded, not forked
+    assert.equal(grid.state.pendingOps[0].oper, "add");
+    assert.equal(grid.rows[di].qty, 99); // the on-screen copy follows the edit
+    await grid.commitChanges();
+    assert.equal(serverOps.length, 1);
+    assert.equal(serverOps[0].oper, "add");
+    assert.equal(serverOps[0].data.qty, 99);
+    assert.equal(serverOps[0].data.__temp, undefined); // marker never goes to the wire
+});
+
 test("quick filter keeps staged ops on screen", async () => {
     stubWire();
     const grid = makeGrid();
