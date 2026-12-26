@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Tree data (parent-id)</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    code { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 0 0.25rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Tree data</h1>
+    <p class="lead"><code>table.parentKey</code> renders rows as a hierarchy linked by a parent
+      column (the parent value is another row's <code>form.pk</code>). Rows start collapsed;
+      in wire mode the first expansion fetches children through the existing protocol — a
+      <code>=</code> filter on the parent column, no new wire vocabulary — and merges them.
+      Sorting orders siblings inside their parent; selection, keyboard navigation and export
+      keep working on the flat rows. Orphaned rows (parent not loaded) surface at the top level.</p>
+
+    <div x-data="grid()">
+      <div id="tr" data-fftable></div>
+    </div>
+  </main>
+
+  <script>
+    function grid() {
+      const CATS = [
+        { id: 1, name: "Electronics", parent_id: null, items: 42 },
+        { id: 2, name: "Laptops", parent_id: 1, items: 18 },
+        { id: 3, name: "Gaming Laptops", parent_id: 2, items: 6 },
+        { id: 4, name: "Ultrabooks", parent_id: 2, items: 12 },
+        { id: 5, name: "Phones", parent_id: 1, items: 24 },
+        { id: 6, name: "Furniture", parent_id: null, items: 31 },
+        { id: 7, name: "Desks", parent_id: 6, items: 9 },
+        { id: 8, name: "Chairs", parent_id: 6, items: 22 },
+        { id: 9, name: "Office Supplies", parent_id: null, items: 77 },
+        { id: 10, name: "Stationery", parent_id: 9, items: 40 },
+      ];
+      return FFTable({
+        fields: [
+          { name: "name", title: "Category" },
+          { name: "items", title: "Items", type: "number" },
+        ],
+        form: { pk: "id" },
+        table: {
+          containerId: "tr",
+          data: CATS,
+          pageSize: 50,
+          parentKey: "parent_id",
+          sorting: "multiple",
+        },
+      });
+    }
+  </script>
+</body>
+</html>

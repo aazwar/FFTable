@@ -366,6 +366,7 @@ var messages = {
       select_row: "Select row",
       select_all: "Select all rows",
       toggle_group: "Toggle group",
+      toggle_node: "Toggle branch",
       show_all: "Show all",
       pin: "Pin",
       no_data: "No data available",
@@ -448,6 +449,7 @@ var messages = {
       select_row: "Pilih baris",
       select_all: "Pilih semua baris",
       toggle_group: "Buka-tutup grup",
+      toggle_node: "Buka-tutup cabang",
       show_all: "Tampilkan semua",
       pin: "Sematkan",
       no_data: "Tidak ada data yang tersedia",
@@ -529,6 +531,7 @@ var messages = {
       select_row: "\u062A\u062D\u062F\u064A\u062F \u0627\u0644\u0635\u0641",
       select_all: "\u062A\u062D\u062F\u064A\u062F \u0643\u0644 \u0627\u0644\u0635\u0641\u0648\u0641",
       toggle_group: "\u0637\u064A/\u0641\u062A\u062D \u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629",
+      toggle_node: "\u0637\u064A/\u0641\u062A\u062D \u0627\u0644\u0641\u0631\u0639",
       show_all: "\u0625\u0638\u0647\u0627\u0631 \u0627\u0644\u0643\u0644",
       pin: "\u062A\u062B\u0628\u064A\u062A",
       no_data: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A",
@@ -610,6 +613,7 @@ var messages = {
       select_row: "\u884C\u3092\u9078\u629E",
       select_all: "\u3059\u3079\u3066\u306E\u884C\u3092\u9078\u629E",
       toggle_group: "\u30B0\u30EB\u30FC\u30D7\u306E\u958B\u9589",
+      toggle_node: "\u30D6\u30E9\u30F3\u30C1\u306E\u958B\u9589",
       show_all: "\u3059\u3079\u3066\u8868\u793A",
       pin: "\u56FA\u5B9A",
       no_data: "\u30C7\u30FC\u30BF\u304C\u3042\u308A\u307E\u305B\u3093",
@@ -1397,6 +1401,11 @@ function FFTable(settings) {
       this.form.watch = [...new Set(this.form.watch)];
       this.quick = "";
       this.collapsedGroups = /* @__PURE__ */ new Set();
+      this.expandedNodes = /* @__PURE__ */ new Set();
+      this.childrenLoaded = /* @__PURE__ */ new Set();
+      if (this.table.parentKey && this.table.groupBy) {
+        console.warn("FFTable: parentKey wins \u2014 groupBy is ignored in tree mode");
+      }
       this._fieldDefaults = this.fields.map((f) => ({ name: f.name, visible: f.visible, pin: f.pin }));
       if (this.table.stateKey) this.loadLayout();
       this.buildCols();
@@ -1463,6 +1472,16 @@ function FFTable(settings) {
         }
       }
       this.state.cursorIndex = this.state.cursorIndex < 0 ? newLength > 0 ? 0 : -1 : Math.min(this.state.cursorIndex, newLength - 1);
+      if (this.table.parentKey) {
+        const pk = this.form.pk;
+        const byId = new Set(this.rows.map((r) => String(r[pk])));
+        this._branchIds = new Set(
+          this.rows.filter((r) => {
+            const p = r[this.table.parentKey];
+            return p != null && byId.has(String(p));
+          }).map((r) => String(r[this.table.parentKey]))
+        );
+      }
     },
     /**
      * Clear all row selections. Selection is keyed by row index, so it must not
@@ -2103,6 +2122,7 @@ function FFTable(settings) {
     // export keep their index semantics untouched. Group order is
     // first-appearance; members keep the flat (sorted) order.
     get rowGroups() {
+      if (this.table.parentKey) return this.treeEntries();
       const flat = this.rows.map((row, idx) => ({ row, idx }));
       const col = this.table.groupBy;
       if (!col) return [{ value: null, key: "", rows: flat, count: flat.length, sums: {}, collapsed: false }];
@@ -2143,11 +2163,95 @@ function FFTable(settings) {
       if (this.collapsedGroups.has(key)) this.collapsedGroups.delete(key);
       else this.collapsedGroups.add(key);
     },
-    // a row inside a collapsed group is not rendered; arrows must skip it
+    // ---- Tree data (table.parentKey) -------------------------------------
+    // Same contract as grouping: a render layer over the flat this.rows.
+    // Each visible node becomes a singleton group-shape entry so the grouped
+    // template renders it unchanged; depth drives the chevron indent.
+    treeEntries() {
+      const pk = this.form.pk;
+      const parentKey = this.table.parentKey;
+      const byId = new Map(this.rows.map((row) => [String(row[pk]), row]));
+      const childrenOf = /* @__PURE__ */ new Map();
+      this.rows.forEach((row, idx) => {
+        const p = row[parentKey];
+        if (p == null || !byId.has(String(p))) return;
+        const key = String(p);
+        if (!childrenOf.has(key)) childrenOf.set(key, []);
+        childrenOf.get(key).push({ row, idx });
+      });
+      const out = [];
+      const walk = (entries, depth) => {
+        for (const entry of entries) {
+          const key = String(entry.row[pk]);
+          out.push({ value: null, key, rows: [entry], count: 1, sums: {}, collapsed: false, depth });
+          if (this.expandedNodes.has(key) && childrenOf.has(key)) walk(childrenOf.get(key), depth + 1);
+        }
+      };
+      walk(
+        this.rows.map((row, idx) => ({ row, idx })).filter(({ row }) => {
+          const p = row[parentKey];
+          return p == null || !byId.has(String(p));
+        }),
+        0
+      );
+      return out;
+    },
+    nodeId(row) {
+      return String(row[this.form.pk]);
+    },
+    // show the expand chevron when we know children exist locally, or in wire
+    // mode when children were never fetched (optimistic; empty answer → leaf)
+    isBranch(row) {
+      const key = this.nodeId(row);
+      return this._branchIds?.has(key) || !this.table.data && !this.childrenLoaded.has(key);
+    },
+    nodeExpanded(row) {
+      return this.expandedNodes.has(this.nodeId(row));
+    },
+    toggleNode(id) {
+      const key = String(id);
+      if (this.expandedNodes.has(key)) {
+        this.expandedNodes.delete(key);
+        return;
+      }
+      if (!this.childrenLoaded.has(key) && !this.table.data && this.table.url) {
+        return this.loadChildren(id);
+      }
+      this.expandedNodes.add(key);
+    },
+    async loadChildren(id) {
+      const field = this.fields.find((f) => f.name === this.table.parentKey);
+      const col = field ? field.queryPrefix ? `${field.queryPrefix}.${field.name}` : field.name : this.table.parentKey;
+      const payload = {
+        ...this.params,
+        pos: 0,
+        filter: [...this.params.filter || [], { col, op: "=", value: id }]
+      };
+      const response = await fetchData(this.table.url, payload);
+      const rows = decodeRows(response?.subset || [], this.fields);
+      this.rows.push(...rows);
+      this.childrenLoaded.add(String(id));
+      this.expandedNodes.add(String(id));
+      this.syncRowState();
+    },
+    // a row inside a collapsed group or under a collapsed tree ancestor is
+    // not rendered; arrows must skip it
     isRowHidden(index) {
+      const row = this.rows[index];
+      if (!row) return false;
+      if (this.table.parentKey) {
+        const pk = this.form.pk;
+        const byId = new Map(this.rows.map((r) => [String(r[pk]), r]));
+        let p = row[this.table.parentKey];
+        while (p != null && byId.has(String(p))) {
+          if (!this.expandedNodes.has(String(p))) return true;
+          p = byId.get(String(p))[this.table.parentKey];
+        }
+        return false;
+      }
       const col = this.table.groupBy;
       if (!col) return false;
-      return this.collapsedGroups.has(String(this.rows[index]?.[col]));
+      return this.collapsedGroups.has(String(row[col]));
     },
     stepCursor(dir) {
       let index = this.state.cursorIndex + dir;

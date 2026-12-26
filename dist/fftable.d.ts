@@ -202,6 +202,8 @@ export interface TableSettings {
     stateKey?: string;
     /** Group data rows by this column's value (client-side, page-local). */
     groupBy?: string;
+    /** Render rows as a tree linked by this column (parent value = the `form.pk` of the parent row). Wire-mode first expansion fetches children with a `=` filter on this column — no protocol change. Wins over `groupBy`. */
+    parentKey?: string;
     /** Footer summary rows: name → value. */
     footerData?: Row[];
 }
@@ -318,6 +320,14 @@ export interface FFTableComponent {
     collapsedGroups: Set<string>;
     /** Toggle a group's collapsed state by key. */
     toggleGroup(key: string): void;
+    /** Session set of expanded tree node ids (strings of `form.pk`). */
+    expandedNodes: Set<string>;
+    /** Toggle a tree node: expand, collapse, or (wire mode, first time) fetch its children. */
+    toggleNode(id: unknown): void;
+    /** Whether the row shows an expand chevron: known children, or an unloaded wire node. */
+    isBranch(row: Row): boolean;
+    /** Whether the row is currently rendered: false when a tree ancestor is collapsed. */
+    isRowHidden(index: number): boolean;
     /** Set a footer summary cell. */
     setFooterVal(prop: string, newValue: any): void;
     [key: string]: any;

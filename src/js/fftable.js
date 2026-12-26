@@ -301,6 +301,11 @@ export function FFTable(settings) {
       // restore writes it.
       this.quick = ""; // client-side quick filter input; never sent to the wire
       this.collapsedGroups = new Set(); // session group collapse state (see rowGroups)
+      this.expandedNodes = new Set(); // session tree expand state (see rowGroups)
+      this.childrenLoaded = new Set(); // node ids whose children arrived from the wire
+      if (this.table.parentKey && this.table.groupBy) {
+        console.warn("FFTable: parentKey wins — groupBy is ignored in tree mode");
+      }
       this._fieldDefaults = this.fields.map((f) => ({ name: f.name, visible: f.visible, pin: f.pin }));
       if (this.table.stateKey) this.loadLayout();
       this.buildCols();
@@ -411,6 +416,22 @@ export function FFTable(settings) {
       this.state.cursorIndex = this.state.cursorIndex < 0
         ? (newLength > 0 ? 0 : -1)
         : Math.min(this.state.cursorIndex, newLength - 1);
+
+      // Tree mode: which nodes provably have children among the loaded rows.
+      // Lives here (not in the rowGroups getter) so isBranch works before the
+      // template ever read the groups.
+      if (this.table.parentKey) {
+        const pk = this.form.pk;
+        const byId = new Set(this.rows.map((r) => String(r[pk])));
+        this._branchIds = new Set(
+          this.rows
+            .filter((r) => {
+              const p = r[this.table.parentKey];
+              return p != null && byId.has(String(p));
+            })
+            .map((r) => String(r[this.table.parentKey])),
+        );
+      }
     },
 
     /**
@@ -1207,6 +1228,7 @@ export function FFTable(settings) {
     // export keep their index semantics untouched. Group order is
     // first-appearance; members keep the flat (sorted) order.
     get rowGroups() {
+      if (this.table.parentKey) return this.treeEntries();
       const flat = this.rows.map((row, idx) => ({ row, idx }));
       const col = this.table.groupBy;
       if (!col) return [{ value: null, key: "", rows: flat, count: flat.length, sums: {}, collapsed: false }];
@@ -1251,11 +1273,106 @@ export function FFTable(settings) {
       else this.collapsedGroups.add(key);
     },
 
-    // a row inside a collapsed group is not rendered; arrows must skip it
+    // ---- Tree data (table.parentKey) -------------------------------------
+    // Same contract as grouping: a render layer over the flat this.rows.
+    // Each visible node becomes a singleton group-shape entry so the grouped
+    // template renders it unchanged; depth drives the chevron indent.
+
+    treeEntries() {
+      const pk = this.form.pk;
+      const parentKey = this.table.parentKey;
+      const byId = new Map(this.rows.map((row) => [String(row[pk]), row]));
+      const childrenOf = new Map();
+      this.rows.forEach((row, idx) => {
+        const p = row[parentKey];
+        if (p == null || !byId.has(String(p))) return; // root or orphan → root level
+        const key = String(p);
+        if (!childrenOf.has(key)) childrenOf.set(key, []);
+        childrenOf.get(key).push({ row, idx });
+      });
+      const out = [];
+      const walk = (entries, depth) => {
+        for (const entry of entries) {
+          const key = String(entry.row[pk]);
+          out.push({ value: null, key, rows: [entry], count: 1, sums: {}, collapsed: false, depth });
+          if (this.expandedNodes.has(key) && childrenOf.has(key)) walk(childrenOf.get(key), depth + 1);
+        }
+      };
+      walk(
+        this.rows
+          .map((row, idx) => ({ row, idx }))
+          .filter(({ row }) => {
+            const p = row[parentKey];
+            return p == null || !byId.has(String(p));
+          }),
+        0,
+      );
+      return out;
+    },
+
+    nodeId(row) {
+      return String(row[this.form.pk]);
+    },
+
+    // show the expand chevron when we know children exist locally, or in wire
+    // mode when children were never fetched (optimistic; empty answer → leaf)
+    isBranch(row) {
+      const key = this.nodeId(row);
+      return this._branchIds?.has(key) || (!this.table.data && !this.childrenLoaded.has(key));
+    },
+
+    nodeExpanded(row) {
+      return this.expandedNodes.has(this.nodeId(row));
+    },
+
+    toggleNode(id) {
+      const key = String(id);
+      if (this.expandedNodes.has(key)) {
+        this.expandedNodes.delete(key);
+        return;
+      }
+      // wire mode: first expansion fetches children through the existing
+      // protocol — a filter condition on the parent column, nothing new
+      if (!this.childrenLoaded.has(key) && !this.table.data && this.table.url) {
+        return this.loadChildren(id); // promise: callers can await the merge
+      }
+      this.expandedNodes.add(key);
+    },
+
+    async loadChildren(id) {
+      const field = this.fields.find((f) => f.name === this.table.parentKey);
+      const col = field ? (field.queryPrefix ? `${field.queryPrefix}.${field.name}` : field.name) : this.table.parentKey;
+      const payload = {
+        ...this.params,
+        pos: 0,
+        filter: [...(this.params.filter || []), { col, op: "=", value: id }],
+      };
+      const response = await fetchData(this.table.url, payload);
+      const rows = decodeRows(response?.subset || [], this.fields);
+      this.rows.push(...rows);
+      this.childrenLoaded.add(String(id));
+      this.expandedNodes.add(String(id));
+      this.syncRowState();
+    },
+
+    // a row inside a collapsed group or under a collapsed tree ancestor is
+    // not rendered; arrows must skip it
     isRowHidden(index) {
+      const row = this.rows[index];
+      if (!row) return false;
+      if (this.table.parentKey) {
+        const pk = this.form.pk;
+        const byId = new Map(this.rows.map((r) => [String(r[pk]), r]));
+        let p = row[this.table.parentKey];
+        while (p != null && byId.has(String(p))) {
+          if (!this.expandedNodes.has(String(p))) return true;
+          p = byId.get(String(p))[this.table.parentKey];
+        }
+        return false;
+      }
       const col = this.table.groupBy;
       if (!col) return false;
-      return this.collapsedGroups.has(String(this.rows[index]?.[col]));
+      return this.collapsedGroups.has(String(row[col]));
     },
 
     stepCursor(dir) {

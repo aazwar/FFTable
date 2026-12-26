@@ -639,6 +639,7 @@
                                                     'py-4': table.density != 'compact',
                                                     'text-end': !fprop(col).class && fprop(col)?.type == 'number',
                                                     'sticky z-10 bg-white group-hover:bg-ff-subtle': pinSide(col),
+                                                    'flex items-center gap-1': table.parentKey && cidx === 0,
                                                     ...alpining(functioning(table.cellClass)(r.idx, cidx, r.row, col), functioning(fprop(col).class)(col[r.row]))
                                                 }"
                                                     valign="top"
@@ -648,6 +649,18 @@
                                                     :title="r.row[col] && (typeof r.row[col] === 'string' || typeof r.row[col] === 'number') && r.row[col].toString().length > 20 ? r.row[col] : null"
                                                 x-on:dblclick="startInlineEdit?.(r.idx, col, r.row)"
                                                 >
+                                                    <!-- tree indent + expand chevron on the first column; the tree
+                                                         entry rides the group loop as a singleton, so group.depth is the node depth -->
+                                                    <template x-if="table.parentKey && cidx === 0 && group.depth > 0">
+                                                        <span class="inline-block shrink-0" x-bind:style="'width:' + (group.depth * 16) + 'px'"></span>
+                                                    </template>
+                                                    <template x-if="table.parentKey && cidx === 0 && isBranch(r.row)">
+                                                        <button type="button" class="shrink-0 rounded hover:bg-ff-row-hover focus:outline-hidden focus:ring-2 focus:ring-ff-ring" :aria-expanded="String(nodeExpanded(r.row))" :aria-label="t('table.toggle_node')" x-on:click.stop="toggleNode(r.row[form.pk])">
+                                                            <svg class="size-3 transition-transform" x-bind:class="nodeExpanded(r.row) ? 'rotate-90' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                                                            </svg>
+                                                        </button>
+                                                    </template>
                                                     <template x-if="state.editingCell && state.editingCell.key === r.idx + ':' + col">
                                                         <div class="w-full">
                                                             <template x-if="fprop(col)?.type === 'textarea'">
