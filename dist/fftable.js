@@ -1449,6 +1449,7 @@ function FFTable(settings) {
           this.state.rowState[i].selected = false;
         }
       }
+      this.state.cursorIndex = this.state.cursorIndex < 0 ? newLength > 0 ? 0 : -1 : Math.min(this.state.cursorIndex, newLength - 1);
     },
     /**
      * Clear all row selections. Selection is keyed by row index, so it must not
@@ -1497,7 +1498,6 @@ function FFTable(settings) {
         this.state.count = count;
         this.state.pos = pos;
         this.params.pos = pos;
-        this.adoptCursor();
         this.paging = pagination(this.currentPage, this.totalPages);
         setTimeout(() => {
           document.getElementById(this.table.containerId).scroll({ top: 0, left: 0, behavior: "auto" });
@@ -1540,7 +1540,6 @@ function FFTable(settings) {
             this.state.count = count;
             this.state.pos = pos;
             this.params.pos = this.state.pos;
-            this.adoptCursor();
             this.paging = pagination(this.state.pos + 1, this.state.count);
           }
           this._runFormInitOnce();
@@ -2840,15 +2839,6 @@ function FFTable(settings) {
         this.watcher(event.field).forEach(
           (f) => isFunction(f.triggerChange) && f.triggerChange(this.data)
         );
-      }
-    },
-    // init() puts the cursor on row 0 only when rows exist at init time; a
-    // fetch-filled grid (async data, server mode) still has -1 here, which
-    // made Space/Enter dead keys until the user clicked or arrowed first
-    adoptCursor() {
-      if (this.state.cursorIndex < 0 && this.rows.length > 0) {
-        this.state.cursorIndex = 0;
-        this.syncRowState();
       }
     },
     // Scroll management

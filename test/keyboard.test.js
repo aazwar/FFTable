@@ -113,6 +113,23 @@ test("Escape clears the selection", async () => {
     assert.ok(e.prevented);
 });
 
+test("Enter keeps working after a filter shrinks the row set", async () => {
+    const grid = makeGrid();
+    grid.init();
+    await grid.fetch();
+    grid.handleKeyboardShortcut(ev("End"));
+    assert.equal(grid.state.cursorIndex, 4);
+    // quick filter narrows the rows; the cursor must follow, not stay at 4
+    grid.quick = "Row 2";
+    grid.applyQuickFilter();
+    await new Promise((r) => setTimeout(r, 0)); // data mode refetches
+    assert.equal(grid.rows.length, 1);
+    assert.equal(grid.state.cursorIndex, 0);
+    const e = ev("Enter");
+    grid.handleKeyboardShortcut(e);
+    assert.equal(grid.state.rowState[0].selected, true); // was a dead key before the clamp
+});
+
 test("Enter is a no-op on a grid with selection disabled", async () => {
     // the default is "single"; only an explicit false removes selection
     const grid = FFTable({

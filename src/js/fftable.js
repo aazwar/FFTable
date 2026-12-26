@@ -403,6 +403,13 @@ export function FFTable(settings) {
           this.state.rowState[i].selected = false;
         }
       }
+
+      // Keep the cursor on a live row: adopt row 0 on the first fill (an
+      // async/server grid starts at -1, making Space/Enter dead keys), clamp
+      // when the row set shrinks (filter/fetch), stay at -1 while empty
+      this.state.cursorIndex = this.state.cursorIndex < 0
+        ? (newLength > 0 ? 0 : -1)
+        : Math.min(this.state.cursorIndex, newLength - 1);
     },
 
     /**
@@ -459,7 +466,6 @@ export function FFTable(settings) {
         // does the same via pageFromResponse)
         this.state.pos = pos;
         this.params.pos = pos;
-        this.adoptCursor();
         this.paging = pagination(this.currentPage, this.totalPages);
         setTimeout(() => {
           document
@@ -512,7 +518,6 @@ export function FFTable(settings) {
             // sync when the requested page is out of range.
             this.state.pos = pos;
             this.params.pos = this.state.pos;
-            this.adoptCursor();
             this.paging = pagination(this.state.pos + 1, this.state.count);
           }
           this._runFormInitOnce();
@@ -2170,16 +2175,6 @@ export function FFTable(settings) {
         );
       }
     },
-    // init() puts the cursor on row 0 only when rows exist at init time; a
-    // fetch-filled grid (async data, server mode) still has -1 here, which
-    // made Space/Enter dead keys until the user clicked or arrowed first
-    adoptCursor() {
-      if (this.state.cursorIndex < 0 && this.rows.length > 0) {
-        this.state.cursorIndex = 0;
-        this.syncRowState();
-      }
-    },
-
     // Scroll management
     moveCursor(index, scrollBehavior = "smooth") {
       if (index < 0 || index >= this.rows.length) return;
