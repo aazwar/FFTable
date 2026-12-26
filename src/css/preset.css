@@ -77,3 +77,26 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+
+/* Print: paper has no scroll to freeze, so px column widths, sticky
+   positioning and sticky shadows are screen-only concerns. Relaxing them
+   lets the table fit the sheet; Chromium repeats <thead> per page anyway. */
+@media print {
+    .printable table {
+        width: 100% !important;
+        min-width: 0 !important;
+        /* runtime capture sets table-layout: fixed; with fixed layout the
+           relaxed cols still distribute equal shares that overflow the sheet */
+        table-layout: auto !important;
+    }
+
+    .printable col {
+        width: auto !important;
+    }
+
+    .printable thead th,
+    .printable td {
+        position: static !important;
+        box-shadow: none !important;
+    }
+}

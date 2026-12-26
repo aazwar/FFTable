@@ -67,4 +67,6 @@ test("print polish: toolbar and pager hide on print (pdf via browser)", () => {
     const pager = table.split("\n").find((l) => l.includes("-space-x-px bg-white"));
     assert.ok(toolbar?.includes("print:hidden"), "toolbar hidden on print");
     assert.ok(pager?.includes("print:hidden"), "pager hidden on print");
+    const footer = table.split("\n").find((l) => l.includes("flex flex-col gap-4 pt-4"));
+    assert.ok(footer?.includes("print:hidden"), "footer hidden on print");
 });
