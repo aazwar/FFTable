@@ -368,6 +368,7 @@ var messages = {
       toggle_group: "Toggle group",
       toggle_node: "Toggle branch",
       facet_clear: "Clear",
+      facet_blank: "(blank)",
       filter_panel: "Filter panel",
       show_all: "Show all",
       pin: "Pin",
@@ -453,6 +454,7 @@ var messages = {
       toggle_group: "Buka-tutup grup",
       toggle_node: "Buka-tutup cabang",
       facet_clear: "Bersihkan",
+      facet_blank: "(kosong)",
       filter_panel: "Panel filter",
       show_all: "Tampilkan semua",
       pin: "Sematkan",
@@ -537,6 +539,7 @@ var messages = {
       toggle_group: "\u0637\u064A/\u0641\u062A\u062D \u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629",
       toggle_node: "\u0637\u064A/\u0641\u062A\u062D \u0627\u0644\u0641\u0631\u0639",
       facet_clear: "\u0645\u0633\u062D",
+      facet_blank: "(\u0641\u0627\u0631\u063A)",
       filter_panel: "\u0644\u0648\u062D\u0629 \u0627\u0644\u0641\u0644\u0627\u062A\u0631",
       show_all: "\u0625\u0638\u0647\u0627\u0631 \u0627\u0644\u0643\u0644",
       pin: "\u062A\u062B\u0628\u064A\u062A",
@@ -621,6 +624,7 @@ var messages = {
       toggle_group: "\u30B0\u30EB\u30FC\u30D7\u306E\u958B\u9589",
       toggle_node: "\u30D6\u30E9\u30F3\u30C1\u306E\u958B\u9589",
       facet_clear: "\u30AF\u30EA\u30A2",
+      facet_blank: "(\u7A7A)",
       filter_panel: "\u30D5\u30A3\u30EB\u30BF\u30FC\u30D1\u30CD\u30EB",
       show_all: "\u3059\u3079\u3066\u8868\u793A",
       pin: "\u56FA\u5B9A",
@@ -1844,6 +1848,7 @@ function FFTable(settings) {
         const filter = prefix && this.params.filter.find((e) => e.name === key.slice(prefix.length));
         if (filter && prefix === "f2_") filter.value2 = value;
         else if (filter) filter.value = value;
+        if (filter?.facet && filter.value !== "") filter.op = "IN";
       });
     },
     writeUrl() {
