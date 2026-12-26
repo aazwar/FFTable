@@ -161,7 +161,8 @@
     <!-- Table -->
         <div class="relative w-full print:w-full print:min-w-0 break-after-page printable">
             <input type="file" class="hidden" x-ref="fileUpload" x-on:change="uploadFile($event)" />
-        <div class="hidden my-2 print:block" x-text="form.printTitle || form.object || 'Table'"></div>
+        <!-- only print a title a page actually named; x-show's inline style outranks print:block -->
+        <div class="hidden my-2 print:block" x-show="form.printTitle || form.object" x-text="form.printTitle || form.object || ''"></div>
         <div
         class="w-full border border-ff-border shadow-md sm:rounded-lg isolate rounded-xl print:h-auto bg-white"
     >

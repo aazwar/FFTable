@@ -69,4 +69,15 @@ test("print polish: toolbar and pager hide on print (pdf via browser)", () => {
     assert.ok(pager?.includes("print:hidden"), "pager hidden on print");
     const footer = table.split("\n").find((l) => l.includes("flex flex-col gap-4 pt-4"));
     assert.ok(footer?.includes("print:hidden"), "footer hidden on print");
+    // the preset print layer is the actual data-loss fix (columns fell off the
+    // sheet); deleting it must fail CI, not wait for a manual print
+    const preset = readFileSync(new URL("../src/css/preset.css", import.meta.url), "utf8");
+    const printBlock = preset.match(/@media print \{([\s\S]*)\}/)?.[1] ?? "";
+    assert.match(printBlock, /table-layout: auto !important/, "print must relax the fixed layout so columns fit the sheet");
+    assert.match(printBlock, /\.printable col \{\s*width: auto !important/, "print must relax runtime px col widths");
+    assert.match(printBlock, /position: static !important/, "print must drop sticky positioning");
+    assert.match(printBlock, /box-shadow: none !important/, "print must drop sticky shadows");
+    // a title only prints when the page names one
+    const title = table.split("\n").find((l) => l.includes("print:block") && l.includes("my-2"));
+    assert.match(title ?? "", /x-show="form\.printTitle \|\| form\.object"/, "untitled grids must not print a generic Table heading");
 });
