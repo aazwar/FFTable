@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — RTL (ar) and additional locales (de)</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    h2 { font-size: 0.95rem; margin: 1.5rem 0 0.5rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1rem; }
+    code { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 0 0.25rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>RTL and locales</h1>
+    <p class="lead">Setting <code>locale</code> swaps every component string. Right-to-left
+      script locales (<code>ar</code>, <code>he</code>, <code>fa</code>, <code>ur</code>) mirror
+      the whole grid automatically — the root gets <code>dir="rtl"</code>, pins stick to the
+      right edge, and resize/arrow keys invert to match. Ships with en, id, ar, ja, de; apps add
+      more by extending <code>messages</code> (a parity test keeps every locale complete).</p>
+
+    <h2>Arabic — right-to-left</h2>
+    <div x-data="gridAr()">
+      <div id="rtl" data-fftable></div>
+    </div>
+
+    <h2>German</h2>
+    <div x-data="gridDe()">
+      <div id="de" data-fftable></div>
+    </div>
+  </main>
+
+  <script>
+    const ORDERS = [
+      { id: 1, customer: "Alpha Corp", order: "SO-1001", qty: 5, amount: 125000 },
+      { id: 2, customer: "Beta Ltd", order: "SO-1002", qty: 2, amount: 50000 },
+      { id: 3, customer: "Alpha Corp", order: "SO-1003", qty: 8, amount: 200000 },
+      { id: 4, customer: "Gamma BV", order: "SO-1004", qty: 1, amount: 25000 },
+      { id: 5, customer: "Beta Ltd", order: "SO-1005", qty: 4, amount: 100000 },
+      { id: 6, customer: "Delta GmbH", order: "SO-1006", qty: 6, amount: 150000 },
+    ];
+    const money = (v) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v ?? 0);
+
+    function gridAr() {
+      return FFTable({
+        locale: "ar",
+        fields: [
+          { name: "customer", title: "العميل", pin: "left" },
+          { name: "order", title: "الطلب" },
+          { name: "qty", title: "الكمية", type: "number" },
+          { name: "amount", title: "المبلغ", type: "number", formatter: money },
+        ],
+        form: { pk: "id" },
+        table: { containerId: "rtl", data: ORDERS, pageSize: 50, columnsMenu: true },
+      });
+    }
+
+    function gridDe() {
+      return FFTable({
+        locale: "de",
+        fields: [
+          { name: "customer", title: "Kunde" },
+          { name: "order", title: "Bestellung" },
+          { name: "qty", title: "Menge", type: "number" },
+          { name: "amount", title: "Betrag", type: "number", formatter: money },
+        ],
+        form: { pk: "id" },
+        table: { containerId: "de", data: ORDERS, pageSize: 50, columnsMenu: true, resizable: true },
+      });
+    }
+  </script>
+</body>
+</html>
