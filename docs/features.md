@@ -25,6 +25,7 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Column resize, persisted | `table.resizable`, `table.stateKey` | columns |
 | State persist (layout, filter, search, quick filter, page) | `table.stateKey`, `resetState()` | columns |
 | Copy selected rows to clipboard (TSV) | export menu + `actions.copySelected` override | selection-footer |
+| Keyboard navigation | arrows/PageUp/Down/Home/End move, Space/Enter select, Shift+arrows extend, Ctrl+A all, Escape clears | selection-footer |
 | Per-cell classes | `table.cellClass(idx, cidx, row, col)` | columns (`rowClass` shown) |
 | Per-row classes | `table.rowClass(idx, row)` | [selection-footer](../demo/examples/selection-footer.html) |
 | Field decoding (wire → cell) | `column.decoder` / `column.encoder` | — |

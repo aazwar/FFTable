@@ -1497,6 +1497,7 @@ function FFTable(settings) {
         this.state.count = count;
         this.state.pos = pos;
         this.params.pos = pos;
+        this.adoptCursor();
         this.paging = pagination(this.currentPage, this.totalPages);
         setTimeout(() => {
           document.getElementById(this.table.containerId).scroll({ top: 0, left: 0, behavior: "auto" });
@@ -1539,6 +1540,7 @@ function FFTable(settings) {
             this.state.count = count;
             this.state.pos = pos;
             this.params.pos = this.state.pos;
+            this.adoptCursor();
             this.paging = pagination(this.state.pos + 1, this.state.count);
           }
           this._runFormInitOnce();
@@ -2840,6 +2842,15 @@ function FFTable(settings) {
         );
       }
     },
+    // init() puts the cursor on row 0 only when rows exist at init time; a
+    // fetch-filled grid (async data, server mode) still has -1 here, which
+    // made Space/Enter dead keys until the user clicked or arrowed first
+    adoptCursor() {
+      if (this.state.cursorIndex < 0 && this.rows.length > 0) {
+        this.state.cursorIndex = 0;
+        this.syncRowState();
+      }
+    },
     // Scroll management
     moveCursor(index, scrollBehavior = "smooth") {
       if (index < 0 || index >= this.rows.length) return;
@@ -2868,14 +2879,26 @@ function FFTable(settings) {
             event.preventDefault();
           }
           break;
+        case "Enter":
+          if (this.state.cursorIndex >= 0) {
+            this.doSelect(this.state.cursorIndex, event);
+            event.preventDefault();
+          }
+          break;
         case "ArrowUp":
           this.moveCursor(Math.max(0, this.state.cursorIndex - 1));
+          if (event.shiftKey && this.table.selection) {
+            this.doSelect(this.state.cursorIndex, event);
+          }
           event.preventDefault();
           break;
         case "ArrowDown":
           this.moveCursor(
             Math.min(this.rows.length - 1, this.state.cursorIndex + 1)
           );
+          if (event.shiftKey && this.table.selection) {
+            this.doSelect(this.state.cursorIndex, event);
+          }
           event.preventDefault();
           break;
         case "PageUp":
@@ -2895,15 +2918,17 @@ function FFTable(settings) {
           event.preventDefault();
           break;
         case "Home":
-          if (event.ctrlKey || event.metaKey) {
-            this.scrollToTop();
-            this.moveCursor(0, "auto");
-            event.preventDefault();
-          }
+          if (event.ctrlKey || event.metaKey) this.scrollToTop();
+          this.moveCursor(0, "auto");
+          event.preventDefault();
           break;
         case "End":
-          if (event.ctrlKey || event.metaKey) {
-            this.moveCursor(this.rows.length - 1, "auto");
+          this.moveCursor(this.rows.length - 1, "auto");
+          event.preventDefault();
+          break;
+        case "Escape":
+          if (this.table.selection) {
+            this.clearSelection();
             event.preventDefault();
           }
           break;

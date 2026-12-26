@@ -459,6 +459,7 @@ export function FFTable(settings) {
         // does the same via pageFromResponse)
         this.state.pos = pos;
         this.params.pos = pos;
+        this.adoptCursor();
         this.paging = pagination(this.currentPage, this.totalPages);
         setTimeout(() => {
           document
@@ -511,6 +512,7 @@ export function FFTable(settings) {
             // sync when the requested page is out of range.
             this.state.pos = pos;
             this.params.pos = this.state.pos;
+            this.adoptCursor();
             this.paging = pagination(this.state.pos + 1, this.state.count);
           }
           this._runFormInitOnce();
@@ -2168,6 +2170,16 @@ export function FFTable(settings) {
         );
       }
     },
+    // init() puts the cursor on row 0 only when rows exist at init time; a
+    // fetch-filled grid (async data, server mode) still has -1 here, which
+    // made Space/Enter dead keys until the user clicked or arrowed first
+    adoptCursor() {
+      if (this.state.cursorIndex < 0 && this.rows.length > 0) {
+        this.state.cursorIndex = 0;
+        this.syncRowState();
+      }
+    },
+
     // Scroll management
     moveCursor(index, scrollBehavior = "smooth") {
       if (index < 0 || index >= this.rows.length) return;
@@ -2215,8 +2227,20 @@ export function FFTable(settings) {
           }
           break;
 
+        case "Enter":
+          // the selection demo promises "Enter selects" — honor it; grids
+          // without a selection mode no-op inside doSelect
+          if (this.state.cursorIndex >= 0) {
+            this.doSelect(this.state.cursorIndex, event);
+            event.preventDefault();
+          }
+          break;
+
         case "ArrowUp":
           this.moveCursor(Math.max(0, this.state.cursorIndex - 1));
+          if (event.shiftKey && this.table.selection) {
+            this.doSelect(this.state.cursorIndex, event); // shift = extend range
+          }
           event.preventDefault();
           break;
 
@@ -2224,6 +2248,9 @@ export function FFTable(settings) {
           this.moveCursor(
             Math.min(this.rows.length - 1, this.state.cursorIndex + 1),
           );
+          if (event.shiftKey && this.table.selection) {
+            this.doSelect(this.state.cursorIndex, event); // shift = extend range
+          }
           event.preventDefault();
           break;
 
@@ -2246,16 +2273,19 @@ export function FFTable(settings) {
           break;
 
         case "Home":
-          if (event.ctrlKey || event.metaKey) {
-            this.scrollToTop();
-            this.moveCursor(0, "auto");
-            event.preventDefault();
-          }
+          if (event.ctrlKey || event.metaKey) this.scrollToTop();
+          this.moveCursor(0, "auto");
+          event.preventDefault();
           break;
 
         case "End":
-          if (event.ctrlKey || event.metaKey) {
-            this.moveCursor(this.rows.length - 1, "auto");
+          this.moveCursor(this.rows.length - 1, "auto");
+          event.preventDefault();
+          break;
+
+        case "Escape":
+          if (this.table.selection) {
+            this.clearSelection();
             event.preventDefault();
           }
           break;
