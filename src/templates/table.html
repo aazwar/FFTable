@@ -555,74 +555,121 @@
                                     </tr>
                                 </template>
                             </template>
-                            <!-- Actual data rows -->
-                            <template x-for="(row, idx) in rows" :key="row.id || idx">
-                                <tr
-                                    x-bind:class="rowClasses(idx, row)"
-                                    :data-index="idx"
-                                    x-on:click="handleRowClick($event, idx)"
-                                    x-on:keydown="handleKeyboardShortcut"
-                                    :tabindex="state.cursorIndex === idx ? 0 : -1"
-                                    :aria-selected="table.selection ? !!state.rowState[idx]?.selected : undefined"
-                                    class="group relative transition-colors duration-150 border-b focus:outline-hidden focus:ring-2 focus:ring-ff-ring focus:ring-inset hover:bg-ff-subtle"
-                                    role="row"
-                                >
-                                    <template
-                                        x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
-                                    >
-                                        <td
-                                            x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': hasLeftPin }"
-                                            x-bind:style="pinStyle('__selection')"
-                                            class="px-3 text-sm border-b border-ff-border lg:text-base"
-                                            role="cell"
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                class="checkbox"
-                                                :aria-label="t('table.select_row')"
-                                                x-model="state.rowState[idx].selected"
-                                                x-on:change="handleCheckboxChange(idx)"
-                                                x-on:click.stop
-                                            />
-                                        </td>
-                                    </template>
-                                    <template x-for="(col, cidx) in cols">
-                                        <td
-                                            x-bind:class="{
-                                            'py-2': table.density == 'compact',
-                                            'py-4': table.density != 'compact',
-                                            'text-end': !fprop(col).class && fprop(col)?.type == 'number',
-                                            'sticky z-10 bg-white group-hover:bg-ff-subtle': pinSide(col),
-                                            ...alpining(functioning(table.cellClass)(idx, cidx, row, col), functioning(fprop(col).class)(col[row]))
-                                        }"
-                                            valign="top"
-                                            x-bind:style="pinStyle(col)"
-                                            class="max-w-xs px-3 text-sm truncate border-b border-ff-border lg:text-base"
-                                            role="cell"
-                                            :title="row[col] && (typeof row[col] === 'string' || typeof row[col] === 'number') && row[col].toString().length > 20 ? row[col] : null"
-                                        x-on:dblclick="startInlineEdit?.(idx, col, row)"
-                                        >
-                                            <template x-if="state.editingCell && state.editingCell.key === idx + ':' + col">
-                                                <div class="w-full">
-                                                    <template x-if="fprop(col)?.type === 'textarea'">
-                                                        <textarea data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, idx, col, row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, idx, col, row)"></textarea>
+                        </tbody>
+                        <!-- Data rows: one <tbody> per group (HTML allows many); a group
+                             without groupBy renders as a single identity block. Grouping is a
+                             render layer — this.rows stays flat for selection/keyboard/export. -->
+                            <template x-for="group in rowGroups" :key="group.key">
+                                <tbody>
+                                    <template x-if="table.groupBy">
+                                        <tr class="bg-ff-header/60" role="row">
+                                            <template
+                                                x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                            >
+                                                <td
+                                                    x-bind:class="{ 'sticky z-10 bg-white': hasLeftPin }"
+                                                    x-bind:style="pinStyle('__selection')"
+                                                    class="px-3 py-1.5 text-sm border-b border-ff-border"
+                                                    role="cell"
+                                                ></td>
+                                            </template>
+                                            <template x-for="col in cols" :key="col">
+                                                <td
+                                                    x-bind:class="{
+                                                        'sticky z-10 bg-white': pinSide(col),
+                                                        'font-semibold': col === table.groupBy,
+                                                        'text-end': fprop(col)?.type == 'number'
+                                                    }"
+                                                    x-bind:style="pinStyle(col)"
+                                                    class="px-3 py-1.5 text-sm border-b border-ff-border"
+                                                    role="cell"
+                                                >
+                                                    <template x-if="col === table.groupBy">
+                                                        <button type="button" class="inline-flex items-center gap-1.5 hover:text-ff-row" :aria-expanded="String(!group.collapsed)" :aria-label="t('table.toggle_group')" x-on:click="toggleGroup(group.key)">
+                                                            <svg class="size-3 transition-transform" x-bind:class="group.collapsed ? '' : 'rotate-90'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                                                            </svg>
+                                                            <span x-text="group.value"></span>
+                                                            <span class="ff-badge" x-text="group.count"></span>
+                                                        </button>
                                                     </template>
-                                                    <template x-if="fprop(col)?.type !== 'textarea'">
-                                                        <input data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-bind:type="['number', 'email', 'date'].includes(fprop(col)?.type) ? fprop(col).type : 'text'" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, idx, col, row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, idx, col, row)" />
+                                                    <template x-if="col !== table.groupBy && group.sums[col] != null">
+                                                        <div class="ff-num" x-text="valuing(table.formatter[col], group.sums[col], col, null)"></div>
                                                     </template>
-                                                </div>
+                                                </td>
                                             </template>
-                                            <template x-if="!(state.editingCell && state.editingCell.key === idx + ':' + col) && !fprop(col)?.raw">
-                                                <div x-text="valuing(table.formatter[col], row[col], col, row)"></div>
-                                            </template>
-                                            <template x-if="!(state.editingCell && state.editingCell.key === idx + ':' + col) && fprop(col)?.raw">
-                                                <div x-html="valuing(table.formatter[col], row[col], col, row)"></div>
-                                            </template>
-                                        </td>
+                                        </tr>
                                     </template>
-                                </tr>
+                                    <template x-for="r in group.rows" :key="r.row.id || r.idx">
+                                        <tr
+                                            x-bind:class="rowClasses(r.idx, r.row)"
+                                            :data-index="r.idx"
+                                            x-on:click="handleRowClick($event, r.idx)"
+                                            x-on:keydown="handleKeyboardShortcut"
+                                            :tabindex="state.cursorIndex === r.idx ? 0 : -1"
+                                            :aria-selected="table.selection ? !!state.rowState[r.idx]?.selected : undefined"
+                                            class="group relative transition-colors duration-150 border-b focus:outline-hidden focus:ring-2 focus:ring-ff-ring focus:ring-inset hover:bg-ff-subtle"
+                                            role="row"
+                                        >
+                                            <template
+                                                x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                            >
+                                                <td
+                                                    x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': hasLeftPin }"
+                                                    x-bind:style="pinStyle('__selection')"
+                                                    class="px-3 text-sm border-b border-ff-border lg:text-base"
+                                                    role="cell"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        class="checkbox"
+                                                        :aria-label="t('table.select_row')"
+                                                        x-model="state.rowState[r.idx].selected"
+                                                        x-on:change="handleCheckboxChange(r.idx)"
+                                                        x-on:click.stop
+                                                    />
+                                                </td>
+                                            </template>
+                                            <template x-for="(col, cidx) in cols">
+                                                <td
+                                                    x-bind:class="{
+                                                    'py-2': table.density == 'compact',
+                                                    'py-4': table.density != 'compact',
+                                                    'text-end': !fprop(col).class && fprop(col)?.type == 'number',
+                                                    'sticky z-10 bg-white group-hover:bg-ff-subtle': pinSide(col),
+                                                    ...alpining(functioning(table.cellClass)(r.idx, cidx, r.row, col), functioning(fprop(col).class)(col[r.row]))
+                                                }"
+                                                    valign="top"
+                                                    x-bind:style="pinStyle(col)"
+                                                    class="max-w-xs px-3 text-sm truncate border-b border-ff-border lg:text-base"
+                                                    role="cell"
+                                                    :title="r.row[col] && (typeof r.row[col] === 'string' || typeof r.row[col] === 'number') && r.row[col].toString().length > 20 ? r.row[col] : null"
+                                                x-on:dblclick="startInlineEdit?.(r.idx, col, r.row)"
+                                                >
+                                                    <template x-if="state.editingCell && state.editingCell.key === r.idx + ':' + col">
+                                                        <div class="w-full">
+                                                            <template x-if="fprop(col)?.type === 'textarea'">
+                                                                <textarea data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, r.idx, col, r.row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, r.idx, col, r.row)"></textarea>
+                                                            </template>
+                                                            <template x-if="fprop(col)?.type !== 'textarea'">
+                                                                <input data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-bind:type="['number', 'email', 'date'].includes(fprop(col)?.type) ? fprop(col).type : 'text'" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, r.idx, col, r.row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, r.idx, col, r.row)" />
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                    <template x-if="!(state.editingCell && state.editingCell.key === r.idx + ':' + col) && !fprop(col)?.raw">
+                                                        <div x-text="valuing(table.formatter[col], r.row[col], col, r.row)"></div>
+                                                    </template>
+                                                    <template x-if="!(state.editingCell && state.editingCell.key === r.idx + ':' + col) && fprop(col)?.raw">
+                                                        <div x-html="valuing(table.formatter[col], r.row[col], col, r.row)"></div>
+                                                    </template>
+                                                </td>
+                                            </template>
+                                        </tr>
+                                    </template>
+                                </tbody>
                             </template>
                             <template x-if="rows.length == 0 && !meta.loading">
+                                <tbody>
                                 <tr role="row">
                                     <td
                                         x-bind:class="{ 'py-8': table.density == 'compact', 'py-12': table.density != 'compact' }"
@@ -655,11 +702,11 @@
                                                 ></p>
                                             </div>
                                         </div>
-                                    </td>
-                                </tr>
-                            </template>
-                        </tbody>
-                        <template x-if="table.footerData">
+                                     </td>
+                                 </tr>
+                                </tbody>
+                             </template>
+                         <template x-if="table.footerData">
                             <tfoot class="sticky -bottom-1 z-10 bg-ff-header">
                                 <template x-for="row in table.footerData">
                                     <tr role="row">

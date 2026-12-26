@@ -1,6 +1,6 @@
 {
   "name": "@aazwar/fftable",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Declarative data table for Alpine.js + Tailwind CSS - server-side paging, sorting, search, filter and export. Markup-driven, no build step.",
   "license": "MIT",
   "type": "module",

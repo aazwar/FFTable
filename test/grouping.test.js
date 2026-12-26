@@ -1,0 +1,143 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { FFTable } from "../src/js/fftable.js";
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://fftable.test/",
+});
+globalThis.window = dom.window;
+globalThis.document = dom.window.document;
+globalThis.localStorage = dom.window.localStorage;
+globalThis.location = dom.window.location;
+globalThis.history = dom.window.history;
+globalThis.CustomEvent = dom.window.CustomEvent;
+dom.window.HTMLElement.prototype.scroll = () => {};
+document.body.appendChild(Object.assign(document.createElement("div"), { id: "grp" }));
+
+after(() => dom.window.close());
+
+const ROWS = [
+    { id: 1, customer: "Alpha", order: "SO-1", amount: 100 },
+    { id: 2, customer: "Beta", order: "SO-2", amount: 200 },
+    { id: 3, customer: "Alpha", order: "SO-3", amount: 300 },
+    { id: 4, customer: "Gamma", order: "SO-4", amount: 400 },
+    { id: 5, customer: "Beta", order: "SO-5", amount: 500 },
+    { id: 6, customer: "Alpha", order: "SO-6", amount: 400 },
+];
+
+function makeGrid(extra = {}) {
+    const grid = FFTable({
+        fields: [
+            { name: "customer", title: "Customer" },
+            { name: "order", title: "Order" },
+            { name: "amount", title: "Amount", type: "number" },
+        ],
+        form: { pk: "id" },
+        table: { containerId: "grp", data: ROWS, pageSize: 10, ...extra },
+    });
+    return grid;
+}
+
+test("without groupBy rowGroups is a single identity block preserving row order", async () => {
+    const grid = makeGrid();
+    grid.init();
+    await grid.fetch();
+    assert.equal(grid.rowGroups.length, 1);
+    assert.deepEqual(
+        grid.rowGroups[0].rows.map((r) => r.idx),
+        [0, 1, 2, 3, 4, 5],
+    );
+});
+
+test("groupBy collects members into first-appearance blocks with original indices", async () => {
+    const grid = makeGrid({ groupBy: "customer" });
+    grid.init();
+    await grid.fetch();
+    assert.deepEqual(
+        grid.rowGroups.map((g) => g.value),
+        ["Alpha", "Beta", "Gamma"],
+    ); // first appearance order, deduplicated
+    assert.deepEqual(
+        grid.rowGroups[0].rows.map((r) => r.idx),
+        [0, 2, 5],
+    ); // all Alpha rows live in the first block
+    assert.equal(grid.rowGroups[1].count, 2);
+});
+
+test("group sums cover purely numeric columns and skip non-numeric ones", async () => {
+    const grid = makeGrid({ groupBy: "customer" });
+    grid.init();
+    await grid.fetch();
+    const alpha = grid.rowGroups[0];
+    assert.equal(alpha.sums.amount, 800); // 100 + 300 + 400
+    assert.equal("order" in alpha.sums, false); // string column: no sum, not a fake 0
+});
+
+test("sums skip the group column itself", async () => {
+    const grid = makeGrid({ groupBy: "customer" });
+    grid.init();
+    await grid.fetch();
+    assert.equal("customer" in grid.rowGroups[0].sums, false);
+});
+
+test("toggleGroup hides members but keeps count, sums and this.rows intact", async () => {
+    const grid = makeGrid({ groupBy: "customer" });
+    grid.init();
+    await grid.fetch();
+    const before = grid.rows.length;
+    grid.toggleGroup("Alpha");
+    const alpha = grid.rowGroups.find((g) => g.key === "Alpha");
+    assert.equal(alpha.collapsed, true);
+    assert.equal(alpha.rows.length, 0); // members not rendered
+    assert.equal(alpha.count, 3); // marker still announces the real size
+    assert.equal(alpha.sums.amount, 800);
+    assert.equal(grid.rows.length, before); // flat rows untouched — selection/export safe
+});
+
+test("selection survives collapsing and expanding a group", async () => {
+    const grid = makeGrid({ groupBy: "customer", selection: "multiple", selectionCheckbox: true });
+    grid.init();
+    await grid.fetch();
+    grid.state.rowState[0].selected = true; // an Alpha row
+    grid.toggleGroup("Alpha"); // collapse
+    grid.toggleGroup("Alpha"); // expand again
+    assert.equal(grid.state.rowState[0].selected, true);
+});
+
+test("End skips rows hidden by a collapsed group", async () => {
+    const grid = makeGrid({ groupBy: "customer" });
+    grid.init();
+    await grid.fetch();
+    grid.toggleGroup("Alpha"); // idx 0, 2, 5 hidden — 5 is the last row
+    const e = { code: "End", ctrlKey: false, metaKey: false, prevented: false, preventDefault() { this.prevented = true; } };
+    grid.handleKeyboardShortcut(e);
+    assert.equal(grid.state.cursorIndex, 4); // last VISIBLE row (Beta member idx 4)
+});
+
+test("arrows skip hidden rows in both directions", async () => {
+    const grid = makeGrid({ groupBy: "customer" });
+    grid.init();
+    await grid.fetch();
+    grid.toggleGroup("Beta"); // idx 1 and 4 hidden
+    grid.state.cursorIndex = 0;
+    grid.handleKeyboardShortcut({ code: "ArrowDown", shiftKey: false, prevented: false, preventDefault() {} });
+    assert.equal(grid.state.cursorIndex, 2); // skipped idx 1
+    grid.handleKeyboardShortcut({ code: "ArrowDown", shiftKey: false, prevented: false, preventDefault() {} });
+    assert.equal(grid.state.cursorIndex, 3); // skipped idx 4
+    grid.handleKeyboardShortcut({ code: "ArrowUp", shiftKey: false, prevented: false, preventDefault() {} });
+    assert.equal(grid.state.cursorIndex, 2);
+});
+
+test("quick filter rebuilds groups from the narrowed rows", async () => {
+    const grid = makeGrid({ groupBy: "customer" });
+    grid.init();
+    await grid.fetch();
+    grid.quick = "SO-4"; // only Gamma's row matches any visible column
+    grid.applyQuickFilter();
+    await new Promise((r) => setTimeout(r, 0)); // data mode refetches
+    assert.deepEqual(
+        grid.rowGroups.map((g) => g.value),
+        ["Gamma"],
+    );
+});

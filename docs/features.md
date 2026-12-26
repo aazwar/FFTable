@@ -27,6 +27,7 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Copy selected rows to clipboard (TSV) | export menu + `actions.copySelected` override | selection-footer |
 | Keyboard navigation | arrows/PageUp/Down/Home/End move, Space/Enter select, Shift+arrows extend, Ctrl+A all, Escape clears | selection-footer |
 | Accessibility (WCAG 2.2 AA) | labels, roving tabindex, `aria-sort`/`role=grid`, named sort/resize controls, 4.5:1 contrast tokens | built-in |
+| Row grouping + per-group sums (client-side, page-local) | `table.groupBy`, `toggleGroup()`; sorting orders members inside their block | grouping |
 | Per-cell classes | `table.cellClass(idx, cidx, row, col)` | columns (`rowClass` shown) |
 | Per-row classes | `table.rowClass(idx, row)` | [selection-footer](../demo/examples/selection-footer.html) |
 | Field decoding (wire → cell) | `column.decoder` / `column.encoder` | — |

@@ -300,6 +300,7 @@ export function FFTable(settings) {
       // before deriving columns. quick must exist before loadLayout: the
       // restore writes it.
       this.quick = ""; // client-side quick filter input; never sent to the wire
+      this.collapsedGroups = new Set(); // session group collapse state (see rowGroups)
       this._fieldDefaults = this.fields.map((f) => ({ name: f.name, visible: f.visible, pin: f.pin }));
       if (this.table.stateKey) this.loadLayout();
       this.buildCols();
@@ -1200,6 +1201,66 @@ export function FFTable(settings) {
       this.syncRowState(); // Row set replaced — index-keyed selection is stale
       this.clearSelection();
       this.saveLayout();
+    },
+
+    // Grouping is a pure render layer over this.rows: selection, keyboard and
+    // export keep their index semantics untouched. Group order is
+    // first-appearance; members keep the flat (sorted) order.
+    get rowGroups() {
+      const flat = this.rows.map((row, idx) => ({ row, idx }));
+      const col = this.table.groupBy;
+      if (!col) return [{ value: null, key: "", rows: flat, count: flat.length, sums: {}, collapsed: false }];
+      const order = [];
+      const byValue = new Map();
+      this.rows.forEach((row, idx) => {
+        const key = String(row[col]);
+        if (!byValue.has(key)) {
+          byValue.set(key, { value: row[col], key, rows: [] });
+          order.push(byValue.get(key));
+        }
+        byValue.get(key).rows.push({ row, idx });
+      });
+      return order.map((group) => {
+        const collapsed = this.collapsedGroups.has(group.key);
+        return {
+          ...group,
+          count: group.rows.length,
+          sums: this.groupSums(group.rows.map((r) => r.row)),
+          collapsed,
+          rows: collapsed ? [] : group.rows,
+        };
+      });
+    },
+
+    // per-column sums over a group's members; a column that is not purely
+    // numeric gets no sum (a blank cell, not a misleading 0)
+    groupSums(members) {
+      const sums = {};
+      if (!members.length) return sums;
+      for (const col of this.cols) {
+        if (col === this.table.groupBy) continue;
+        const nums = members.map((row) => Number(row[col]));
+        if (nums.every(Number.isFinite)) sums[col] = nums.reduce((a, b) => a + b, 0);
+      }
+      return sums;
+    },
+
+    toggleGroup(key) {
+      if (this.collapsedGroups.has(key)) this.collapsedGroups.delete(key);
+      else this.collapsedGroups.add(key);
+    },
+
+    // a row inside a collapsed group is not rendered; arrows must skip it
+    isRowHidden(index) {
+      const col = this.table.groupBy;
+      if (!col) return false;
+      return this.collapsedGroups.has(String(this.rows[index]?.[col]));
+    },
+
+    stepCursor(dir) {
+      let index = this.state.cursorIndex + dir;
+      while (index >= 0 && index < this.rows.length && this.isRowHidden(index)) index += dir;
+      this.moveCursor(index);
     },
 
     doSort(event, col) {
@@ -2232,7 +2293,7 @@ export function FFTable(settings) {
           break;
 
         case "ArrowUp":
-          this.moveCursor(Math.max(0, this.state.cursorIndex - 1));
+          this.stepCursor(-1);
           if (event.shiftKey && this.table.selection) {
             this.doSelect(this.state.cursorIndex, event); // shift = extend range
           }
@@ -2240,9 +2301,7 @@ export function FFTable(settings) {
           break;
 
         case "ArrowDown":
-          this.moveCursor(
-            Math.min(this.rows.length - 1, this.state.cursorIndex + 1),
-          );
+          this.stepCursor(1);
           if (event.shiftKey && this.table.selection) {
             this.doSelect(this.state.cursorIndex, event); // shift = extend range
           }
@@ -2270,11 +2329,13 @@ export function FFTable(settings) {
         case "Home":
           if (event.ctrlKey || event.metaKey) this.scrollToTop();
           this.moveCursor(0, "auto");
+          if (this.isRowHidden(this.state.cursorIndex)) this.stepCursor(1);
           event.preventDefault();
           break;
 
         case "End":
           this.moveCursor(this.rows.length - 1, "auto");
+          if (this.isRowHidden(this.state.cursorIndex)) this.stepCursor(-1);
           event.preventDefault();
           break;
 

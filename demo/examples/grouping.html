@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Row grouping with per-group sums</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    code { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 0 0.25rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Row grouping</h1>
+    <p class="lead"><code>table.groupBy</code> collects rows into collapsible blocks with a
+      header carrying the group value, a count badge, and per-column sums of its members
+      (purely numeric columns only). Grouping is a client-side render layer: sorting still
+      orders members inside their block, and selection/keyboard/export keep working on the
+      flat rows. Groups are computed from the loaded rows — with server-side paging, a group
+      spanning two pages appears once per page with page-local sums.</p>
+
+    <div x-data="grid()">
+      <div id="grp" data-fftable></div>
+    </div>
+  </main>
+
+  <script>
+    function grid() {
+      const ORDERS = [
+        { id: 1, customer: "Alpha Corp", order: "SO-1001", qty: 5, amount: 125000 },
+        { id: 2, customer: "Beta Ltd", order: "SO-1002", qty: 2, amount: 50000 },
+        { id: 3, customer: "Alpha Corp", order: "SO-1003", qty: 8, amount: 200000 },
+        { id: 4, customer: "Gamma BV", order: "SO-1004", qty: 1, amount: 25000 },
+        { id: 5, customer: "Beta Ltd", order: "SO-1005", qty: 4, amount: 100000 },
+        { id: 6, customer: "Alpha Corp", order: "SO-1006", qty: 3, amount: 75000 },
+        { id: 7, customer: "Delta GmbH", order: "SO-1007", qty: 6, amount: 150000 },
+        { id: 8, customer: "Gamma BV", order: "SO-1008", qty: 2, amount: 50000 },
+        { id: 9, customer: "Beta Ltd", order: "SO-1009", qty: 7, amount: 175000 },
+        { id: 10, customer: "Delta GmbH", order: "SO-1010", qty: 1, amount: 25000 },
+      ];
+      return FFTable({
+        fields: [
+          { name: "customer", title: "Customer", pin: "left" },
+          { name: "order", title: "Order" },
+          { name: "qty", title: "Qty", type: "number" },
+          {
+            name: "amount", title: "Amount", type: "number",
+            formatter: (v) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v ?? 0),
+          },
+        ],
+        form: { pk: "id" },
+        table: {
+          containerId: "grp",
+          data: ORDERS,
+          pageSize: 50,
+          groupBy: "customer",
+          sorting: "multiple",
+        },
+      });
+    }
+  </script>
+</body>
+</html>

@@ -200,6 +200,8 @@ export interface TableSettings {
     columnsMenu?: boolean;
     /** Stable localStorage key for the column layout (visibility + widths). */
     stateKey?: string;
+    /** Group data rows by this column's value (client-side, page-local). */
+    groupBy?: string;
     /** Footer summary rows: name → value. */
     footerData?: Row[];
 }
@@ -310,6 +312,12 @@ export interface FFTableComponent {
     copySelected(): void;
     /** Clear the saved layout + state and restore config defaults. */
     resetState(): void;
+    /** Group blocks (markers + row refs) derived from the flat rows; empty rows when a group is collapsed. */
+    readonly rowGroups: { value: any; key: string; rows: { row: Row; idx: number }[]; count: number; sums: Record<string, number>; collapsed: boolean }[];
+    /** Session set of collapsed group keys. */
+    collapsedGroups: Set<string>;
+    /** Toggle a group's collapsed state by key. */
+    toggleGroup(key: string): void;
     /** Set a footer summary cell. */
     setFooterVal(prop: string, newValue: any): void;
     [key: string]: any;

@@ -26,7 +26,8 @@ test("toolbar and filter markup is wired to component state", () => {
 });
 
 test("grid template drives rows and columns from component state", () => {
-    assert.ok(table.includes('x-for="(row, idx) in rows"'));
+    assert.ok(table.includes('x-for="group in rowGroups"'));
+    assert.ok(table.includes('x-for="r in group.rows"'));
     assert.ok(table.includes('x-for="(col, index) in cols"'));
     assert.ok(table.includes('x-bind:id="table.containerId"'));
 });
@@ -47,15 +48,15 @@ test("tr delegates its class to the rowClasses() component method", () => {
     // Alpine stringifies arrays, so the row class binding must stay a plain
     // method call; the class logic itself is unit-tested in JS.
     const line = table.split("\n").find((l) => l.includes("rowClass"));
-    assert.equal(line.trim(), 'x-bind:class="rowClasses(idx, row)"');
+    assert.equal(line.trim(), 'x-bind:class="rowClasses(r.idx, r.row)"');
     assert.ok(!table.includes("rowClass?.("));
 });
 
 test("inline edit seam: dblclick hook + editor gated on state.editingCell", () => {
     // the td delegates to an optional startInlineEdit hook (Pro provides it;
     // core-only installs render dead markup that never matches)
-    assert.ok(table.includes('x-on:dblclick="startInlineEdit?.(idx, col, row)"'));
-    assert.ok(table.includes("state.editingCell && state.editingCell.key === idx + ':' + col"));
+    assert.ok(table.includes('x-on:dblclick="startInlineEdit?.(r.idx, col, r.row)"'));
+    assert.ok(table.includes("state.editingCell && state.editingCell.key === r.idx + ':' + col"));
     // editor inputs commit/cancel through optional hooks too
     assert.ok(table.includes("commitInlineEdit?.($event.target"));
     assert.ok(table.includes("cancelInlineEdit?.()"));
