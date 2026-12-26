@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FFTable — Server-side transactions (bulk + undo)</title>
+    <script src="../../dist/fftable.min.js"></script>
+    <script defer src="../../dist/vendor/alpine.min.js"></script>
+    <link rel="stylesheet" href="../../dist/fftable.css" />
+    <script>
+        // Stub server for the wire grid below. It proves the §4.3 contract:
+        // staged ops only land when Commit succeeds, and one invalid op rejects
+        // the WHOLE transaction (atomicity) — nothing reaches the dataset.
+        (function () {
+            window.csrfToken = "stub-token"; // the transport refuses to post without it
+            const ROWS = [
+                { id: 1, customer: "Alpha Corp", qty: 5 },
+                { id: 2, customer: "Beta Ltd", qty: 2 },
+                { id: 3, customer: "Gamma BV", qty: 8 },
+                { id: 4, customer: "Delta GmbH", qty: 3 },
+            ];
+            let nextId = 5;
+            window.__txRows = ROWS; // inspect after commit
+            const realFetch = window.fetch.bind(window);
+            window.fetch = async (url, config) => {
+                const u = String(url);
+                if (!u.includes("/api/tx")) return realFetch(url, config);
+                await new Promise((r) => setTimeout(r, 250)); // server latency
+                const body = config && config.body ? JSON.parse(config.body) : {};
+                const json = (data) => new Response(JSON.stringify({ success: true, data }), { headers: { "Content-Type": "application/json" } });
+                const fail = (message, errors) => new Response(JSON.stringify({ success: false, message, data: errors }), { headers: { "Content-Type": "application/json" } });
+                if (body.oper === "bulk") {
+                    // atomicity: validate every op first; one bad op rejects all
+                    for (let i = 0; i < body.ops.length; i++) {
+                        const op = body.ops[i];
+                        if (op.oper !== "del" && !(Number(op.data.qty) >= 1)) {
+                            return fail("The whole transaction was rejected — nothing was saved.", { [String(i)]: { qty: "must be at least 1" } });
+                        }
+                        if (op.oper !== "del" && /fail/i.test(String(op.data.customer))) {
+                            return fail("The whole transaction was rejected — nothing was saved.", { [String(i)]: { customer: "a name containing FAIL is rejected by this demo" } });
+                        }
+                    }
+                    for (const op of body.ops) {
+                        if (op.oper === "add") ROWS.push({ ...op.data, id: nextId++ });
+                        if (op.oper === "edit") {
+                            const row = ROWS.find((r) => String(r.id) === String(op.data.id));
+                            if (row) Object.assign(row, op.data);
+                        }
+                        if (op.oper === "del") {
+                            const i = ROWS.findIndex((r) => String(r.id) === String(op.data.id));
+                            if (i >= 0) ROWS.splice(i, 1);
+                        }
+                    }
+                    return json({ results: [] });
+                }
+                return json({ subset: ROWS.slice(), total: ROWS.length });
+            };
+        })();
+    </script>
+</head>
+<body class="bg-neutral-50 p-6 min-h-screen">
+    <main class="max-w-4xl mx-auto">
+        <h1 class="text-xl font-bold text-neutral-800 mb-2">Server-side transactions (bulk + undo)</h1>
+        <p class="text-sm text-neutral-600 mb-4 leading-relaxed">
+            With <code class="bg-neutral-200 rounded px-1">table.transactional</code>, add/edit/del only stage
+            locally (<code class="bg-neutral-200 rounded px-1">protocol §4.3</code>) — the bar under the grid counts
+            staged changes and offers Undo (per op), Discard, and Commit, which posts every op to
+            <code class="bg-neutral-200 rounded px-1">form.url</code> as one atomic bulk transaction. This page ships a
+            stub server: it applies ops only on successful commit, and a staged op whose customer contains
+            <code class="bg-neutral-200 rounded px-1">FAIL</code> (or qty &lt; 1) rejects the <em>whole</em>
+            transaction with per-op errors — proving atomicity. Sorting, paging and searching refetch without losing
+            staged changes.
+        </p>
+        <div x-data="grid()">
+            <div id="txdemo" data-fftable></div>
+        </div>
+    </main>
+    <script>
+        function grid() {
+            return FFTable({
+                table: {
+                    containerId: "txdemo",
+                    url: "/api/tx",
+                    columns: ["id", "customer", "qty"],
+                    transactional: true,
+                },
+                fields: [
+                    { name: "id", title: "ID" },
+                    { name: "customer", title: "Customer" },
+                    { name: "qty", title: "Qty", type: "number" },
+                ],
+                form: { pk: "id", url: "/api/tx" },
+            });
+        }
+    </script>
+</body>
+</html>

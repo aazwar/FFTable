@@ -200,6 +200,8 @@ export interface TableSettings {
     columnsMenu?: boolean;
     /** Stable localStorage key for the column layout (visibility + widths). */
     stateKey?: string;
+    /** Wire grids: stage add/edit/del locally and commit them as one atomic bulk post (protocol §4.3). Ignored on local grids. */
+    transactional?: boolean;
     /** Group data rows by this column's value (client-side, page-local). */
     groupBy?: string;
     /** Render rows as a tree linked by this column (parent value = the `form.pk` of the parent row). Wire-mode first expansion fetches children with a `=` filter on this column — no protocol change. Wins over `groupBy`. */
@@ -336,6 +338,16 @@ export interface FFTableComponent {
     facetValues(name: string): { value: string; count: number }[];
     /** Replace a facet's checked values (empty array clears it). */
     setFacet(name: string, values: string[]): void;
+    /** Staged transactions awaiting commitChanges() (see table.transactional). */
+    readonly pendingOps: { oper: "add" | "edit" | "del"; pk: Record<string, unknown>; data: Row; before?: Row | null }[];
+    /** Record one app-owned op (e.g. a Pro inline-edit hook) without touching the wire. */
+    stageOp(op: { oper: "add" | "edit" | "del"; pk: Record<string, unknown>; data: Row; before?: Row }): void;
+    /** Pop the newest staged op and revert its on-screen effect. */
+    undoChange(): void;
+    /** POST every staged op as one atomic §4.3 bulk transaction, then refetch. */
+    commitChanges(): Promise<void>;
+    /** Drop every staged op and refetch server truth. */
+    discardChanges(): void;
     /** Toggle one value in a facet and re-apply. */
     toggleFacet(name: string, value: string): void;
     /** Set a footer summary cell. */

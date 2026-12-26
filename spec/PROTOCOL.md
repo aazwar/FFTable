@@ -191,6 +191,45 @@ both render.
 `del`; on `add`/`edit` the client refreshes the grid, so `data` is a display
 convenience, not the source of truth.
 
+### 4.3 Bulk transactions (v2, opt-in)
+
+A grid running with `transactional: true` stages add/edit/del locally and
+commits them as one atomic post — the server must wrap every `op` in a single
+database transaction: **all ops land or none do**. Same endpoint, same field
+encoding, same CSRF conventions as §4:
+
+```jsonc
+// POST <form.url>
+{
+  "oper": "bulk",
+  "ops": [
+    { "oper": "edit", "data": { "id": 5, "qty": 8 } },   // §4 shapes, per op —
+    { "oper": "add",  "data": { "name": "Citra" } },     // "edit"/"del" carry the
+    { "oper": "del",  "data": { "id": 7 } }              // PK columns inside data
+  ],
+  "csrf": "<token>"
+}
+```
+
+Success: `{ "success": true, "data": { "results": [ ...optional per-op echoes ] } }`
+— the client refetches the grid after a successful commit, so `results` is a
+display convenience, never the source of truth.
+
+Failure is all-or-nothing; per-op validation errors reuse the §4.1 envelope
+with `data` keyed by op index:
+
+```jsonc
+// 200 OK
+{
+  "success": false,
+  "message": "The given data was invalid.",
+  "data": { "2": { "qty": "must be at least 1" } }   // op index → field → message
+}
+```
+
+Servers that predate v2 reject the unknown `oper` (§7) — clients only send
+`bulk` when the page opted in, and surface that error to the user.
+
 ## 5. File upload and download (Pro)
 
 - Upload: `multipart/form-data` POST to the app-configured `uploadUrl` with

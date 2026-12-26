@@ -76,6 +76,7 @@ export function FFTable(settings) {
       observers: new Set(),
       eventListeners: new Map(),
       cursorIndex: -1, // Track cursor position separately from selection
+      pendingOps: [], // staged {oper, pk, data, before, row, index} transactions (see commitChanges)
       reqSeq: 0, // id of the newest dispatched request; older responses are discarded
     },
     params: {
@@ -156,6 +157,7 @@ export function FFTable(settings) {
       resizable: true, // drag the column edge to resize; double-click resets
       columnsMenu: false, // toolbar menu to show/hide columns
       stateKey: "", // stable localStorage key for the column layout
+      transactional: false, // wire grids: stage add/edit/del locally (protocol §4.3 bulk), commit or discard as one transaction
     },
 
     // built-in formatter
@@ -307,6 +309,9 @@ export function FFTable(settings) {
       this.facets = {}; // wire-mode facet state: field name → checked values (local mode lives in params.filter as IN entries)
       if (this.table.parentKey && this.table.groupBy) {
         console.warn("FFTable: parentKey wins — groupBy is ignored in tree mode");
+      }
+      if (this.table.transactional && this.table.data) {
+        console.warn("FFTable: transactional is wire-only — ignored on local grids");
       }
       this._fieldDefaults = this.fields.map((f) => ({ name: f.name, visible: f.visible, pin: f.pin }));
       if (this.table.stateKey) this.loadLayout();
@@ -517,7 +522,7 @@ export function FFTable(settings) {
           if (this.table.progressiveLoad) {
             // For progressive loading, append new data
             if (this.params.pos === 0) {
-              this.rows = response.subset || [];
+              this.rows = this.mergePending(rows);
               this.state.total = response.total || 0;
               this.state.count = Math.ceil(this.state.total / this.params.size);
               this.clearSelection(); // Row set replaced — index-keyed selection is stale
@@ -528,6 +533,7 @@ export function FFTable(settings) {
           } else {
             // Normal pagination behavior
             this._rawRows = rows; // unfiltered page: the quick filter reapplies without a refetch
+      rows = this.mergePending(rows);
       this.rows = quickMatch(this.applyFacets(rows), this.quick, this.cols);
       this.syncRowState(); // Sync row state after updating rows
       this.clearSelection(); // Row set replaced — index-keyed selection is stale
@@ -2119,6 +2125,12 @@ export function FFTable(settings) {
           };
         }
 
+        // Transactional grids stage the op locally (protocol §4.2): the row
+        // updates on screen now, the wire post waits for commitChanges().
+        if (this.table.transactional && !this.table.data) {
+          this.stageFormOp(requestData);
+          return;
+        }
         const response = await fetchData(
           this.form.url,
           requestData,
@@ -2282,6 +2294,177 @@ export function FFTable(settings) {
         popupError(err?.message || err);
       }
     },
+    // ---- Transactions (protocol §4.2): stage add/edit/del, commit as one
+    // atomic bulk post. Wire-only; local grids already commit by definition.
+
+    /** Row identity: every configured PK column must match (string-equal). */
+    pkMatches(row, pk) {
+      return Object.entries(pk ?? {}).every(
+        ([k, v]) => String(row?.[k]) === String(v),
+      );
+    },
+
+    /**
+     * Re-apply uncommitted ops to freshly fetched rows. The server does not
+     * know about staged ops yet, so any refetch (sort/page/filter/search)
+     * must not wipe them off the screen.
+     * @param {any[]} rows
+     */
+    mergePending(rows) {
+      const ops = this.state.pendingOps ?? [];
+      if (!ops.length) return rows;
+      let out = rows.filter(
+        (r) => !ops.some((o) => o.oper === "del" && this.pkMatches(r, o.pk)),
+      );
+      for (const op of ops) {
+        if (op.oper === "edit") {
+          const row = out.find((r) => this.pkMatches(r, op.pk));
+          if (row) Object.assign(row, op.data);
+        } else if (op.oper === "add") {
+          // staged adds never come back from the server; append once per fetch
+          if (!out.includes(op.row)) out.push({ ...op.row, ...op.data });
+        }
+      }
+      return out;
+    },
+
+    /**
+     * Apply one staged op to the local rows and remember how to undo it.
+     * `before`/`row`/`index` capture exactly what the post-success branch
+     * of validate() mutates, so staging looks identical on screen.
+     * @param {{ oper: string, data: any }} requestData - the §4 payload validate() built
+     */
+    stageFormOp(requestData) {
+      const oper = requestData.oper;
+      const data = requestData.data ?? {};
+      if (oper === "add") {
+        const row = { ...data };
+        this.rows.unshift(row);
+        this.state.rowState.unshift({ selected: false });
+        this.state.total++;
+        this.syncPaging();
+        this.state.pendingOps.push({
+          oper,
+          pk: { __temp: this.state.reqSeq++ },
+          data,
+          before: null,
+          row,
+        });
+        if (this.form.continousInsert) {
+          this.addForm();
+          return; // don't close form
+        }
+        this.closeForm();
+        return;
+      }
+      const idx = this.selection[0];
+      if (idx == null || !this.rows[idx]) return;
+      const pk = {};
+      (this.form.pk ?? []).forEach((k) => (pk[k] = this.rows[idx][k]));
+      if (oper === "edit") {
+        const before = { ...this.rows[idx] };
+        Object.assign(this.rows[idx], data);
+        this.data = { ...this.rows[idx] };
+        this.state.pendingOps.push({ oper, pk, data, before, row: this.rows[idx] });
+        this.closeForm();
+      } else if (oper === "del") {
+        const before = { ...this.rows[idx] };
+        this.rows.splice(idx, 1);
+        this.state.rowState.splice(idx, 1);
+        this.state.total--;
+        this.syncPaging();
+        this.data = this.selection.length ? { ...this.rows[this.selection[0]] } : {};
+        this.state.pendingOps.push({ oper, pk, data: { ...pk }, before, index: idx });
+      }
+    },
+
+    /**
+     * Stage one op from an app-owned editor (e.g. a Pro inline-edit hook).
+     * The caller owns the on-screen mutation; this only records the op for
+     * commitChanges()/undoChange(). Same shape commitChanges() posts.
+     * @param {{ oper: "add" | "edit" | "del", pk: object, data: object, before?: object }} op
+     */
+    stageOp(op) {
+      if (!op || !["add", "edit", "del"].includes(op.oper)) return;
+      this.state.pendingOps.push({ ...op, row: op.row ?? null });
+    },
+
+    /** Pop the newest staged op and revert its on-screen effect. */
+    undoChange() {
+      const op = this.state.pendingOps.pop();
+      if (!op) return;
+      if (op.oper === "add") {
+        const i = this.rows.indexOf(op.row);
+        if (i >= 0) {
+          this.rows.splice(i, 1);
+          this.state.rowState.splice(i, 1);
+          this.state.total--;
+          this.syncPaging();
+        }
+      } else if (op.oper === "edit") {
+        const row =
+          this.rows.find((r) => this.pkMatches(r, op.pk)) ?? op.row;
+        if (row && op.before) Object.assign(row, op.before);
+      } else if (op.oper === "del" && op.before) {
+        const i = Math.min(op.index ?? this.rows.length, this.rows.length);
+        this.rows.splice(i, 0, op.before);
+        this.state.rowState.splice(i, 0, { selected: false });
+        this.state.total++;
+        this.syncPaging();
+      }
+    },
+
+    /**
+     * POST all staged ops as one §4.3 bulk transaction. On success the pending
+     * list clears before the refresh fetch, so the refetch shows committed
+     * server truth. On failure the ops stay staged and the first failing op's
+     * field errors land in this.errors (same contract as the form post).
+     */
+    async commitChanges() {
+      const ops = this.state.pendingOps;
+      if (this.meta.saving || !ops.length) return;
+      this.meta.saving = true;
+      try {
+        await fetchData(
+          this.form.url,
+          {
+            oper: "bulk",
+            ops: ops.map(({ oper, pk, data }) => ({
+              oper,
+              data: oper === "del" ? { ...pk } : { ...data },
+            })),
+            csrf: this.form?.csrf,
+          },
+          true,
+          this.form?.csrf,
+        );
+        this.state.pendingOps = []; // the refresh below must show committed truth
+        await this.fetch();
+      } catch (err) {
+        const errorObj =
+          typeof err === "object" && err !== null
+            ? err
+            : { message: err, errors: null };
+        // per-op errors arrive keyed by op index ({"2": {qty: "min 1"}})
+        const first = Object.values(errorObj.errors ?? {}).find(
+          (e) => e && typeof e === "object",
+        );
+        this.errors = first ? { ...first } : {};
+        const shownInline = Object.keys(this.errors).some((name) =>
+          (this.form.fields ?? this.fields).some((field) => field.name === name),
+        );
+        if (!shownInline) popupError(errorObj.message || errorObj);
+      } finally {
+        this.meta.saving = false;
+      }
+    },
+
+    /** Drop every staged op and refetch server truth. */
+    discardChanges() {
+      this.state.pendingOps = [];
+      this.fetch();
+    },
+
     UploadCallback(data, section) {
       this.data[section] = data;
       // Immediate save data if edit mode, as it's likely have valid data, thus pass validation
