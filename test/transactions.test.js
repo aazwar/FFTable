@@ -229,6 +229,47 @@ test("failed bulk keeps ops staged and maps per-index errors", async () => {
     assert.deepEqual(serverOps, []);
 });
 
+test("editing or deleting a staged add folds into the add op", async () => {
+    stubWire();
+    const grid = makeGrid();
+    await grid.fetch();
+    // stage an add
+    grid.data = { id: "", name: "Delta", qty: 4 };
+    grid.state.rowState.forEach((r) => (r.selected = false));
+    grid.form.oper = "add";
+    await grid.validate();
+    // edit the staged row: must fold into the add, not fork an edit op
+    grid.state.rowState[0].selected = true;
+    grid.data = { ...grid.rows[0], qty: 99 };
+    grid.form.oper = "edit";
+    await grid.validate();
+    assert.equal(grid.state.pendingOps.length, 1);
+    assert.equal(grid.state.pendingOps[0].oper, "add");
+    assert.equal(grid.state.pendingOps[0].data.qty, 99);
+    // delete the staged row: must unstage the add entirely
+    grid.form.oper = "del";
+    await grid.validate();
+    assert.equal(grid.state.pendingOps.length, 0);
+    assert.equal(grid.rows.length, 3);
+    await grid.commitChanges();
+    assert.deepEqual(serverOps, []); // nothing to commit — the add was cancelled
+});
+
+test("quick filter keeps staged ops on screen", async () => {
+    stubWire();
+    const grid = makeGrid();
+    await grid.fetch();
+    grid.state.rowState[1].selected = true;
+    grid.data = { ...grid.rows[1], qty: 20 };
+    grid.form.oper = "edit";
+    await grid.validate();
+    grid.quick = "Beta";
+    grid.applyQuickFilter(); // the wire branch rebuilds from _rawRows
+    assert.equal(grid.state.pendingOps.length, 1);
+    assert.equal(grid.rows.length, 1);
+    assert.equal(grid.rows[0].qty, 20); // staged edit visible after filtering
+});
+
 test("discardChanges drops staged ops and refetches", async () => {
     stubWire();
     const grid = makeGrid();

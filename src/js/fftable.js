@@ -527,7 +527,7 @@ export function FFTable(settings) {
               this.state.count = Math.ceil(this.state.total / this.params.size);
               this.clearSelection(); // Row set replaced — index-keyed selection is stale
             } else {
-              this.rows.push(...rows);
+              this.rows.push(...this.mergePending(rows));
             }
             this.syncRowState(); // Sync row state after updating rows
           } else {
@@ -1246,7 +1246,7 @@ export function FFTable(settings) {
         this.fetch();
         return;
       }
-      this.rows = quickMatch(this.applyFacets(this._rawRows ?? []), this.quick, this.cols);
+      this.rows = quickMatch(this.applyFacets(this.mergePending(this._rawRows ?? [])), this.quick, this.cols);
       this.syncRowState(); // Row set replaced — index-keyed selection is stale
       this.clearSelection();
       this.saveLayout();
@@ -1448,7 +1448,7 @@ export function FFTable(settings) {
         };
         const response = await fetchData(this.table.url, payload);
         const rows = decodeRows(response?.subset || [], this.fields);
-        this.rows.push(...rows);
+        this.rows.push(...this.mergePending(rows));
         this.childrenLoaded.add(String(id));
         this.expandedNodes.add(String(id));
         this.syncRowState();
@@ -2125,7 +2125,7 @@ export function FFTable(settings) {
           };
         }
 
-        // Transactional grids stage the op locally (protocol §4.2): the row
+        // Transactional grids stage the op locally (protocol §4.3): the row
         // updates on screen now, the wire post waits for commitChanges().
         if (this.table.transactional && !this.table.data) {
           this.stageFormOp(requestData);
@@ -2294,7 +2294,7 @@ export function FFTable(settings) {
         popupError(err?.message || err);
       }
     },
-    // ---- Transactions (protocol §4.2): stage add/edit/del, commit as one
+    // ---- Transactions (protocol §4.3): stage add/edit/del, commit as one
     // atomic bulk post. Wire-only; local grids already commit by definition.
 
     /** Row identity: every configured PK column must match (string-equal). */
@@ -2359,8 +2359,32 @@ export function FFTable(settings) {
       }
       const idx = this.selection[0];
       if (idx == null || !this.rows[idx]) return;
+      // A staged add's PK is server-assigned only at commit; editing or
+      // deleting such a row must fold into the staged add, not fork a second
+      // op the server cannot match (empty PK).
+      const stagedAdd = this.state.pendingOps.find(
+        (o) => o.oper === "add" && (o.row === this.rows[idx] || this.pkMatches(this.rows[idx], o.pk)),
+      );
+      if (oper === "del" && stagedAdd) {
+        const i = this.rows.indexOf(stagedAdd.row);
+        if (i >= 0) {
+          this.rows.splice(i, 1);
+          this.state.rowState.splice(i, 1);
+          this.state.total--;
+          this.syncPaging();
+        }
+        this.state.pendingOps.splice(this.state.pendingOps.indexOf(stagedAdd), 1);
+        this.data = {};
+        return;
+      }
       const pk = {};
       (this.form.pk ?? []).forEach((k) => (pk[k] = this.rows[idx][k]));
+      if (oper === "edit" && stagedAdd) {
+        Object.assign(stagedAdd.data, data); // the add posts the newest values
+        this.data = { ...this.rows[idx] };
+        this.closeForm();
+        return;
+      }
       if (oper === "edit") {
         const before = { ...this.rows[idx] };
         Object.assign(this.rows[idx], data);
