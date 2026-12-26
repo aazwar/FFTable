@@ -1076,7 +1076,7 @@ export function FFTable(settings) {
           up();
           return;
         }
-        this.colWidths[col] = Math.max(40, startWidth + dir * (e.clientX - startX));
+        this.colWidths[col] = Math.min(800, Math.max(40, startWidth + dir * (e.clientX - startX)));
       };
       const up = () => {
         window.removeEventListener("mousemove", move);
@@ -1162,9 +1162,9 @@ export function FFTable(settings) {
       if (!step) return;
       event.preventDefault();
       if (this.colWidths[col] == null) this.captureWidths();
-      this.colWidths[col] = Math.max(
-        40,
-        (this.colWidths[col] ?? 0) + step * (isRtl(this.locale) ? -1 : 1),
+      this.colWidths[col] = Math.min(
+        800,
+        Math.max(40, (this.colWidths[col] ?? 0) + step * (isRtl(this.locale) ? -1 : 1)),
       );
       this.saveLayout();
     },

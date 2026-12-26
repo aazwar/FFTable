@@ -363,6 +363,8 @@ var messages = {
       loading: "Loading",
       load_more: "Load more",
       columns: "Columns",
+      select_row: "Select row",
+      select_all: "Select all rows",
       show_all: "Show all",
       pin: "Pin",
       no_data: "No data available",
@@ -442,6 +444,8 @@ var messages = {
       loading: "Memuat",
       load_more: "Muat lagi",
       columns: "Kolom",
+      select_row: "Pilih baris",
+      select_all: "Pilih semua baris",
       show_all: "Tampilkan semua",
       pin: "Sematkan",
       no_data: "Tidak ada data yang tersedia",
@@ -520,6 +524,8 @@ var messages = {
       loading: "\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u062D\u0645\u064A\u0644",
       load_more: "\u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u0632\u064A\u062F",
       columns: "\u0627\u0644\u0623\u0639\u0645\u062F\u0629",
+      select_row: "\u062A\u062D\u062F\u064A\u062F \u0627\u0644\u0635\u0641",
+      select_all: "\u062A\u062D\u062F\u064A\u062F \u0643\u0644 \u0627\u0644\u0635\u0641\u0648\u0641",
       show_all: "\u0625\u0638\u0647\u0627\u0631 \u0627\u0644\u0643\u0644",
       pin: "\u062A\u062B\u0628\u064A\u062A",
       no_data: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A",
@@ -598,6 +604,8 @@ var messages = {
       loading: "\u8AAD\u307F\u8FBC\u307F\u4E2D",
       load_more: "\u3055\u3089\u306B\u8AAD\u307F\u8FBC\u3080",
       columns: "\u5217",
+      select_row: "\u884C\u3092\u9078\u629E",
+      select_all: "\u3059\u3079\u3066\u306E\u884C\u3092\u9078\u629E",
       show_all: "\u3059\u3079\u3066\u8868\u793A",
       pin: "\u56FA\u5B9A",
       no_data: "\u30C7\u30FC\u30BF\u304C\u3042\u308A\u307E\u305B\u3093",
@@ -1979,7 +1987,7 @@ function FFTable(settings) {
           up();
           return;
         }
-        this.colWidths[col] = Math.max(40, startWidth + dir * (e.clientX - startX));
+        this.colWidths[col] = Math.min(800, Math.max(40, startWidth + dir * (e.clientX - startX)));
       };
       const up = () => {
         window.removeEventListener("mousemove", move);
@@ -2052,9 +2060,9 @@ function FFTable(settings) {
       if (!step) return;
       event.preventDefault();
       if (this.colWidths[col] == null) this.captureWidths();
-      this.colWidths[col] = Math.max(
-        40,
-        (this.colWidths[col] ?? 0) + step * (isRtl(this.locale) ? -1 : 1)
+      this.colWidths[col] = Math.min(
+        800,
+        Math.max(40, (this.colWidths[col] ?? 0) + step * (isRtl(this.locale) ? -1 : 1))
       );
       this.saveLayout();
     },

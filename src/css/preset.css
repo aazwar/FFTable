@@ -21,10 +21,10 @@
     --color-ff-accent: var(--color-blue-600);
     --color-ff-accent-soft: var(--color-blue-50);
     /* destructive indicator (empty-state icon) */
-    --color-ff-danger: var(--color-red-500);
-    --color-ff-ok: var(--color-emerald-600);
+    --color-ff-danger: var(--color-red-600);
+    --color-ff-ok: var(--color-emerald-700);
     --color-ff-ok-soft: var(--color-emerald-100);
-    --color-ff-warn: var(--color-amber-600);
+    --color-ff-warn: var(--color-amber-700);
     --color-ff-warn-soft: var(--color-amber-100);
 }
 

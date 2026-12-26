@@ -412,7 +412,8 @@
                 >
                     <table
                         class="w-full min-w-full border-separate overscroll-none border-spacing-0 text-ff-row"
-                        role="table"
+                        role="grid"
+                        :aria-rowcount="state.total"
                         x-bind:class="Object.keys(colWidths).length ? 'table-fixed' : ''"
                     >
                         <colgroup>
@@ -439,6 +440,7 @@
                                         >
                                             <input
                                                 type="checkbox"
+                                                :aria-label="t('table.select_all')"
                                                 x-on:click.stop="toggleSelect()"
                                                 :checked="selection.length > 0"
                                                 :indeterminate="selection.length > 0 && selection.length < rows.length"
@@ -465,6 +467,7 @@
                                                 >
                                                     <button
                                                         class="w-3 h-3 ms-1 print:hidden focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
+                                                        :aria-label="titles[index] ?? col"
                                                         x-html="getSortIcon(col)"
                                                         x-on:click="doSort($event, col)"
                                                     ></button>
@@ -476,8 +479,12 @@
                                                 x-on:dblclick="resetColumnWidth(col)"
                                                 x-on:keydown="resizeColumnByKey($event, col)"
                                                 tabindex="0"
-                                                role="separator"
+                                                role="slider"
                                                 aria-orientation="vertical"
+                                                :aria-label="titles[index] ?? col"
+                                                aria-valuemin="40"
+                                                aria-valuemax="800"
+                                                :aria-valuenow="colWidths[col] != null ? Math.round(colWidths[col]) : Math.round($el.closest('th')?.offsetWidth ?? 40)"
                                                 class="absolute inset-y-0 end-0 w-1.5 cursor-col-resize hover:bg-ff-ring/30 print:hidden"
                                             ></div>
                                         </th>
@@ -555,7 +562,8 @@
                                     :data-index="idx"
                                     x-on:click="handleRowClick($event, idx)"
                                     x-on:keydown="handleKeyboardShortcut"
-                                    tabindex="0"
+                                    :tabindex="state.cursorIndex === idx ? 0 : -1"
+                                    :aria-selected="table.selection ? !!state.rowState[idx]?.selected : undefined"
                                     class="group relative transition-colors duration-150 border-b focus:outline-hidden focus:ring-2 focus:ring-ff-ring focus:ring-inset hover:bg-ff-subtle"
                                     role="row"
                                 >
@@ -571,6 +579,7 @@
                                             <input
                                                 type="checkbox"
                                                 class="checkbox"
+                                                :aria-label="t('table.select_row')"
                                                 x-model="state.rowState[idx].selected"
                                                 x-on:change="handleCheckboxChange(idx)"
                                                 x-on:click.stop
@@ -779,6 +788,7 @@
         <div
             x-show="!table.progressiveLoad && table.paging !== false"
             class="flex items-center justify-between"
+            role="group"
             aria-label="Table navigation"
         >
             <ul
