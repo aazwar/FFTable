@@ -271,6 +271,7 @@ export function FFTable(settings) {
             name: f.name,
             op: f.filter?.op || "LIKE",
             value: "",
+            facet: !!f.filter.facet, // checkbox facet of distinct loaded values
           });
         }
 
@@ -303,6 +304,7 @@ export function FFTable(settings) {
       this.collapsedGroups = new Set(); // session group collapse state (see rowGroups)
       this.expandedNodes = new Set(); // session tree expand state (see rowGroups)
       this.childrenLoaded = new Set(); // node ids whose children arrived from the wire
+      this.facets = {}; // wire-mode facet state: field name → checked values (local mode lives in params.filter as IN entries)
       if (this.table.parentKey && this.table.groupBy) {
         console.warn("FFTable: parentKey wins — groupBy is ignored in tree mode");
       }
@@ -526,9 +528,9 @@ export function FFTable(settings) {
           } else {
             // Normal pagination behavior
             this._rawRows = rows; // unfiltered page: the quick filter reapplies without a refetch
-            this.rows = quickMatch(rows, this.quick, this.cols);
-            this.syncRowState(); // Sync row state after updating rows
-            this.clearSelection(); // Row set replaced — index-keyed selection is stale
+      this.rows = quickMatch(this.applyFacets(rows), this.quick, this.cols);
+      this.syncRowState(); // Sync row state after updating rows
+      this.clearSelection(); // Row set replaced — index-keyed selection is stale
             const { total, count, pos } = pageFromResponse(
               response,
               this.params.size,
@@ -989,6 +991,18 @@ export function FFTable(settings) {
           if (target) {
             target.value = String(entry.value ?? "");
             target.value2 = String(entry.value2 ?? "");
+            // a facet entry is a pipe-joined IN list; restore the op that makes
+            // localMatch treat it as one
+            if (target.facet && target.value !== "") target.op = "IN";
+          }
+        }
+        // wire-mode facets probe
+        if (st.facets && typeof st.facets === "object" && !Array.isArray(st.facets)) {
+          const facetNames = new Set(this.params.filter.filter((e) => e.facet).map((e) => e.name));
+          for (const [name, values] of Object.entries(st.facets)) {
+            if (facetNames.has(name) && Array.isArray(values) && values.every((v) => typeof v === "string")) {
+              this.facets[name] = values;
+            }
           }
         }
       } catch {
@@ -1017,6 +1031,11 @@ export function FFTable(settings) {
             value: String(value ?? ""),
             value2: String(value2 ?? ""),
           })),
+        facets: this.table.data
+          ? undefined // local mode persists through its IN filter entries
+          : Object.keys(this.facets ?? {}).length
+            ? { ...this.facets }
+            : undefined,
       };
       try {
         localStorage.setItem(
@@ -1201,6 +1220,7 @@ export function FFTable(settings) {
         e.value = "";
         e.value2 = "";
       });
+      this.facets = {}; // wire-mode facet state; the fetch below re-applies (now empty) filters
       this.goFirstPage();
     },
 
@@ -1218,10 +1238,76 @@ export function FFTable(settings) {
         this.fetch();
         return;
       }
-      this.rows = quickMatch(this._rawRows ?? [], this.quick, this.cols);
+      this.rows = quickMatch(this.applyFacets(this._rawRows ?? []), this.quick, this.cols);
       this.syncRowState(); // Row set replaced — index-keyed selection is stale
       this.clearSelection();
       this.saveLayout();
+    },
+
+    // ---- Set filter (facet checkboxes in the filter panel) ---------------
+    // One feature, two honest modes: local grids filter the full dataset
+    // through a params.filter IN entry (localMatch already implements IN);
+    // wire grids narrow the loaded page client-side because protocol v1 has
+    // no IN operator — the entry never goes out.
+
+    // the currently checked values for one facet column, regardless of mode
+    facetState(name) {
+      if (this.table.data) {
+        const entry = this.params.filter.find((e) => e.name === name);
+        return entry ? String(entry.value || "").split("|").filter(Boolean) : [];
+      }
+      return this.facets[name] ?? [];
+    },
+
+    // distinct values with self-excluding counts: how many loaded rows each
+    // value would gain if checked, given everything else already filtering
+    facetValues(name) {
+      let universe;
+      if (this.table.data) {
+        const params = { ...this.params, filter: this.params.filter.filter((e) => !(e.facet && e.name === name)) };
+        universe = localMatch(this.table.data, params, this.fields);
+      } else {
+        const entries = Object.entries(this.facets)
+          .filter(([k]) => k !== name)
+          .map(([k, v]) => ({ name: k, op: "IN", value: v.join("|") }));
+        universe = quickMatch(localMatch(this._rawRows ?? [], { filter: entries }, this.fields), this.quick, this.cols);
+      }
+      const counts = new Map();
+      universe.forEach((r) => {
+        const key = String(r[name] ?? "");
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      });
+      return [...counts.entries()]
+        .map(([value, count]) => ({ value, count }))
+        .sort((a, b) => a.value.localeCompare(b.value));
+    },
+
+    facetActiveCount() {
+      return Object.values(this.facets ?? {}).filter((v) => v.length > 0).length;
+    },
+
+    setFacet(name, values) {
+      if (this.table.data) {
+        const entry = this.params.filter.find((e) => e.name === name);
+        if (!entry) return;
+        entry.op = "IN"; // facet columns always match through IN; field op is ignored
+        entry.value = values.join("|"); // empty string = inactive, per protocol 2.1
+      } else if (values.length) {
+        this.facets[name] = values;
+      } else {
+        delete this.facets[name];
+      }
+      this.saveLayout();
+    },
+
+    toggleFacet(name, value) {
+      const current = this.facetState(name);
+      const next = current.includes(String(value))
+        ? current.filter((v) => v !== String(value))
+        : [...current, String(value)];
+      this.setFacet(name, next);
+      if (this.table.data) this.goFirstPage();
+      else this.applyQuickFilter(); // page-local: re-apply without a round trip
     },
 
     // Grouping is a pure render layer over this.rows: selection, keyboard and
@@ -2362,6 +2448,18 @@ export function FFTable(settings) {
         );
       }
     },
+    // wire pipeline step: narrow the loaded page by the checked facet values
+    // (local grids do this inside localMatch via the IN filter entry)
+    applyFacets(rows) {
+      const entries = Object.entries(this.facets ?? {}).map(([name, values]) => ({
+        name,
+        op: "IN",
+        value: values.join("|"),
+      }));
+      if (!entries.length) return rows;
+      return localMatch(rows, { filter: entries }, this.fields);
+    },
+
     // Scroll management
     moveCursor(index, scrollBehavior = "smooth") {
       if (index < 0 || index >= this.rows.length) return;

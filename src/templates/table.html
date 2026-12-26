@@ -31,8 +31,32 @@
                         x-text="field.title"
                     ></label>
                     <div class="min-w-0 flex-1">
+                        <!-- Facet: checkbox list of distinct loaded values with counts -->
+                        <template x-if="field.facet">
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1" role="group" :aria-label="field.title || field.name">
+                                <template x-for="opt in facetValues(field.name)" :key="opt.value">
+                                    <label class="inline-flex cursor-pointer items-center gap-1.5 text-sm text-ff-row">
+                                        <input
+                                            type="checkbox"
+                                            class="checkbox"
+                                            :checked="facetState(field.name).includes(opt.value)"
+                                            x-on:change="toggleFacet(field.name, opt.value)"
+                                        />
+                                        <span x-text="opt.value"></span>
+                                        <span class="ff-badge" x-text="opt.count"></span>
+                                    </label>
+                                </template>
+                                <button
+                                    type="button"
+                                    x-show="facetState(field.name).length"
+                                    class="text-xs text-ff-ring hover:underline"
+                                    x-text="t('table.facet_clear')"
+                                    x-on:click="setFacet(field.name, [])"
+                                ></button>
+                            </div>
+                        </template>
                         <!-- Text/Number/Date inputs -->
-                        <template x-if="field.op != 'BETWEEN' && ['number', 'date', 'datetime-local', 'email', 'month', 'password', 'tel', 'time', 'text', 'url', 'week'].includes(fprop(field.name)?.type || 'text')">
+                        <template x-if="!field.facet && field.op != 'BETWEEN' && ['number', 'date', 'datetime-local', 'email', 'month', 'password', 'tel', 'time', 'text', 'url', 'week'].includes(fprop(field.name)?.type || 'text')">
                             <input
                                 :type="fprop(field.name)?.type || 'text'"
                                 :id="'filter_' + field.name"
@@ -72,7 +96,7 @@
                             </div>
                         </template>
                         <!-- Select (select/radio/checkbox field types) -->
-                        <template x-if="fprop(field.name)?.type?.match(/select|radio|checkboxes/)">
+                        <template x-if="!field.facet && fprop(field.name)?.type?.match(/select|radio|checkboxes/)">
                             <select
                                 :id="'filter_' + field.name"
                                 x-model="params.filter[index].value"
@@ -87,7 +111,7 @@
                             </select>
                         </template>
                         <!-- Boolean filter -->
-                        <template x-if="fprop(field.name)?.type?.match(/checkbox/)">
+                        <template x-if="!field.facet && fprop(field.name)?.type?.match(/checkbox/)">
                             <input
                                 type="checkbox"
                                 :id="'filter_' + field.name"
@@ -383,10 +407,11 @@
                         <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"></path>
                     </svg>
                 </div>
-                <button
-                    type="button"
-                    x-on:click="table.showFilter = !table.showFilter"
-                    x-show="params.filter.length"
+                    <button
+                        type="button"
+                        x-on:click="table.showFilter = !table.showFilter"
+                        :aria-label="t('table.filter_panel')"
+                        x-show="params.filter.length"
                     x-cloak
                     class="relative rounded-md border p-2 transition-colors hover:bg-ff-row-hover"
                     :class="table.showFilter ? 'border-ff-ring bg-ff-row-hover' : 'border-ff-border bg-white'"
@@ -395,9 +420,9 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
                     </svg>
                     <span
-                        x-show="params.filter.some(e => e.value || e.value2)"
+                        x-show="params.filter.some(e => e.value || e.value2) || facetActiveCount()"
                         class="ff-badge"
-                        x-text="params.filter.filter(e => e.value || e.value2).length"
+                        x-text="params.filter.filter(e => e.value || e.value2).length + facetActiveCount()"
                     ></span>
                 </button>
             </div>

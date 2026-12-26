@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — Set filter (checkbox facets)</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    code { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 0 0.25rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Set filter — checkbox facets</h1>
+    <p class="lead">A field configured with <code>filter: { facet: true }</code> appears in the
+      filter panel as a checkbox list of its distinct loaded values, each with a count that
+      excludes the facet's own selection. Local grids filter the full dataset through an
+      <code>IN</code> match (paging follows); wire grids narrow the loaded page client-side —
+      the protocol has no <code>IN</code> operator, so the selection never goes to the server.
+      Open the filter panel (funnel button) to try it.</p>
+
+    <div x-data="grid()">
+      <div id="fac" data-fftable></div>
+    </div>
+  </main>
+
+  <script>
+    function grid() {
+      const ORDERS = [
+        { id: 1, customer: "Alpha Corp", status: "active", region: "east", total: 125000 },
+        { id: 2, customer: "Beta Ltd", status: "trial", region: "east", total: 50000 },
+        { id: 3, customer: "Alpha Corp", status: "active", region: "west", total: 200000 },
+        { id: 4, customer: "Gamma BV", status: "suspended", region: "west", total: 25000 },
+        { id: 5, customer: "Beta Ltd", status: "active", region: "east", total: 100000 },
+        { id: 6, customer: "Delta GmbH", status: "trial", region: "north", total: 75000 },
+        { id: 7, customer: "Gamma BV", status: "active", region: "north", total: 150000 },
+        { id: 8, customer: "Delta GmbH", status: "suspended", region: "west", total: 30000 },
+        { id: 9, customer: "Alpha Corp", status: "trial", region: "east", total: 80000 },
+        { id: 10, customer: "Beta Ltd", status: "active", region: "north", total: 120000 },
+      ];
+      return FFTable({
+        fields: [
+          { name: "customer", title: "Customer" },
+          { name: "status", title: "Status", filter: { facet: true } },
+          { name: "region", title: "Region", filter: { facet: true } },
+          {
+            name: "total", title: "Total", type: "number",
+            formatter: (v) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v ?? 0),
+          },
+        ],
+        form: { pk: "id" },
+        table: {
+          containerId: "fac",
+          data: ORDERS,
+          pageSize: 50,
+          showFilter: true,
+          sorting: "multiple",
+        },
+      });
+    }
+  </script>
+</body>
+</html>

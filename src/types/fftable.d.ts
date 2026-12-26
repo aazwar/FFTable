@@ -81,8 +81,8 @@ export interface FFTableField {
     type?: string;
     /** Include in search; the value is the wire op ("like", "eq", "gte", …). */
     searchable?: boolean | string;
-    /** Include in the filter panel; string = op ("LIKE"), object = { op, value }. */
-    filter?: boolean | string | { op?: string; value?: string };
+    /** Include in the filter panel; string = op ("LIKE"), object = { op, value, facet }. A facet entry renders as a checkbox list of distinct loaded values (client-side IN — wire grids narrow the loaded page, protocol v1 has no IN op). */
+    filter?: boolean | string | { op?: string; value?: string; facet?: boolean };
     sortable?: boolean;
     visible?: boolean;
     /** Out of the table, but available to forms and formatters. */
@@ -328,6 +328,16 @@ export interface FFTableComponent {
     isBranch(row: Row): boolean;
     /** Whether the row is currently rendered: false when a tree ancestor is collapsed. */
     isRowHidden(index: number): boolean;
+    /** Wire-mode facet state: field name → checked values (local mode keeps them in the IN filter entry). */
+    facets: Record<string, string[]>;
+    /** Currently checked values for one facet column, regardless of mode. */
+    facetState(name: string): string[];
+    /** Distinct loaded values with self-excluding counts for one facet column. */
+    facetValues(name: string): { value: string; count: number }[];
+    /** Replace a facet's checked values (empty array clears it). */
+    setFacet(name: string, values: string[]): void;
+    /** Toggle one value in a facet and re-apply. */
+    toggleFacet(name: string, value: string): void;
     /** Set a footer summary cell. */
     setFooterVal(prop: string, newValue: any): void;
     [key: string]: any;
