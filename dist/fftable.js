@@ -3656,6 +3656,9 @@ function FFTable(settings) {
       };
     },
     cleanup() {
+      if (this.state.cleaned) return;
+      this.state.cleaned = true;
+      gridsOnPage = Math.max(0, gridsOnPage - 1);
       this.state.observers.forEach((observer) => observer.disconnect());
       this.state.observers.clear();
       this.state.eventListeners.forEach((listeners, element) => {
@@ -4513,23 +4516,29 @@ function FFTable(settings) {
 setAlpine(Alpine);
 var mountSeq = 0;
 var started = false;
+function alpineIsRunning() {
+  const root = document.querySelector("[x-data]");
+  return root ? "_x_dataStack" in root : false;
+}
 function mount(el, settings) {
+  if (el.__fftableGrid) unmount(el);
   const grid = FFTable(settings);
+  el.__fftableGrid = grid;
   const name = `fftable_${++mountSeq}`;
   Alpine.data(name, () => grid);
   el.setAttribute("x-data", name);
   el.setAttribute("data-fftable", "");
   el.innerHTML = table_default;
   if (el.id) el.removeAttribute("id");
-  if (!started) {
+  if (!started && !alpineIsRunning()) {
     Alpine.start();
     started = true;
-  } else {
-    Alpine.initTree(el);
   }
   return grid;
 }
 function unmount(el) {
+  el.__fftableGrid?.cleanup?.();
+  delete el.__fftableGrid;
   Alpine.destroyTree(el);
   el.removeAttribute("x-data");
   el.innerHTML = "";

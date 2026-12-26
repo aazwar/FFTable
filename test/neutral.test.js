@@ -75,6 +75,7 @@ test("template helpers are component methods (identical to the util exports)", (
     // they actually work through the component scope
     assert.equal(grid.valuing((v) => v * 2, 21), 42);
     assert.deepEqual(grid.alpining("a", { b: true }), { a: true, b: true });
+    grid.cleanup(); // keep the per-process grid counter honest for later tests
 });
 
 test("setAlpine closes the window.Alpine coupling for the first fetch", async () => {
@@ -99,6 +100,66 @@ test("setAlpine closes the window.Alpine coupling for the first fetch", async ()
     assert.ok(lookedUp > 0); // the injected instance was consulted
     assert.ok(proxiedFetch); // the fetch ran through the injected proxy
     setAlpine(null); // restore the window fallback for other tests
+    grid.cleanup(); // keep the per-process grid counter honest for later tests
+});
+
+test("mount never restarts a running Alpine instance", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="s1"></div>`;
+    const el1 = document.getElementById("s1");
+    mount(el1, {
+        fields: [{ name: "id", pk: true }],
+        form: { pk: "id" },
+        table: { containerId: "s1", url: "/rows" },
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    // the app's Alpine is running now — a second start would re-init everything
+    const realStart = esm.Alpine.start;
+    let restarted = false;
+    esm.Alpine.start = () => (restarted = true);
+    document.body.innerHTML = `<div id="s2"></div>`;
+    const el2 = document.getElementById("s2");
+    mount(el2, {
+        fields: [{ name: "id", pk: true }],
+        form: { pk: "id" },
+        table: { containerId: "s2", url: "/rows" },
+    });
+    assert.equal(restarted, false); // initTree path, not start()
+    esm.Alpine.start = realStart;
+    unmount(el1); // keep the per-process grid counter honest for later tests
+    unmount(el2);
+});
+
+test("remount tears the old grid down and keeps the urlState gate honest", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="r1"></div>`;
+    const el = document.getElementById("r1");
+    const first = mount(el, {
+        fields: [{ name: "id", pk: true }],
+        form: { pk: "id" },
+        table: { containerId: "r1", url: "/rows" },
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const second = mount(el, { // StrictMode-style remount on the same element
+        fields: [{ name: "id", pk: true }],
+        form: { pk: "id" },
+        table: { containerId: "r1", url: "/rows" },
+    });
+    assert.notEqual(first, second);
+    assert.equal(first.state.cleaned, true); // the old grid was cleaned up
+    unmount(el);
+    assert.equal(second.state.cleaned, true);
+    // counter back to 0 — a fresh mount regains first-grid privileges
+    document.body.innerHTML = `<div id="r2"></div>`;
+    const fresh = mount(document.getElementById("r2"), {
+        fields: [{ name: "id", pk: true }],
+        form: { pk: "id" },
+        table: { containerId: "r2", url: "/rows" },
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(fresh.urlState, true);
 });
 
 test("mount runs a real grid end to end on the real Alpine instance", async () => {
@@ -111,7 +172,7 @@ test("mount runs a real grid end to end on the real Alpine instance", async () =
         form: { pk: "id" },
         table: { containerId: "g1", url: "/rows" },
     });
-    assert.equal(el1.getAttribute("x-data"), "fftable_1");
+    assert.ok(el1.getAttribute("x-data")?.startsWith("fftable_")); // unique per mount
     assert.ok(el1.innerHTML.includes("x-init")); // grid markup injected
     await new Promise((r) => setTimeout(r, 30)); // Alpine init + first fetch
     assert.equal(grid1.rows.length, 1); // the grid actually loaded data
@@ -125,11 +186,12 @@ test("mount runs a real grid end to end on the real Alpine instance", async () =
         form: { pk: "id" },
         table: { containerId: "g2", url: "/rows" },
     });
-    assert.equal(el2.getAttribute("x-data"), "fftable_2");
+    assert.ok(el2.getAttribute("x-data")?.startsWith("fftable_"));
     // unmount tears the tree down
     unmount(el2);
     assert.equal(el2.getAttribute("x-data"), null);
     assert.equal(el2.innerHTML, "");
+    unmount(el1); // keep the per-process grid counter honest for later tests
 });
 
 after(() => {

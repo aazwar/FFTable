@@ -1764,6 +1764,10 @@ export function FFTable(settings) {
     },
 
     cleanup() {
+      if (this.state.cleaned) return; // pagehide + unmount may both call this
+      this.state.cleaned = true;
+      gridsOnPage = Math.max(0, gridsOnPage - 1); // keep the urlState gate honest across remounts
+
       // Cleanup observers
       this.state.observers.forEach((observer) => observer.disconnect());
       this.state.observers.clear();

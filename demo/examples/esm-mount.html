@@ -4,7 +4,9 @@
   <meta charset="utf-8" />
   <title>FFTable — ESM mount (no script-tag entry)</title>
   <link rel="stylesheet" href="../../dist/fftable.css" />
-  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <!-- No Alpine script tag here: the ESM entry resolves Alpine through the
+       import map below (peer dependency). Loading the CDN build too would put
+       TWO Alpine runtimes on the page — exactly what the peer model avoids. -->
   <style>
     body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
     .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }

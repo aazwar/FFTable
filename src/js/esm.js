@@ -30,17 +30,35 @@ let mountSeq = 0;
 let started = false;
 
 /**
+ * True when this Alpine instance has already initialized at least one
+ * x-data root (Alpine stamps `_x_dataStack` on initialized roots). Calling
+ * Alpine.start() again then re-runs initTree over the whole document and
+ * double-initializes every app component — must not happen.
+ */
+function alpineIsRunning() {
+  const root = document.querySelector("[x-data]");
+  return root ? "_x_dataStack" in root : false;
+}
+
+/**
  * Mount a grid on a placeholder element without any script-tag entry or
  * window globals — the bundler/React/Vue path. Injects the grid markup,
  * registers the component under a unique per-grid Alpine.data name (two
- * mounts never overwrite each other), starts Alpine once and scopes later
- * mounts with initTree. Returns the un-started component object; Alpine
- * drives init()/afterConstruct() as with any x-data component.
+ * mounts never overwrite each other), starts Alpine once (only when Alpine
+ * is not already running — never call Alpine.start() yourself after using
+ * mount, or the rescan re-initializes mounted grids) and scopes later
+ * mounts ride Alpine's mutation observer. Remounting a live element tears
+ * the previous grid down first (React StrictMode double-invoke safe).
+ * Returns the
+ * un-started component object; Alpine drives init()/afterConstruct() as
+ * with any x-data component.
  * @param {HTMLElement} el - placeholder carrying [data-fftable]-style id config
  * @param {any} settings - the FFTable settings object
  */
 export function mount(el, settings) {
+  if (el.__fftableGrid) unmount(el); // StrictMode / route remounts
   const grid = FFTable(settings);
+  el.__fftableGrid = grid;
   const name = `fftable_${++mountSeq}`;
   Alpine.data(name, () => grid);
   el.setAttribute("x-data", name);
@@ -50,17 +68,21 @@ export function mount(el, settings) {
   el.innerHTML = tableHtml;
   // the template's scroll container takes over the placeholder id via x-bind
   if (el.id) el.removeAttribute("id");
-  if (!started) {
+  // Alpine only needs starting once. Later mounts must NOT call initTree:
+  // the mutation observer that start() installed initializes the injected
+  // subtree on its own, and an explicit initTree would double-init it
+  // (duplicate magic injection).
+  if (!started && !alpineIsRunning()) {
     Alpine.start();
     started = true;
-  } else {
-    Alpine.initTree(el);
   }
   return grid;
 }
 
 /** Tear down one mounted grid (wrapper frameworks call this on unmount). */
 export function unmount(el) {
+  el.__fftableGrid?.cleanup?.(); // observers, listeners, grid counter
+  delete el.__fftableGrid;
   Alpine.destroyTree(el);
   el.removeAttribute("x-data");
   el.innerHTML = "";
