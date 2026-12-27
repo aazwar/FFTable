@@ -1863,6 +1863,25 @@ function quickMatch(rows, term, cols) {
     return terms.every((t) => hay.some((h) => h.includes(t)));
   });
 }
+function comparisonOf(op) {
+  switch (op) {
+    case "EQ":
+      return "=";
+    case "NEQ":
+    case "!=":
+      return "<>";
+    case "LT":
+      return "<";
+    case "LTE":
+      return "<=";
+    case "GT":
+      return ">";
+    case "GTE":
+      return ">=";
+    default:
+      return op;
+  }
+}
 function localMatch(rows, params, fields) {
   const wireToName = new Map(
     fields.map((f) => [f.queryPrefix ? `${f.queryPrefix}.${f.name}` : f.name, f.name])
@@ -1893,6 +1912,7 @@ function localMatch(rows, params, fields) {
     if (value === "") return () => true;
     const key = keyOf(entry);
     const op = String(entry.op || "LIKE").toUpperCase();
+    const notNull = (test) => (r) => r[key] != null && test(r);
     switch (op) {
       case "LIKE":
       case "CONTAINS":
@@ -1901,7 +1921,7 @@ function localMatch(rows, params, fields) {
       case "NOT LIKE":
       case "NOT CONTAINS":
       case "NOT CONTAIN":
-        return (r) => like(r[key], value, { negate: true, wild });
+        return notNull((r) => like(r[key], value, { negate: true, wild }));
       case "STARTS":
       case "START":
         return (r) => like(r[key], value, { front: true, wild });
@@ -1913,39 +1933,41 @@ function localMatch(rows, params, fields) {
       case "IS NOT NULL":
         return (r) => r[key] != null;
       case "BETWEEN":
-        return value2 === "" ? () => true : (r) => cmp(r[key], value) >= 0 && cmp(r[key], value2) <= 0;
+        return value2 === "" ? () => true : notNull((r) => cmp(r[key], value) >= 0 && cmp(r[key], value2) <= 0);
       case "IN":
       case "NOT IN": {
         const items = value.split("|").map((s) => s.trim()).filter(Boolean);
         if (items.length === 0) return () => true;
-        return (r) => items.some((item) => equals(r[key], item)) === (op === "IN");
+        return notNull((r) => items.some((item) => equals(r[key], item)) === (op === "IN"));
       }
     }
-    const c = op === "!=" ? "<>" : op;
-    if (!["=", "<>", "<", "<=", ">", ">="].includes(c)) return () => true;
+    const c = comparisonOf(op);
+    if (!["=", "<>", "<", "<=", ">", ">="].includes(c)) {
+      console.warn(`FFTable: unsupported filter operator "${op}" (protocol 2.1) \u2014 the entry matches nothing`);
+      return () => false;
+    }
     switch (c) {
       case "=":
-        return (r) => equals(r[key], value) || value2 !== "" && equals(r[key], value2);
+        return notNull((r) => equals(r[key], value) || value2 !== "" && equals(r[key], value2));
       case "<>":
-        return (r) => !equals(r[key], value) && (value2 === "" || !equals(r[key], value2));
+        return notNull((r) => !equals(r[key], value) && (value2 === "" || !equals(r[key], value2)));
       case "<":
-        return (r) => cmp(r[key], value) < 0 || value2 !== "" && cmp(r[key], value2) > 0;
+        return notNull((r) => cmp(r[key], value) < 0 || value2 !== "" && cmp(r[key], value2) > 0);
       case "<=":
-        return (r) => cmp(r[key], value) <= 0 || value2 !== "" && cmp(r[key], value2) >= 0;
+        return notNull((r) => cmp(r[key], value) <= 0 || value2 !== "" && cmp(r[key], value2) >= 0);
       case ">":
-        return (r) => cmp(r[key], value) > 0 && (value2 === "" || cmp(r[key], value2) < 0);
+        return notNull((r) => cmp(r[key], value) > 0 && (value2 === "" || cmp(r[key], value2) < 0));
       default:
-        return (r) => cmp(r[key], value) >= 0 && (value2 === "" || cmp(r[key], value2) <= 0);
+        return notNull((r) => cmp(r[key], value) >= 0 && (value2 === "" || cmp(r[key], value2) <= 0));
     }
   };
-  let out = rows.filter((r) => (params.limit ?? []).every((entry) => condition(entry, true)(r)));
-  out = out.filter((r) => (params.filter ?? []).every((entry) => condition(entry)(r)));
+  const standing = (params.limit ?? []).map((entry) => condition(entry, true));
+  const panel = (params.filter ?? []).map((entry) => condition(entry));
   const search = String(params.search ?? "").trim();
-  if (search !== "") {
-    const parts = (params.searchable ?? []).map((entry) => condition({ ...entry, value: search }));
-    if (parts.length > 0) out = out.filter((r) => parts.some((part) => part(r)));
-  }
-  return out;
+  const parts = search === "" ? [] : (params.searchable ?? []).map((entry) => condition({ ...entry, value: search }));
+  return rows.filter(
+    (r) => standing.every((test) => test(r)) && panel.every((test) => test(r)) && (parts.length === 0 || parts.some((part) => part(r)))
+  );
 }
 function pageFromResponse(response, size, requestedPos) {
   let total = response.total || 0;
@@ -2546,9 +2568,16 @@ function FFTable(settings) {
       }
       this.params.size = this.table.pageSize;
       this.params.limit = this.table.limit;
-      this.params.sort = this.table.sort;
-      this.sort = this.table.sort.map((e) => ({ ...e }));
+      this.sort = this.table.sort.map((e) => ({
+        ...e,
+        // a col may come written as its wire name (query-prefixed): it is mapped back to its field
+        col: Object.keys(this.queryColumns).find((name) => this.queryColumns[name] === e.col) ?? e.col
+      }));
       this.pruneSort();
+      this.params.sort = this.sort.map((e) => ({
+        ...e,
+        col: this.queryColumns[e.col] ?? e.col
+      }));
       if (isFunction(this.form.onFirstLoad) && this.table.deferLoading) {
         this.data = this.form.onFirstLoad(this.data);
       }
