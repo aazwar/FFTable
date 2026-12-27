@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
     isFunction,
-    secureRandom,
     ffOptions,
     escapeHtml,
     functioning,
@@ -26,26 +25,6 @@ test("isFunction: null, undefined, and non-functions are not", () => {
     assert.equal(isFunction("() => {}"), false);
     assert.equal(isFunction(123), false);
     assert.equal(isFunction({}), false);
-});
-
-// --- secureRandom ---
-
-test("secureRandom: max 1 always yields 0", () => {
-    for (let i = 0; i < 20; i++) assert.equal(secureRandom(1), 0);
-});
-
-test("secureRandom: values are integers within [0, max)", () => {
-    for (let i = 0; i < 200; i++) {
-        const v = secureRandom(7);
-        assert.ok(Number.isInteger(v));
-        assert.ok(v >= 0 && v < 7, `out of range: ${v}`);
-    }
-});
-
-test("secureRandom: small range across many draws covers it", () => {
-    const seen = new Set();
-    for (let i = 0; i < 500; i++) seen.add(secureRandom(5));
-    assert.ok(seen.size >= 4, `only saw ${[...seen]} in 500 draws`);
 });
 
 // --- ffOptions ---

@@ -25,6 +25,15 @@ test("master select: limit comes from onMasterChange(row) and the detail reloads
     assert.equal(c.fetchCalls, 1);
 });
 
+test("a master change reloads the detail from its first page, wherever the previous one was paged", () => {
+    const c = detail();
+    c.params.pos = 2; // the user paged into the previous master's rows
+    c.table.onMasterChange = (row) => [{ col: "user_id", op: "=", value: row.id }];
+    c.eventHandler({ table: "users", event: "select", data: { id: 7, name: "User 07" } });
+    assert.equal(c.params.pos, 0);
+    assert.equal(c.fetchCalls, 1);
+});
+
 test("master deselect: limit resets to the standing table.limit and reloads", () => {
     const c = detail();
     const standing = [{ col: "tenant_id", op: "=", value: 1 }];

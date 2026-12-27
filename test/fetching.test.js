@@ -56,6 +56,19 @@ test("localMatch: IN is pipe-separated and trimmed, NOT IN negates", () => {
     assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "NOT IN", value: "100|500" }]), MATCH_FIELDS)), [2]);
 });
 
+test("localMatch: an IN list with nothing in it matches nothing, as the adapter refuses it", () => {
+    const realWarn = console.warn;
+    const said = [];
+    console.warn = (msg) => said.push(String(msg));
+    try {
+        assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "IN", value: " | " }]), MATCH_FIELDS)), []);
+        assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "IN", value: "" }]), MATCH_FIELDS)), [1, 2, 3]); // an empty value is an inactive entry, as before
+        assert.equal(said.length, 1);
+    } finally {
+        console.warn = realWarn;
+    }
+});
+
 test("localMatch: null tests, switched on by a non-empty value", () => {
     assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "note", op: "IS NULL", value: "1" }]), MATCH_FIELDS)), [1]);
     assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "note", op: "IS NOT NULL", value: "1" }]), MATCH_FIELDS)), [2, 3]);

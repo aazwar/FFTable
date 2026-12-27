@@ -215,7 +215,11 @@ export function localMatch(rows, params, fields) {
             case "IN":
             case "NOT IN": {
                 const items = value.split("|").map((s) => s.trim()).filter(Boolean);
-                if (items.length === 0 && !blank) return () => true;
+                if (items.length === 0 && !blank) {
+                    // "nothing left is an error" — the adapter rejects it; skipped here, the entry would let every row through
+                    console.warn(`FFTable: an IN list with nothing in it (protocol 2.1) — the entry matches nothing`);
+                    return () => false;
+                }
                 /** @type {(r: Record<string, any>) => boolean} */
                 const hit = (r) => (blank || r[key] != null) && ((blank && (r[key] == null || r[key] === "")) || items.some((item) => equals(r[key], item)));
                 // a null is a value only when "(blank)" is checked

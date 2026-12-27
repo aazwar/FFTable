@@ -46,6 +46,11 @@ test("toCsv: cells starting with = + @ get a leading apostrophe (Excel formula g
     assert.equal(csv, '\uFEFF"T"\n"\'=HYPERLINK(""http://evil.tld"";""Hadiah"")"');
 });
 
+test("toCsv: strings starting with -, a tab or a CR are guarded too (DDE call, smuggled formula)", () => {
+    const csv = toCsv(["T"], ["v"], [{ v: "-2+3+cmd|' /C calc'!A0" }, { v: "\t=1+1" }, { v: "\r=1+1" }, { v: "-45000" }]);
+    assert.equal(csv, '\uFEFF"T"\n"\'-2+3+cmd|\' /C calc\'!A0"\n"\'\t=1+1"\n"\'\r=1+1"\n"\'-45000"');
+});
+
 test("toCsv: negative numbers are not guarded or quoted", () => {
     const csv = toCsv(["T"], ["v"], [{ v: -45000 }]);
     assert.equal(csv, '\uFEFF"T"\n-45000');

@@ -30,7 +30,7 @@ test("every locale exposes the same key set as en (table + captions)", async () 
     const { messages } = await import("../src/js/i18n.js");
     const enTable = Object.keys(messages.en.table).sort();
     const enCap = Object.keys(messages.en.captions).sort();
-    for (const locale of ["id", "ar", "ja"]) {
+    for (const locale of ["id", "ar", "ja", "de"]) {
         const dict = messages[locale];
         assert.deepEqual(Object.keys(dict.table ?? {}).sort(), enTable, `${locale} table keys`);
         assert.deepEqual(Object.keys(dict.captions).sort(), enCap, `${locale} captions keys`);

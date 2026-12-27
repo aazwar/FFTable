@@ -218,6 +218,68 @@ test("a failed children fetch surfaces an error and stays retryable", async () =
     }
 });
 
+test("lazy children join the unfiltered rows through the pipeline, once, and never land on another page", async () => {
+    let release = null;
+    const envelope = (data) =>
+        new Response(JSON.stringify({ success: true, data }), { status: 200, headers: { "content-type": "application/json" } });
+    globalThis.fetch = async (url, config) => {
+        const body = JSON.parse(config.body);
+        if (body.oper) return envelope(body.data);
+        if (body.filter?.some((e) => e.op === "=" && e.col === "parent_id")) {
+            return new Promise((r) => (release = () => r(envelope({ subset: [{ id: 41, name: "Pup", parent_id: 4 }], total: 1 }))));
+        }
+        return envelope({ subset: [ROWS[0], ROWS[3]], total: 2 });
+    };
+    try {
+        const grid = makeGrid({ data: undefined, url: "/rows", deferLoading: true, transactional: true });
+        grid.init();
+        await grid.fetch();
+        grid.data = { name: "Delta", parent_id: "" };
+        grid.form.oper = "add";
+        await grid.validate(); // staged: on screen once
+        grid.quick = "up";
+        const expanding = grid.toggleNode(4);
+        release();
+        await expanding;
+        assert.deepEqual(grid.rows.map((r) => r.name), ["Delta", "Cat", "Dog", "Pup"]); // the child passed the filter, the staged add is not repeated
+        grid.quick = "";
+        grid.applyQuickFilter(); // a repaint rebuilds from the unfiltered rows: the loaded child is part of them
+        assert.deepEqual(grid.rows.map((r) => r.name), ["Cat", "Dog", "Pup", "Delta"]);
+
+        // a page change while the children are in flight: they belonged to a node that left
+        const late = makeGrid({ data: undefined, url: "/rows", deferLoading: true });
+        late.init();
+        await late.fetch();
+        const stale = late.toggleNode(4);
+        await late.fetch();
+        release();
+        await stale;
+        assert.deepEqual(late.rows.map((r) => r.name), ["Cat", "Dog"]);
+        assert.equal(late.childrenLoaded.has("4"), false); // a later expand asks again
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test("rows in a parent cycle are never rendered and never trap the cursor", async () => {
+    const grid = makeGrid({
+        data: [
+            { id: 1, name: "A", parent_id: 2 },
+            { id: 2, name: "B", parent_id: 1 },
+            { id: 3, name: "Root", parent_id: null },
+        ],
+    });
+    grid.init();
+    await grid.fetch();
+    assert.deepEqual(grid.rowGroups.map((e) => e.rows[0].row.name), ["Root"]); // the cycle has no root
+    grid.expandedNodes.add("1");
+    grid.expandedNodes.add("2");
+    assert.equal(grid.isRowHidden(0), true); // hidden to the cursor even with both "expanded" — this used to loop forever
+    assert.equal(grid.isRowHidden(2), false);
+    grid.handleKeyboardShortcut({ code: "End", preventDefault() {} });
+    assert.equal(grid.state.cursorIndex, 2); // End lands on the last rendered row
+});
+
 test("isBranch knows local children and goes optimistic in wire mode", async () => {
     const grid = makeGrid();
     grid.init();

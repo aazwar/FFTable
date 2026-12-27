@@ -66,6 +66,22 @@ test("arrow keys move the cursor and clamp at both ends", async () => {
     assert.equal(grid.state.cursorIndex, 4); // ceiling clamp
 });
 
+test("Space toggles the row under the cursor; PageUp and PageDown move by a viewport of rows", async () => {
+    const grid = makeGrid();
+    grid.init();
+    await grid.fetch();
+    Object.defineProperty(document.getElementById("kbd"), "clientHeight", { value: 480, configurable: true }); // ten rows of 48px
+    grid.handleKeyboardShortcut(ev("Space"));
+    assert.deepEqual(grid.selection, [0]); // Space selects, as the selection demo promises
+    grid.handleKeyboardShortcut(ev("Space"));
+    assert.deepEqual(grid.selection, []); // …and toggles back
+    grid.handleKeyboardShortcut(ev("End"));
+    grid.handleKeyboardShortcut(ev("PageUp"));
+    assert.equal(grid.state.cursorIndex, 0); // a viewport back from the last row, clamped
+    grid.handleKeyboardShortcut(ev("PageDown"));
+    assert.equal(grid.state.cursorIndex, 4); // forward again, clamped at the end
+});
+
 test("plain Home and End jump to the first and last row", async () => {
     const grid = makeGrid();
     grid.init();

@@ -101,6 +101,29 @@ after(() => {
     globalThis.window?.close?.();
 });
 
+test("a staged add while a fetch is in flight neither discards the response nor strands loading", async () => {
+    const real = globalThis.fetch;
+    let release = null;
+    globalThis.fetch = () => new Promise((r) => (release = r));
+    try {
+        const grid = makeGrid({ table: { deferLoading: true } }); // no automatic first load: the one request below is the only one
+        const inFlight = grid.fetch();
+        grid.data = { name: "Delta", qty: 4 };
+        grid.form.oper = "add";
+        await grid.validate(); // staged between request and response
+        release(
+            new Response(JSON.stringify({ success: true, data: { subset: ROWS, total: ROWS.length } }), {
+                headers: { "Content-Type": "application/json" },
+            }),
+        );
+        await inFlight;
+        assert.equal(grid.meta.loading, false); // the response still belonged to the newest request
+        assert.deepEqual(grid.rows.map((r) => r.name), ["Alpha", "Beta", "Gamma", "Delta"]); // painted, the staged add on top of it
+    } finally {
+        globalThis.fetch = real;
+    }
+});
+
 test("form ops stage locally without touching the wire", async () => {
     stubWire();
     const grid = makeGrid();

@@ -61,20 +61,36 @@ export function mount(el, settings) {
   el.__fftableGrid = grid;
   const name = `fftable_${++mountSeq}`;
   Alpine.data(name, () => grid);
-  el.setAttribute("x-data", name);
-  // script-tag placeholders carry data-fftable; the init-time proxy lookup
-  // scans for it, so the mounted element self-identifies the same way
-  el.setAttribute("data-fftable", "");
-  el.innerHTML = tableHtml;
-  // the template's scroll container takes over the placeholder id via x-bind
-  if (el.id) el.removeAttribute("id");
-  // Alpine only needs starting once. Later mounts must NOT call initTree:
-  // the mutation observer that start() installed initializes the injected
-  // subtree on its own, and an explicit initTree would double-init it
-  // (duplicate magic injection).
+  // With the mutation observer paused, nothing else initializes the injected
+  // subtree. Unpaused, a node that arrives together with its x-data attribute
+  // (insert + mount in one tick: onMounted, useLayoutEffect) is initialized
+  // twice — once per record kind — and the second pass throws before the
+  // template is ever bound.
+  Alpine.mutateDom(() => {
+    // script-tag placeholders carry data-fftable; the init-time proxy lookup
+    // scans for it, so the mounted element self-identifies the same way
+    el.setAttribute("data-fftable", "");
+    el.setAttribute("x-data", name);
+    el.innerHTML = tableHtml;
+    // the template's scroll container takes over the placeholder id via x-bind
+    if (el.id) el.removeAttribute("id");
+  });
+  // Alpine starts once for the whole page (start() initializes what exists
+  // then); every later mount initializes its own subtree — never a restart,
+  // which would re-run initTree over the whole document and double-initialize
+  // every component already on it.
   if (!started && !alpineIsRunning()) {
     Alpine.start();
     started = true;
+  } else {
+    // A tick later: right after a teardown Alpine still marks the element's
+    // old x-data for reconciliation (until the microtask queue drains) and
+    // would fold this grid into the previous one's data instead of starting
+    // its own. The identity check leaves a mount→unmount→mount sequence
+    // (StrictMode) with exactly one init.
+    queueMicrotask(() => {
+      if (el.__fftableGrid === grid) Alpine.initTree(el);
+    });
   }
   return grid;
 }
@@ -83,7 +99,12 @@ export function mount(el, settings) {
 export function unmount(el) {
   el.__fftableGrid?.cleanup?.(); // observers, listeners, grid counter
   delete el.__fftableGrid;
-  Alpine.destroyTree(el);
-  el.removeAttribute("x-data");
-  el.innerHTML = "";
+  // Unobserved like mount(): Alpine reads an attribute record when it
+  // processes it, so a removal followed by a remount in one batch would read
+  // as "x-data changed" and initialize the new grid a second time.
+  Alpine.mutateDom(() => {
+    Alpine.destroyTree(el);
+    el.removeAttribute("x-data");
+    el.innerHTML = "";
+  });
 }

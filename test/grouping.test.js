@@ -74,6 +74,29 @@ test("group sums cover purely numeric columns and skip non-numeric ones", async 
     assert.equal("order" in alpha.sums, false); // string column: no sum, not a fake 0
 });
 
+test("a group with a blank or boolean cell gets no sum — null is not 0 and true is not 1", async () => {
+    const grid = makeGrid({
+        groupBy: "customer",
+        data: [
+            { id: 1, customer: "Alpha", order: "a", amount: 100 },
+            { id: 2, customer: "Alpha", order: "b", amount: null },
+            { id: 3, customer: "Beta", order: "c", amount: "300" },
+            { id: 4, customer: "Beta", order: "d", amount: "" },
+            { id: 5, customer: "Gamma", order: "e", amount: true },
+            { id: 6, customer: "Gamma", order: "f", amount: false },
+            { id: 7, customer: "Delta", order: "g", amount: "300" },
+            { id: 8, customer: "Delta", order: "h", amount: "400" },
+        ],
+    });
+    grid.init();
+    await grid.fetch();
+    const [alpha, beta, gamma, delta] = grid.rowGroups;
+    assert.equal("amount" in alpha.sums, false); // null: a blank cell
+    assert.equal("amount" in beta.sums, false); // "": a blank cell
+    assert.equal("amount" in gamma.sums, false); // booleans are not numbers
+    assert.equal(delta.sums.amount, 700); // numeric strings still add up
+});
+
 test("sums skip the group column itself", async () => {
     const grid = makeGrid({ groupBy: "customer" });
     grid.init();
@@ -93,6 +116,22 @@ test("toggleGroup hides members but keeps count, sums and this.rows intact", asy
     assert.equal(alpha.count, 3); // marker still announces the real size
     assert.equal(alpha.sums.amount, 800);
     assert.equal(grid.rows.length, before); // flat rows untouched — selection/export safe
+});
+
+test("a collapsed null group hides its rows from the cursor under the same key it was grouped with", async () => {
+    const grid = makeGrid({
+        groupBy: "customer",
+        data: [
+            { id: 1, customer: null, order: "a", amount: 1 },
+            { id: 2, customer: "Alpha", order: "b", amount: 2 },
+        ],
+    });
+    grid.init();
+    await grid.fetch();
+    grid.toggleGroup(grid.rowGroups[0].key);
+    assert.equal(grid.rowGroups[0].collapsed, true);
+    assert.equal(grid.isRowHidden(0), true); // used to compare the literal "null" against the sentinel
+    assert.equal(grid.isRowHidden(1), false);
 });
 
 test("selection survives collapsing and expanding a group", async () => {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FFTable } from "../src/js/fftable.js";
+import { decodeRows } from "../src/js/fetching.js";
 
 globalThis.location = { search: "" };
 globalThis.window = { addEventListener() {}, removeEventListener() {} };
@@ -40,6 +41,20 @@ test("uploadFile posts FormData to uploadUrl and lands the value in data", async
 
     globalThis.fetch = realFetch;
     globalThis.csrfToken = realCsrf;
+});
+
+test("an uploader column decodes an empty value as an empty descriptor, not a JSON error", () => {
+    const c = FFTable({ fields: [{ name: "doc", type: "uploader" }], table: { deferLoading: true } });
+    c.init();
+    const [empty, absent, stored] = decodeRows(
+        [{ doc: "" }, { doc: null }, { doc: '{"name":"a.pdf","downloadkey":"k1"}' }],
+        c.fields,
+    );
+    assert.deepEqual(empty.doc, {}); // "" used to throw "Unexpected end of JSON input" and fail the whole page
+    assert.deepEqual(absent.doc, {});
+    assert.deepEqual(stored.doc, { name: "a.pdf", downloadkey: "k1" });
+    assert.equal(c.table.formatter.doc(empty.doc), ""); // nothing to link to
+    assert.match(c.table.formatter.doc(stored.doc), /^<a href="\/download\?downloadkey=k1"/);
 });
 
 test("uploadFile without a file or section is a no-op", async () => {

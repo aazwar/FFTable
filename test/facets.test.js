@@ -71,6 +71,54 @@ test("an empty facet selection is inactive", async () => {
     assert.equal(grid.rows.length, ROWS.length);
 });
 
+test("clearing a facet through setFacet re-applies the filter in both modes", async () => {
+    const grid = makeGrid();
+    grid.init();
+    await grid.fetch();
+    grid.setFacet("status", ["active"]);
+    assert.equal(grid.rows.length, 3);
+    grid.setFacet("status", []); // the panel's Clear button
+    assert.equal(grid.rows.length, ROWS.length);
+    assert.deepEqual(grid.params.pos, 0);
+
+    globalThis.fetch = async () =>
+        new Response(JSON.stringify({ success: true, data: { subset: ROWS.slice(0, 3), total: ROWS.length } }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+        });
+    try {
+        const wireGrid = makeGrid({ data: undefined, url: "/rows", deferLoading: true });
+        wireGrid.init();
+        await wireGrid.fetch();
+        wireGrid.setFacet("status", ["active"]);
+        assert.deepEqual(wireGrid.rows.map((r) => r.id), [1, 3]);
+        wireGrid.setFacet("status", []);
+        assert.equal(wireGrid.rows.length, 3); // un-narrowed without a round trip
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test("resetState clears wire facets too", async () => {
+    globalThis.fetch = async () =>
+        new Response(JSON.stringify({ success: true, data: { subset: ROWS.slice(0, 3), total: ROWS.length } }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+        });
+    try {
+        const wireGrid = makeGrid({ data: undefined, url: "/rows", deferLoading: true });
+        wireGrid.init();
+        await wireGrid.fetch();
+        wireGrid.setFacet("status", ["active"]);
+        wireGrid.resetState();
+        await wireGrid.fetch(); // resetState's own refetch is not returned; this one settles the same state
+        assert.deepEqual(wireGrid.facets, {});
+        assert.equal(wireGrid.rows.length, 3);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
 test("facetValues counts are self-excluding", async () => {
     const grid = makeGrid();
     grid.init();

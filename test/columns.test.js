@@ -221,3 +221,30 @@ test("a header click sorts by that column; the resize handle and unsortable colu
     locked.headerClick({ target: title }, "name");
     assert.deepEqual(locked.sort, []);
 });
+
+test("a lock set on table.sortable holds, and a field's own sortable still wins", () => {
+    const grid = makeGrid({ sortable: { name: false, amount: true } });
+    grid.fetch = async () => {};
+    assert.equal(grid.ariaSort("name"), undefined); // locked on the table: no sort affordance
+    assert.equal(grid.ariaSort("amount"), "none"); // unlocked on the table, for a field without its own word
+    grid.headerClick({}, "name");
+    assert.deepEqual(grid.sort, []);
+    grid.headerClick({}, "id");
+    assert.deepEqual(grid.sort, [{ col: "id", sort: "asc" }]); // untouched columns sort as before
+
+    const own = FFTable({
+        fields: [{ name: "id", title: "ID", sortable: false }, { name: "name", title: "Name" }],
+        form: { pk: "id" },
+        table: { sortable: { id: true }, deferLoading: true },
+    });
+    own.init();
+    assert.equal(own.ariaSort("id"), undefined); // the field says no, whatever the table says
+    assert.equal(own.ariaSort("name"), "none"); // a field without its own word follows the table
+});
+
+test("setFooterVal updates the footer cell the template renders under that column", () => {
+    const grid = makeGrid({ footerData: [[{ name: "id", value: 0 }, { name: "name", value: "Page total" }]] });
+    grid.setFooterVal("id", 123);
+    assert.equal(grid.footerCell(grid.table.footerData[0], "id").value, 123);
+    assert.equal(grid.footerCell(grid.table.footerData[0], "internal").value, undefined); // a column the row does not carry gets an empty cell
+});

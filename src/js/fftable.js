@@ -8,13 +8,12 @@ import { firstDisplayed, lastDisplayed, pageCount } from "./paging.js";
 import { decodeRows, localMatch, localPage, pageFromResponse, quickMatch } from "./fetching.js";
 import { alpining, functioning, valuing } from "./util.js";
 import { toCsv, toTsv, toXlsHtml, toJson } from "./exporting.js";
-import { escapeHtml, ffOptions, isFunction, saveAs, secureRandom } from "./util.js";
+import { escapeHtml, ffOptions, isFunction, saveAs } from "./util.js";
 import { fetchData } from "./http.js";
 import { popupDialog, popupError, showPopup } from "./dialog.js";
 import { translate } from "./i18n.js";
 
-// LOCALE also remains a page global for template expressions until the
-// neutral templates land (phase 2). No other framework runtime is consumed.
+// No framework runtime other than Alpine is consumed.
 
 const DEFAULT_PAGE_SIZE = 30;
 
@@ -28,7 +27,7 @@ const DEFAULT_PAGE_SIZE = 30;
  * 2. onShow
  *    - Fired when the form is shown. This event can be used to handle any additional logic or UI updates when the form is displayed.
  *
- * 3. onSubmittedted
+ * 3. onSubmitted
  *    - Fired after the form was submitted successfully. This event can be used to handle post-submit logic, such as closing the form or refreshing data.
  *
  * 4. table.onInit
@@ -93,11 +92,12 @@ export function FFTable(settings) {
       cursorIndex: -1, // Track cursor position separately from selection
       pendingOps: [], // staged {oper, pk, data, before, row, index} transactions (see commitChanges)
       reqSeq: 0, // id of the newest dispatched request; older responses are discarded
+      stagedSeq: 0, // source of the temporary key a staged add carries until the server assigns one
     },
     params: {
       pos: 0,
       size: 10,
-      limit: 0,
+      limit: [],
       sort: [],
       searchable: [],
       filter: [],
@@ -175,10 +175,6 @@ export function FFTable(settings) {
       transactional: false, // wire grids: stage add/edit/del locally (protocol §4.3 bulk), commit or discard as one transaction
     },
 
-    // built-in formatter
-    // stores the ui state
-    // stores the parameters passed in query string
-    // table state
     queryColumns: {}, // field name → wire column (from queryPrefix); built in init
     cols: [], // table columns
     titles: [],
@@ -261,14 +257,17 @@ export function FFTable(settings) {
                 ? `<a href="/download?downloadkey=${encodeURIComponent(v.downloadkey)}" target="_blank">${escapeHtml(v.name)}</a>`
                 : "",
             encoder: (v) => JSON.stringify(v),
-            decoder: (v) => JSON.parse(v),
+            // a row without a file carries "" (or nothing): an empty value is an empty descriptor
+            decoder: (v) => (v === "" || v == null ? {} : typeof v === "string" ? JSON.parse(v) : v),
             default: {},
           });
         }
 
         if (f.formatter) this.table.formatter[f.name] = f.formatter;
+        // the field's own sortable wins, then a table.sortable lock, then sortable
+        const lock = this.table.sortable[f.name];
         this.table.sortable[f.name] =
-          typeof f.sortable === "boolean" ? f.sortable : true;
+          typeof f.sortable === "boolean" ? f.sortable : typeof lock === "boolean" ? lock : true;
         f.visible = typeof f.visible === "boolean" ? f.visible : true;
 
         const prefix = f.queryPrefix ? `${f.queryPrefix}.` : "";
@@ -277,18 +276,20 @@ export function FFTable(settings) {
         if (f.searchable) {
           this.params.searchable.push({
             col: prefix + f.name,
-            op: f.searchable,
+            op: f.searchable === true ? "LIKE" : f.searchable, // "LIKE when it names none" (protocol 2.2)
           });
         }
 
         if (f.filter) {
+          // "LIKE" or { op: "BETWEEN" }: a string is the operator
+          const { op, facet } = typeof f.filter === "string" ? { op: f.filter } : f.filter;
           this.params.filter.push({
             title: f.title,
             col: prefix + f.name,
             name: f.name,
-            op: f.filter?.op || "LIKE",
+            op: op || "LIKE",
             value: "",
-            facet: !!f.filter.facet, // checkbox facet of distinct loaded values
+            facet: !!facet, // checkbox facet of distinct loaded values
           });
         }
 
@@ -304,11 +305,9 @@ export function FFTable(settings) {
       // 6. Handle field ordering
       let fwOrder = this.fields.filter((e) => e.order);
       if (fwOrder.length) {
-        let fwoOrder = this.fields.filter((e) => !e.order);
-        if (fwoOrder) {
-          let maxOrder = Math.max(...fwOrder.map((e) => e.order));
-          fwoOrder.forEach((e, i) => (e.order = maxOrder + i + 1));
-        }
+        // the fields without one follow the ordered ones, in config order
+        let maxOrder = Math.max(...fwOrder.map((e) => e.order));
+        this.fields.filter((e) => !e.order).forEach((e, i) => (e.order = maxOrder + i + 1));
       }
 
       // 7. Setup form and table columns
@@ -337,8 +336,9 @@ export function FFTable(settings) {
       this.params.fields = this.fields
         .filter((e) => !e.virtual)
         .map((e) => (e.queryPrefix ? e.queryPrefix + "." + e.name : e.name));
-      // Below 1 the grid hangs: pageCount → Infinity and pagination() never ends
-      if (!(this.table.pageSize >= 1)) {
+      // Only a positive integer is a page size: below 1 the grid hangs (pageCount →
+      // Infinity and pagination() never ends)
+      if (!(Number.isInteger(this.table.pageSize) && this.table.pageSize >= 1)) {
         console.warn(
           `FFTable: pageSize must be ≥ 1, got ${this.table.pageSize} — using ${DEFAULT_PAGE_SIZE}`,
         );
@@ -351,17 +351,11 @@ export function FFTable(settings) {
       // header is clicked. Copies keep the caller's config array pristine.
       this.sort = this.initialSort();
       this.pruneSort();
-      // the wire wants query-prefixed names, exactly as a header click writes them
-      this.params.sort = this.sort.map((e) => ({
-        ...e,
-        col: this.queryColumns[e.col] ?? e.col,
-      }));
+      this._wireSort();
 
       // form.onFirstLoad runs after the first fetch succeeds (see _runFormInitOnce);
       // with deferLoading there is no fetch, so run it immediately.
-      if (isFunction(this.form.onFirstLoad) && this.table.deferLoading) {
-        this.data = this.form.onFirstLoad(this.data);
-      }
+      if (this.table.deferLoading) this._runFormInitOnce();
 
       // The URL carries the state of the page's only paged grid, and a reload picks it up again.
       this.urlState = gridsOnPage === 1 && !this.table.progressiveLoad;
@@ -376,8 +370,10 @@ export function FFTable(settings) {
 
       // 11. Setup cleanup. pagehide fires on navigation and bfcache eviction
       // alike (also on mobile); the legacy unload event is deprecated and
-      // Chrome throttles it.
-      window.addEventListener("pagehide", () => this.cleanup());
+      // Chrome throttles it. A page entering the back/forward cache is only
+      // frozen (persisted): it comes back as it was, so its grid stays wired.
+      this._onPageHide = (e) => e.persisted || this.cleanup();
+      window.addEventListener("pagehide", this._onPageHide);
 
       // 12. Initial data fetch.
       // Alpine may run init() outside the mounted reactive scope; the async
@@ -394,12 +390,6 @@ export function FFTable(settings) {
           const proxy = root ? alpine().$data(root) : this;
           proxy.fetch();
         });
-      }
-
-      // 13. Set initial cursor position
-      if (this.rows.length > 0) {
-        this.state.cursorIndex = 0;
-        this.syncRowState(); // Ensure row state is synced after initialization
       }
     },
 
@@ -498,7 +488,7 @@ export function FFTable(settings) {
     /**
      * fetch and populate data using current state
      */
-    async fetch() {
+    async fetch(appending = false) {
       if (this.table.data) {
         // search and filter first (protocol 2.1–2.2), then the quick filter
         // (it narrows the whole dataset, so it must run before the page slice)
@@ -523,10 +513,11 @@ export function FFTable(settings) {
         this.state.pos = pos;
         this.params.pos = pos;
         this.paging = pagination(this.currentPage, this.totalPages);
+        // a tick later, once the new rows are painted (the grid may be gone by then)
         setTimeout(() => {
           document
             .getElementById(this.table.containerId)
-            .scroll({ top: 0, left: 0, behavior: "auto" });
+            ?.scroll({ top: 0, left: 0, behavior: "auto" });
         }, 100);
         this._runFormInitOnce();
         isFunction(this.table.onFetched) && this.table.onFetched(this.params);
@@ -536,36 +527,36 @@ export function FFTable(settings) {
       }
       this.meta.loading = true;
       this.meta.error = null;
+      // only loadMore appends to a progressive list: every other load starts over
+      if (this.table.progressiveLoad && !appending) this.params.pos = 0;
       // Tag this request: only the newest one is allowed to paint the grid, so a
       // slow response can never overwrite the result of a later request.
       const seq = ++this.state.reqSeq;
 
       try {
-        const response = await fetchData(this.table.url, this.params);
+        // an answer outside the envelope (no `data`) is not an error: an empty table (protocol 2.3)
+        const response = (await fetchData(this.table.url, this._wireParams())) ?? {};
         if (seq !== this.state.reqSeq) return;
 
         if (response) {
           let rows = decodeRows(response.subset || [], this.fields);
           if (this.table.progressiveLoad) {
-            // For progressive loading, append new data
-            if (this.params.pos === 0) {
-              this.rows = this.mergePending(rows);
+            if (appending) {
+              // a later page joins the loaded ones (a staged add is already on screen)
+              this._rawRows.push(...rows);
+              this.rows.push(...this._pipeline(rows, false));
+            } else {
+              this._paint(rows);
               const { total, count, size } = pageFromResponse(response, this.params.size, 0);
               this.state.total = total;
               this.state.count = count;
               this.params.size = size; // loadMore finds the next page by it
               this.clearSelection(); // Row set replaced — index-keyed selection is stale
-            } else {
-              this.rows.push(...this.mergePending(rows));
             }
             this.syncRowState(); // Sync row state after updating rows
           } else {
             // Normal pagination behavior
-            this._rawRows = rows; // unfiltered page: the quick filter reapplies without a refetch
-      rows = this.mergePending(rows);
-      this.rows = quickMatch(this.applyFacets(rows), this.quick, this.cols);
-      this.syncRowState(); // Sync row state after updating rows
-      this.clearSelection(); // Row set replaced — index-keyed selection is stale
+            this._paint(rows);
             const { total, count, pos, size } = pageFromResponse(
               response,
               this.params.size,
@@ -621,7 +612,6 @@ export function FFTable(settings) {
       this.capturePinWidths();
       let modal = document.getElementById(this.form.modalId);
       if (modal) {
-        // this.formModal = new Modal(modal, { placement: 'center-center' });
         this.formModal = modal;
       }
       // The container only carries its id once Alpine has rendered it, so its scroll listener
@@ -665,11 +655,6 @@ export function FFTable(settings) {
           this.addObserver(observer);
         }
       }
-      // form.onFirstLoad runs here (not in init()) so it sees the fully-built DOM — this hook is
-      // invoked from the root's $nextTick, replacing the previous fixed 500ms delay.
-      if (isFunction(this.form.onFirstLoad)) {
-        this.data = this.form.onFirstLoad(this.data);
-      }
     },
 
     /**
@@ -681,19 +666,20 @@ export function FFTable(settings) {
       return sortIndex(this.sort, field, this.table.sorting);
     },
 
+    // Template-expression helpers exposed on the component scope so Alpine
+    // resolves them there first and window globals become unnecessary. The
+    // script-tag entry still also exposes them on window for pages that call
+    // them in their own markup.
+    valuing,
+    functioning,
+    alpining,
+    ffOptions, // the filter panel lists a select field's options through it
+
     /**
      * Translate an i18n key with this table's locale (settings.locale).
      * @param {string} key
      * @returns {string}
      */
-    // Template-expression helpers exposed on the component scope so Alpine
-    // resolves them there first and window globals become unnecessary
-    // (neutral templates, phase 2). The script-tag entry still also exposes
-    // them on window for pages that call them in their own markup.
-    valuing,
-    functioning,
-    alpining,
-
     t(key) {
       return translate(key, settings.locale);
     },
@@ -727,11 +713,6 @@ export function FFTable(settings) {
     },
 
     /**
-     * Get column definitions
-     * @param {string} col - column name
-     * @returns {Object} The field property for the given column
-     */
-    /**
      * Class string for one data row: selection state classes plus the
      * optional table.rowClass result (string, or function called per row).
      * Lives in JS (not the template) so it is unit-testable.
@@ -756,6 +737,11 @@ export function FFTable(settings) {
         return extra ? `${base} ${extra}` : base;
     },
 
+    /**
+     * Get column definitions
+     * @param {string} col - column name
+     * @returns {Object} The field property for the given column
+     */
     fprop(col) {
       // field property from col name. Called ~5x per cell per reactive tick,
       // so the linear find is cached in a Map built on first use. Field
@@ -764,15 +750,6 @@ export function FFTable(settings) {
       // wholesale would stale it, which nothing does after init.
       this.fieldByName ??= new Map(this.fields.map((e) => [e.name, e]));
       return this.fieldByName.get(col) ?? this.fields.find((e) => e.name == col);
-    },
-
-    /**
-     * Is this column watched?
-     * @param {string} col - column name
-     * @returns {boolean} True if the column is watched, false otherwise
-     */
-    isWatched(col) {
-      return this.form.watch.indexOf(col) > -1;
     },
 
     /**
@@ -797,14 +774,12 @@ export function FFTable(settings) {
     },
 
     get firstDisplayedRow() {
-      if (!this.state.total) return 0;
       return number.format(
         firstDisplayed(this.params.size, this.state.pos, this.state.total),
       );
     },
 
     get lastDisplayedRow() {
-      if (!this.state.total) return 0;
       return number.format(
         lastDisplayed(
           this.params.size,
@@ -851,6 +826,25 @@ export function FFTable(settings) {
       }));
     },
 
+    // the wire wants query-prefixed names, exactly as a header click writes them
+    _wireSort() {
+      this.params.sort = this.sort.map((e) => ({
+        ...e,
+        col: this.queryColumns[e.col] ?? e.col,
+      }));
+    },
+
+    // the wire wants what the person typed, trimmed (protocol 2.1): a blank
+    // value is an inactive entry there, exactly as it is in local mode
+    _wireParams() {
+      const trim = (v) => (typeof v === "string" ? v.trim() : v);
+      return {
+        ...this.params,
+        search: trim(this.params.search),
+        filter: (this.params.filter ?? []).map((e) => ({ ...e, value: trim(e.value), value2: trim(e.value2) })),
+      };
+    },
+
     // toggle the sort state between 'null', 'asc' and 'desc'; shift+click
     // stacks the column into a multi-column sort regardless of the mode
     toggleSortColumn(col, multi = false) {
@@ -859,11 +853,6 @@ export function FFTable(settings) {
 
     goFirstPage() {
       this.params.pos = 0;
-      this.fetch();
-    },
-
-    goLastPage() {
-      this.params.pos = this.state.count - 1;
       this.fetch();
     },
 
@@ -899,8 +888,9 @@ export function FFTable(settings) {
       // actually carries — an absent param must not wipe what was restored.
       // Grids without a stateKey start at the same defaults as before, so a
       // bare reload still opens page 1.
-      const pos = query.get("pos");
-      if (pos !== null) this.params.pos = Number(pos) || 0;
+      const pos = Number(query.get("pos"));
+      // a hand-edited URL names a page only with a non-negative integer (same rule as a saved layout)
+      if (Number.isInteger(pos) && pos >= 0) this.params.pos = pos;
       const q = query.get("q");
       if (q !== null) this.params.search = q;
       const sorts = query
@@ -917,10 +907,7 @@ export function FFTable(settings) {
         );
       if (sorts.length) {
         this.sort = sorts;
-        this.params.sort = sorts.map((e) => ({
-          ...e,
-          col: this.queryColumns[e.col] ?? e.col,
-        }));
+        this._wireSort();
       }
       query.forEach((value, key) => {
         const prefix = key.startsWith("f2_") ? "f2_" : key.startsWith("f_") ? "f_" : null;
@@ -947,7 +934,7 @@ export function FFTable(settings) {
       });
       const search = query.toString();
       history.replaceState(
-        null,
+        history.state, // a router's own state must survive the grid's bookmark
         "",
         `${location.pathname}${search ? "?" + search : ""}${location.hash}`,
       );
@@ -957,11 +944,13 @@ export function FFTable(settings) {
     // table.stateKey set they persist under fftable.layout.<key>.
 
     buildCols() {
+      // filter() hands back a fresh array, so sort() never touches the config
+      // (toSorted would read better, but needs Safari 16)
       const visible = this.fields
         .filter((e) => e.visible && !e.hidden)
         // pin is a sort band: lefts first, then the rest, then rights — pinned
         // columns end up contiguous at the edges without mutating order
-        .toSorted((a, b) => this.pinBand(a) - this.pinBand(b) || a.order - b.order);
+        .sort((a, b) => this.pinBand(a) - this.pinBand(b) || a.order - b.order);
       this.cols = visible.map((e) => e.name);
       this.titles = visible.map((e) => e.title);
       this.pruneSort();
@@ -981,7 +970,7 @@ export function FFTable(settings) {
       // comparator is a no-op sort otherwise
       return this.fields
         .filter((e) => !e.hidden)
-        .toSorted(
+        .sort(
           (a, b) => this.pinBand(a) - this.pinBand(b) || (a.order ?? 0) - (b.order ?? 0),
         );
     },
@@ -1123,6 +1112,7 @@ export function FFTable(settings) {
       }
       this.colWidths = {};
       this.quick = "";
+      this.facets = {};
       this.params.search = "";
       for (const entry of this.params.filter) {
         entry.value = "";
@@ -1131,10 +1121,7 @@ export function FFTable(settings) {
       }
       this.sort = this.initialSort();
       this.pruneSort();
-      this.params.sort = this.sort.map((e) => ({
-        ...e,
-        col: this.queryColumns[e.col] ?? e.col,
-      }));
+      this._wireSort();
       this.params.pos = 0;
       this.buildCols();
       this.fetch();
@@ -1235,7 +1222,7 @@ export function FFTable(settings) {
           if (this.pinSide(c) === "left") px += widths[c] ?? 0;
         }
         // the selection column sits before every data column and pins implicitly
-        if (col !== "__selection" && this.selectionColumn) px += widths.__selection ?? 0;
+        if (this.selectionColumn) px += widths.__selection ?? 0;
       } else {
         let after = false;
         for (const c of cols) {
@@ -1298,10 +1285,26 @@ export function FFTable(settings) {
         this.fetch();
         return;
       }
-      this.rows = quickMatch(this.applyFacets(this.mergePending(this._rawRows ?? [])), this.quick, this.cols);
+      this._paint(this._rawRows ?? []);
+      this.saveLayout();
+    },
+
+    /**
+     * The wire pipeline onto the screen. `rows` are the unfiltered rows as
+     * fetched — remembered as `_rawRows`, the source a later quick-filter
+     * keystroke repaints from. this.rows is always a fresh array: a write keeps
+     * the two in step separately (see _setRow), so they must never alias.
+     */
+    _paint(rows) {
+      this._rawRows = rows;
+      this.rows = this._pipeline(rows);
       this.syncRowState(); // Row set replaced — index-keyed selection is stale
       this.clearSelection();
-      this.saveLayout();
+    },
+
+    // staged ops, facets, quick filter — in that order
+    _pipeline(rows, appendAdds = true) {
+      return [...quickMatch(this.applyFacets(this.mergePending(rows, appendAdds)), this.quick, this.cols)];
     },
 
     // ---- Set filter (facet checkboxes in the filter panel) ---------------
@@ -1348,6 +1351,7 @@ export function FFTable(settings) {
       return Object.values(this.facets ?? {}).filter((v) => v.length > 0).length;
     },
 
+    // replace a facet's checked values — an empty list clears it — and re-apply
     setFacet(name, values) {
       if (this.table.data) {
         const entry = this.params.filter.find((e) => e.name === name);
@@ -1361,6 +1365,8 @@ export function FFTable(settings) {
         delete this.facets[name];
       }
       this.saveLayout();
+      if (this.table.data) this.goFirstPage();
+      else this.applyQuickFilter(); // page-local: re-apply without a round trip
     },
 
     toggleFacet(name, value) {
@@ -1369,8 +1375,12 @@ export function FFTable(settings) {
         ? current.filter((v) => v !== String(value))
         : [...current, String(value)];
       this.setFacet(name, next);
-      if (this.table.data) this.goFirstPage();
-      else this.applyQuickFilter(); // page-local: re-apply without a round trip
+    },
+
+    // a group's identity: the \u0000 sentinel keeps null/undefined from merging
+    // with a literal "null" string
+    groupKey(row, col) {
+      return row[col] == null ? "\u0000" : String(row[col]);
     },
 
     // Grouping is a pure render layer over this.rows: selection, keyboard and
@@ -1384,8 +1394,7 @@ export function FFTable(settings) {
       const order = [];
       const byValue = new Map();
       this.rows.forEach((row, idx) => {
-        // \u0000 sentinel keeps null/undefined from merging with a literal "null" string
-        const key = row[col] == null ? "\u0000" : String(row[col]);
+        const key = this.groupKey(row, col);
         if (!byValue.has(key)) {
           byValue.set(key, { value: row[col], key, rows: [] });
           order.push(byValue.get(key));
@@ -1411,7 +1420,11 @@ export function FFTable(settings) {
       if (!members.length) return sums;
       for (const col of this.cols) {
         if (col === this.table.groupBy) continue;
-        const nums = members.map((row) => Number(row[col]));
+        // null, "" and booleans are not numbers: Number() would make them 0 and 1
+        const nums = members.map((row) => {
+          const v = row[col];
+          return typeof v === "number" || (typeof v === "string" && v.trim() !== "") ? Number(v) : NaN;
+        });
         if (nums.every(Number.isFinite)) sums[col] = nums.reduce((a, b) => a + b, 0);
       }
       return sums;
@@ -1489,17 +1502,18 @@ export function FFTable(settings) {
     },
 
     async loadChildren(id) {
+        const seq = this.state.reqSeq; // a page change or a newer request supersedes this one
       try {
-        const field = this.fields.find((f) => f.name === this.table.parentKey);
-        const col = field ? (field.queryPrefix ? `${field.queryPrefix}.${field.name}` : field.name) : this.table.parentKey;
+        const col = this.queryColumns[this.table.parentKey] ?? this.table.parentKey;
+        const wire = this._wireParams();
         const payload = {
-          ...this.params,
+          ...wire,
           pos: 0,
           // one shot: a node's children are not paged inside the tree, so ask
           // for the protocol's documented adapter clamp instead of pageSize
           // (30 default would silently truncate large sub-trees)
           size: 500,
-          filter: [...(this.params.filter || []), { col, op: "=", value: id }],
+          filter: [...(wire.filter || []), { col, op: "=", value: id }],
         };
         const response = await fetchData(this.table.url, payload);
         const rows = decodeRows(response?.subset || [], this.fields);
@@ -1507,7 +1521,10 @@ export function FFTable(settings) {
         if (Number(response?.total) > rows.length) {
           console.warn(`FFTable: node "${id}" has ${response.total} children; ${rows.length} arrived (adapters clamp a page to 500 rows).`);
         }
-        this.rows.push(...this.mergePending(rows));
+        if (seq !== this.state.reqSeq) return; // its node left the page meanwhile
+        // children join the loaded rows through the same pipeline (a staged add is already on screen)
+        this._rawRows?.push(...rows);
+        this.rows.push(...this._pipeline(rows, false));
         this.childrenLoaded.add(String(id));
         this.expandedNodes.add(String(id));
         this.syncRowState();
@@ -1524,8 +1541,11 @@ export function FFTable(settings) {
       if (this.table.parentKey) {
         const pk = this.form.pk;
         const byId = new Map(this.rows.map((r) => [String(r[pk]), r]));
-        let p = row[this.table.parentKey];
-        while (p != null && byId.has(String(p))) {
+        const seen = new Set();
+        for (let p = row[this.table.parentKey]; p != null && byId.has(String(p)); ) {
+          // a parent cycle has no root, so none of its rows is ever rendered
+          if (seen.has(String(p))) return true;
+          seen.add(String(p));
           if (!this.expandedNodes.has(String(p))) return true;
           p = byId.get(String(p))[this.table.parentKey];
         }
@@ -1533,7 +1553,7 @@ export function FFTable(settings) {
       }
       const col = this.table.groupBy;
       if (!col) return false;
-      return this.collapsedGroups.has(String(row[col]));
+      return this.collapsedGroups.has(this.groupKey(row, col));
     },
 
     stepCursor(dir) {
@@ -1552,12 +1572,20 @@ export function FFTable(settings) {
 
     doSort(event, col) {
       this.toggleSortColumn(col, event?.shiftKey);
-      this.params.sort = this.sort.map((e) => ({
-        ...e,
-        col: this.queryColumns[e.col],
-      }));
+      this._wireSort();
       this.params.pos = 0;
       this.fetch();
+    },
+
+    /** Select every live row between two indices, inclusive. */
+    _selectRange(from, to) {
+      const start = Math.min(from, to);
+      const end = Math.max(from, to);
+      for (let i = start; i <= end; i++) {
+        if (this.state.rowState[i]) {
+          this.state.rowState[i].selected = true;
+        }
+      }
     },
 
     /**
@@ -1601,14 +1629,7 @@ export function FFTable(settings) {
           this.state.lastSelectedIndex !== -1 &&
           this.state.lastSelectedIndex !== index
         ) {
-          // Range selection
-          const start = Math.min(this.state.lastSelectedIndex, index);
-          const end = Math.max(this.state.lastSelectedIndex, index);
-          for (let i = start; i <= end; i++) {
-            if (this.state.rowState[i]) {
-              this.state.rowState[i].selected = true;
-            }
-          }
+          this._selectRange(this.state.lastSelectedIndex, index);
         } else if (isToggle) {
           // Toggle selection
           rowState.selected = !rowState.selected;
@@ -1737,13 +1758,7 @@ export function FFTable(settings) {
           this.state.lastSelectedIndex !== -1 &&
           this.state.lastSelectedIndex !== index
         ) {
-          const start = Math.min(this.state.lastSelectedIndex, index);
-          const end = Math.max(this.state.lastSelectedIndex, index);
-          for (let i = start; i <= end; i++) {
-            if (this.state.rowState[i]) {
-              this.state.rowState[i].selected = true;
-            }
-          }
+          this._selectRange(this.state.lastSelectedIndex, index);
         }
       }
 
@@ -1771,14 +1786,15 @@ export function FFTable(settings) {
     async loadMore() {
       if (this.meta.loading || !this.table.progressiveLoad) return;
 
-      const currentPage = Math.floor(this.rows.length / this.params.size);
+      // counted on the unfiltered rows: a quick filter may have thinned this.rows
+      const currentPage = Math.floor((this._rawRows ?? this.rows).length / this.params.size);
       if (currentPage >= this.state.count) return;
 
       this.meta.progressiveLoading = true;
       this.params.pos = currentPage;
 
       try {
-        await this.fetch();
+        await this.fetch(true);
       } finally {
         this.meta.progressiveLoading = false;
       }
@@ -1787,7 +1803,6 @@ export function FFTable(settings) {
     // Memory management
     addObserver(observer) {
       this.state.observers.add(observer);
-      return () => this.state.observers.delete(observer);
     },
 
     addEventListener(element, event, handler) {
@@ -1799,19 +1814,16 @@ export function FFTable(settings) {
       handlers.add(wrappedHandler);
       listeners.set(event, handlers);
       this.state.eventListeners.set(element, listeners);
-
-      return () => {
-        element.removeEventListener(event, wrappedHandler);
-        handlers.delete(wrappedHandler);
-        if (handlers.size === 0) listeners.delete(event);
-        if (listeners.size === 0) this.state.eventListeners.delete(element);
-      };
     },
 
     cleanup() {
       if (this.state.cleaned) return; // pagehide + unmount may both call this
       this.state.cleaned = true;
       gridsOnPage = Math.max(0, gridsOnPage - 1); // keep the urlState gate honest across remounts
+      window.removeEventListener("pagehide", this._onPageHide);
+      // a response still in flight belongs to a grid that is gone: it must not
+      // paint, persist a layout, or rewrite the URL of whatever page is current
+      this.state.reqSeq++;
 
       // Cleanup observers
       this.state.observers.forEach((observer) => observer.disconnect());
@@ -1864,21 +1876,6 @@ export function FFTable(settings) {
         return value === this.data[field] || this.captions.FieldsMatch;
       },
       // No "custom" here: validateField runs a page's own function in its own branch below.
-    },
-
-    getFieldError(fieldName) {
-      if (!this.form?.fields) return null;
-      const field = this.form.fields.find((f) => f.name === fieldName);
-      if (!field?.validation) return null;
-      const error = this.errors?.[fieldName];
-      return error ? String(error) : null;
-    },
-
-    hasErrors() {
-      if (!this.form?.fields) return false;
-      const validationFields = this.form.fields.filter((f) => f.validation);
-      if (validationFields.length === 0) return false;
-      return validationFields.some((field) => this.errors?.[field.name]);
     },
 
     async validateField(field, value) {
@@ -2026,12 +2023,13 @@ export function FFTable(settings) {
       modalBody?.querySelector("input")?.focus();
 
       this.fields.forEach((f) => {
-        f.type == "date" &&
-          (this.data[f.name] = dayjs(this.data[f.name]).format("YYYY-MM-DD"));
-        f.type == "datetime-local" &&
-          (this.data[f.name] = dayjs(this.data[f.name]).format(
-            "YYYY-MM-DDTHH:mm",
-          ));
+        // an empty or unparsable date stays as it is: dayjs(undefined) is "now"
+        // and dayjs(null) formats as "Invalid Date" — either would be posted on save
+        if (f.type != "date" && f.type != "datetime-local") return;
+        const value = this.data[f.name];
+        const d = dayjs(value);
+        if (value == null || value === "" || !d.isValid()) return;
+        this.data[f.name] = d.format(f.type == "date" ? "YYYY-MM-DD" : "YYYY-MM-DDTHH:mm");
       });
       isFunction(this.form.onShow) &&
         (this.data = await this.form.onShow(
@@ -2049,10 +2047,13 @@ export function FFTable(settings) {
     deleteDialog() {
       if (!this.selection.length) return;
       const pk = this.pk();
-      // The popup shows its message as text: no markup around the key, nothing to escape.
-      const delDisplay = isFunction(this.form.deleteDisplay)
-        ? this.form.deleteDisplay(this.data)
-        : Object.values(pk).join(", ");
+      // The popup renders its message as HTML (error texts carry <br>), so the
+      // row's own words are escaped here.
+      const delDisplay = escapeHtml(
+        isFunction(this.form.deleteDisplay)
+          ? this.form.deleteDisplay(this.data)
+          : Object.values(pk).join(", "),
+      );
       const { Delete, ConfirmDelete } = this.captions;
       this.confirmPopup(Delete, `${ConfirmDelete} ${delDisplay}`, () => {
         this.form.oper = "del";
@@ -2143,6 +2144,14 @@ export function FFTable(settings) {
       // One request at a time: a click arriving while the form is being validated or saved
       // is ignored, and the flag only clears once that request has settled.
       if (this.meta.saving) return;
+      // an edit or delete acts on the selected row. A refetch while the form was
+      // open clears that selection (it is index-keyed): the saved row must not
+      // land on rows[undefined], nor may a delete take row 0 off the screen.
+      const idx = this.selection[0];
+      if (this.form.oper !== "add" && idx == null) {
+        popupError("The row this form acts on is no longer on screen — nothing was sent");
+        return;
+      }
       this.meta.saving = true;
       try {
         if (this.form.oper !== "del" && !(await this.validateForm())) {
@@ -2208,16 +2217,9 @@ export function FFTable(settings) {
           !hasFileField,
           this.form?.csrf,
         );
-        let idx = this.selection[0];
         let row = response;
         // del answers {"success":true} with no row (protocol 4.2) — nothing to decode
-        if (row) {
-          this.fields
-            .filter((e) => e.decoder)
-            .forEach((f) => {
-              row[f.name] = f.decoder(row[f.name], f.name, row);
-            });
-        }
+        if (row) decodeRows([row], this.fields);
         // clear file input
         document
           .querySelectorAll("#" + this.form.id + ' [type="file"]')
@@ -2225,6 +2227,7 @@ export function FFTable(settings) {
         switch (this.form.oper) {
           case "add":
             this.rows.unshift(row);
+            this._rawRows?.unshift(row); // the quick filter repaints from the unfiltered rows
             // Add new row state at the beginning
             this.state.rowState.unshift({ selected: false });
             // Update selections by shifting indices
@@ -2241,30 +2244,26 @@ export function FFTable(settings) {
             }
             break;
           case "edit":
-            this.rows[idx] = row;
+            this._setRow(idx, row);
             // Row state remains the same since we're just updating the data, not the selection.
             // A copy, not the row itself: the form edits this object in place, and a cancelled
             // edit must not change what the grid shows.
             this.data = { ...row };
-            isFunction(this.form.onSubmitted) &&
-              (this.data = await this.form.onSubmitted(row, this.form.oper));
+            if (isFunction(this.form.onSubmitted)) {
+              // a returned row replaces the form's data; nothing returned leaves it on the saved row
+              const returned = await this.form.onSubmitted(row, this.form.oper);
+              if (returned) this.data = returned;
+            }
             break;
-          case "del":
-            // Remove the row and corresponding row state
-            this.rows.splice(idx, 1);
-            this.state.rowState.splice(idx, 1);
-
+          case "del": {
+            const raw = this._rawRows?.indexOf(this.rows[idx]) ?? -1;
+            this.removeRowAt(idx);
+            if (raw >= 0) this._rawRows.splice(raw, 1);
             // Update data to next selected row if any, otherwise clear
             const remainingSelections = this.selection;
-            if (remainingSelections.length > 0) {
-              this.data = { ...this.rows[remainingSelections[0]] };
-            } else {
-              this.data = {};
-            }
-
-            this.state.total--;
-            this.syncPaging();
+            this.data = remainingSelections.length ? { ...this.rows[remainingSelections[0]] } : {};
             break;
+          }
           default:
             break;
         }
@@ -2301,7 +2300,6 @@ export function FFTable(settings) {
     // Uploader
     deleteUrl: "",
     uploadUrl: "",
-    downloadUrl: "",
     fileUpload: null,
     uploadProcess(description, callback, other) {
       if (!this.uploadUrl) {
@@ -2353,12 +2351,8 @@ export function FFTable(settings) {
         );
         const idx = this.selection[0];
         if (idx != null && this.rows[idx]) {
-          this.fields
-            .filter((e) => e.decoder)
-            .forEach((f) => {
-              row[f.name] = f.decoder(row[f.name], f.name, row);
-            });
-          this.rows[idx] = row;
+          decodeRows([row], this.fields);
+          this._setRow(idx, row);
           this.data = { ...row }; // a copy: the form keeps editing this object
         }
       } catch (err) {
@@ -2375,6 +2369,17 @@ export function FFTable(settings) {
       );
     },
 
+    /**
+     * A saved row replaces the one at `idx` on screen and in the unfiltered
+     * rows (`_rawRows`): the two diverge once a filter is active, and the
+     * quick filter repaints from the latter.
+     */
+    _setRow(idx, row) {
+      const raw = this._rawRows?.indexOf(this.rows[idx]) ?? -1;
+      this.rows[idx] = row;
+      if (raw >= 0) this._rawRows[raw] = row;
+    },
+
     /** Remove one row (and its rowState slot) from the flat view. */
     removeRowAt(i) {
       this.rows.splice(i, 1);
@@ -2388,8 +2393,10 @@ export function FFTable(settings) {
      * know about staged ops yet, so any refetch (sort/page/filter/search)
      * must not wipe them off the screen.
      * @param {any[]} rows
+     * @param {boolean} [appendAdds=true] - false when the rows join the loaded
+     *   ones (a later page, tree children): a staged add is already on screen
      */
-    mergePending(rows) {
+    mergePending(rows, appendAdds = true) {
       const ops = this.state.pendingOps ?? [];
       if (!ops.length) return rows;
       let out = rows.filter(
@@ -2399,7 +2406,7 @@ export function FFTable(settings) {
         if (op.oper === "edit") {
           const row = out.find((r) => this.pkMatches(r, op.pk));
           if (row) Object.assign(row, op.data);
-        } else if (op.oper === "add") {
+        } else if (op.oper === "add" && appendAdds) {
           // staged adds never come back from the server; append once per fetch
           if (!out.includes(op.row)) out.push({ ...op.row, ...op.data });
         }
@@ -2418,8 +2425,9 @@ export function FFTable(settings) {
       const data = requestData.data ?? {};
       if (oper === "add") {
         // __temp rides on the row itself (not just op.pk) so mergePending
-        // copies keep the identity matchable across refetches.
-        const seq = this.state.reqSeq++;
+        // copies keep the identity matchable across refetches. Its own
+        // counter: reqSeq is the sequence that discards stale responses.
+        const seq = ++this.state.stagedSeq;
         const row = { ...data, __temp: seq };
         this.rows.unshift(row);
         this.state.rowState.unshift({ selected: false });
@@ -2574,7 +2582,8 @@ export function FFTable(settings) {
       }
       const secVal = this.data[section];
       secVal.downloadkey &&
-        popupDialog("Delete file", `Delete file "${secVal.name}"?`, async () => {
+        // the dialog renders its message as HTML: a file name is data
+        popupDialog("Delete file", `Delete file "${escapeHtml(secVal.name)}"?`, async () => {
           try {
             await fetchData(
               this.deleteUrl,
@@ -2591,33 +2600,6 @@ export function FFTable(settings) {
           if (this.form.oper === "edit") await this.autoSave();
         });
     },
-    initUploader(uploadUrl, deleteUrl, downloadUrl, accept) {
-      this.uploadUrl = uploadUrl;
-      this.deleteUrl = deleteUrl;
-      this.downloadUrl = downloadUrl;
-      const fileUpload = document.createElement("input");
-      fileUpload.setAttribute("type", "file");
-      fileUpload.setAttribute("id", "fileUpload" + secureRandom(3));
-      fileUpload.setAttribute("accept", accept);
-      fileUpload.setAttribute("class", "hidden");
-      fileUpload.addEventListener("change", () => {
-        const selectedFile = fileUpload.files[0];
-        if (selectedFile) {
-          const callback = fileUpload.getAttribute("data-callback");
-          const description = fileUpload.getAttribute("data-description");
-          const other = fileUpload.getAttribute("data-other");
-          const formData = new FormData();
-          formData.append("description", description);
-          formData.append("file", selectedFile);
-          fetchData(uploadUrl, formData, false)
-            .then((data) => this[callback](data, other))
-            .catch((err) => popupError(err));
-        }
-      });
-      document.body.append(fileUpload);
-      this.fileUpload = fileUpload;
-    },
-
     /**
      * Setter for table footer. This method will search an element which
      * has `name` property = `prop`, and set `value` property with `newValue`.
@@ -2641,9 +2623,8 @@ export function FFTable(settings) {
       return row.find((item) => item?.name === name) || {};
     },
 
-    // Export: CSV, JSON, XLS-as-HTML. Ported from the PHP fork; the toolbar
-    // dropdown wiring (table.exportable, table.actions overrides) lands
-    // with the neutral templates in phase 2.
+    // Export: CSV, JSON, XLS-as-HTML, ported from the PHP fork. The toolbar
+    // dropdown (table.exportable) and the table.actions overrides call these.
     saveCsv() {
       const csv = toCsv(this.titles, this.cols, this.rows);
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -2718,6 +2699,7 @@ export function FFTable(settings) {
           event.event === "select"
             ? this.table.onMasterChange(event.data)
             : this.table.limit;
+        this.params.pos = 0; // another master's rows start on their first page
         this.fetch();
       }
     },

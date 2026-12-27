@@ -1,35 +1,12 @@
 // @ts-check
 
-// functioning, valuing, and alpining are also called from template
-// expressions (Alpine resolves them via the window scope); the built IIFE
-// must expose them globally for that.
+// functioning, valuing and alpining are called from template expressions. The
+// grid exposes them on its component scope; the built IIFE also puts them on
+// window for pages that call them in their own markup.
 
-/**
- * Partially applies a callable: function -> (...args) => a(...args, b);
- * null/undefined -> () => null; anything else -> () => a. The result is
- * always a function (truthy) - this is NOT a callable predicate.
- * Verbatim from the framework's util.js.
- * @param {unknown} f
- * @returns {boolean}
- */
+/** @param {unknown} f @returns {boolean} */
 export const isFunction = (f) => Boolean(f && typeof f === "function");
 
-/**
- * Uniform integer in [0, max) from crypto.getRandomValues, with rejection
- * sampling to avoid modulo bias.
- * Verbatim from the framework's util.js.
- * @param {number} max
- * @returns {number}
- */
-export function secureRandom(max) {
-    const array = new Uint32Array(1);
-    crypto.getRandomValues(array);
-    const maxUint32 = 4294967295;
-    if (array[0] >= maxUint32 - (maxUint32 % max)) {
-        return secureRandom(max); // Recursively try again
-    }
-    return array[0] % max;
-}
 /**
  * Wrap a function-or-constant: functions get the caller's arguments plus `b`
  * appended last; constants and null become functions returning themselves /

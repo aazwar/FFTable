@@ -5,9 +5,10 @@
  * detects the encoding. Cells are CSV-escaped (quoted, quotes doubled), not
  * JSON-escaped: Excel and Google Sheets read "" but not \" — the JSON form
  * shifted every following column as soon as a value contained a quote.
- * String cells that look like formulas (= + @) get a leading apostrophe so
- * Excel shows them as text; numbers are untouched, so negatives stay
- * numeric. Two quirks inherited from the PHP fork, pinned by tests: null
+ * String cells that could start a formula or a DDE call (= + - @, or a
+ * leading tab/CR) get a leading apostrophe so Excel shows them as text;
+ * numbers are untouched, so negative numbers stay numeric. Two quirks
+ * inherited from the PHP fork, pinned by tests: null
  * becomes the unquoted literal null, undefined becomes an empty field.
  * Ported from the PHP fork (saveCsv / saveCsvSelected); escaping and BOM
  * deliberately diverge from the fork for Excel compatibility.
@@ -21,7 +22,7 @@ export function toCsv(titles, cols, rows) {
         if (v === undefined) return "";
         if (v === null) return "null";
         if (typeof v === "string") {
-            if (/^[=+@]/.test(v)) v = "'" + v;
+            if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
             return '"' + v.replace(/"/g, '""') + '"';
         }
         if (typeof v === "number" || typeof v === "boolean") return String(v);

@@ -68,6 +68,24 @@ test("inline edit seam: dblclick hook + editor gated on state.editingCell", () =
     assert.ok(table.includes("cancelInlineEdit?.()"));
 });
 
+test("every method the template calls exists on the component", async () => {
+    globalThis.window = { addEventListener() {}, removeEventListener() {} };
+    globalThis.location = { search: "" };
+    const { FFTable } = await import("../src/js/fftable.js");
+    const grid = FFTable({ fields: [{ name: "id", title: "ID" }], form: { pk: "id" }, table: { deferLoading: true } });
+    grid.init();
+    // a name called in an expression — `name(`, not after a member access;
+    // `name?.(` is a Pro hook the core may legitimately lack
+    const called = new Set();
+    for (const m of table.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\??\(/g)) {
+        if (!m[0].includes("?.(")) called.add(m[1]);
+    }
+    const globals = new Set(["Boolean", "String", "Number", "Math", "Object", "Array", "JSON", "Date", "parseInt", "parseFloat", "isNaN", "$nextTick"]);
+    const missing = [...called].filter((name) => !globals.has(name) && typeof grid[name] !== "function");
+    assert.deepEqual(missing, []); // Alpine fails these silently at runtime
+    assert.ok(called.size > 30, `the scan read ${called.size} names`);
+});
+
 test("print polish: toolbar and pager hide on print (pdf via browser)", () => {
     const toolbar = table.split("\n").find((l) => l.includes("justify-between gap-3 border-b"));
     const pager = table.split("\n").find((l) => l.includes("-space-x-px bg-white"));

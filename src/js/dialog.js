@@ -170,7 +170,7 @@ function notice(type, fallbackTitle, message, title, onOk) {
             title: title || fallbackTitle,
             message: renderMessage(message),
             type,
-            okTitle: type === "error" ? "Ok" : "Ok",
+            okTitle: "Ok",
             onOk,
         })
     );

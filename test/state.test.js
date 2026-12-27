@@ -205,7 +205,185 @@ test("resetState works without a stateKey (memory-only reset)", async () => {
     assert.equal(grid.quick, "");
 });
 
+test("a hand-edited URL names a page only with a non-negative integer", () => {
+    const grid = makeGrid();
+    grid.init();
+    for (const [search, expected] of [
+        ["?pos=2", 2],
+        ["?pos=1.5", 2], // fractional: not a page
+        ["?pos=-1", 2], // negative: not a page
+        ["?pos=abc", 2], // not a number
+        ["?pos=0", 0], // the first page is a valid bookmark
+    ]) {
+        dom.reconfigure({ url: "https://fftable.test/" + search });
+        globalThis.location = dom.window.location;
+        grid.readUrl();
+        assert.equal(grid.params.pos, expected, search); // an unusable value leaves the page as it was
+    }
+    dom.reconfigure({ url: "https://fftable.test/" });
+    globalThis.location = dom.window.location;
+});
+
+test("bookkeeping the page into the address bar keeps the history state a router left there", () => {
+    const grid = makeGrid();
+    grid.init();
+    history.replaceState({ key: "route-42" }, "", "/?view=orders");
+    grid.params.pos = 1;
+    grid.writeUrl();
+    assert.equal(location.search, "?view=orders&pos=1");
+    assert.deepEqual(history.state, { key: "route-42" }); // not nulled by the grid's own bookmark
+    history.replaceState(null, "", "/");
+});
+
+test("the wire request carries the whole §2 shape: limit, fields, searchable ops, filter entries, trimmed values", async () => {
+    const sent = [];
+    globalThis.fetch = async (url, config) => {
+        sent.push(JSON.parse(config.body));
+        return new Response(JSON.stringify({ success: true, data: { subset: [], total: 0 } }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+        });
+    };
+    try {
+        const grid = FFTable({
+            fields: [
+                { name: "id", title: "ID" },
+                { name: "name", title: "Name", searchable: true, queryPrefix: "u" },
+                { name: "note", title: "Note", searchable: "gte", filter: "BETWEEN", queryPrefix: "u" },
+                { name: "internal", title: "Internal", hidden: true, filter: { op: "=", facet: true } },
+                { name: "virtual", title: "Virtual", virtual: true },
+            ],
+            form: { pk: "id" },
+            table: { containerId: "st", url: "/rows", deferLoading: true, limit: [{ col: "tenant", op: "=", value: 7 }] },
+        });
+        grid.init();
+        grid.params.search = "  azrul  ";
+        Object.assign(grid.params.filter.find((e) => e.name === "note"), { value: " 100 ", value2: "500  " });
+        await grid.fetch();
+        const body = sent[0];
+        assert.deepEqual(body.searchable, [{ col: "u.name", op: "LIKE" }, { col: "u.note", op: "gte" }]); // `true` means LIKE (protocol 2.2)
+        assert.deepEqual(body.filter, [
+            { title: "Note", col: "u.note", name: "note", op: "BETWEEN", value: "100", value2: "500", facet: false }, // a string filter is the op; trimmed on the wire (protocol 2.1)
+            { title: "Internal", col: "internal", name: "internal", op: "=", value: "", facet: true },
+        ]);
+        assert.equal(body.search, "azrul");
+        assert.deepEqual(body.limit, [{ col: "tenant", op: "=", value: 7 }]);
+        assert.deepEqual(body.fields, ["id", "u.name", "u.note", "internal"]); // hidden stays, virtual goes
+        assert.deepEqual([body.pos, body.size, body.sort], [0, 30, []]);
+        assert.equal(grid.params.filter[0].value, " 100 "); // what the person typed stays on screen
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test("a slow response never overwrites a newer one, and loading clears with the newest", async () => {
+    const pending = [];
+    globalThis.fetch = (url, config) => new Promise((r) => pending.push({ pos: JSON.parse(config.body).pos, r }));
+    try {
+        const grid = FFTable({ fields: [{ name: "id" }], form: { pk: "id" }, table: { containerId: "st", url: "/rows", deferLoading: true } });
+        grid.init();
+        const first = grid.fetch(); // page 0, slow
+        grid.params.pos = 1;
+        const second = grid.fetch(); // page 1, fast
+        const answer = (pos) =>
+            new Response(JSON.stringify({ success: true, data: { subset: [{ id: pos }], total: 60 } }), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+            });
+        pending[1].r(answer(1));
+        await second;
+        pending[0].r(answer(0));
+        await first;
+        assert.deepEqual(grid.rows.map((r) => r.id), [1]); // the newest request won
+        assert.equal(grid.state.pos, 1);
+        assert.equal(grid.meta.loading, false);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test("a failed load shows its error without spinning and retry recovers; an answer outside the envelope is an empty table", async () => {
+    let reply = () => new Response("boom", { status: 500, statusText: "boom" });
+    globalThis.fetch = async () => reply();
+    try {
+        const grid = FFTable({ fields: [{ name: "id" }], form: { pk: "id" }, table: { containerId: "st", url: "/rows", deferLoading: true } });
+        grid.init();
+        grid.rows = [{ id: 9 }];
+        await grid.fetch();
+        assert.equal(grid.meta.error?.message, "500 - boom"); // said out loud…
+        assert.equal(grid.meta.loading, false); // …and not left spinning
+        assert.deepEqual(grid.rows, [{ id: 9 }]); // the rows shown before stay
+        reply = () =>
+            new Response(JSON.stringify({ success: true, data: { subset: [{ id: 1 }], total: 1 } }), { status: 200, headers: { "content-type": "application/json" } });
+        grid.retry();
+        await grid.fetch();
+        assert.equal(grid.meta.error, null);
+        assert.deepEqual(grid.rows.map((r) => r.id), [1]);
+        reply = () => new Response(JSON.stringify({ success: true, subset: [{ id: 2 }] }), { status: 200, headers: { "content-type": "application/json" } });
+        await grid.fetch();
+        assert.deepEqual(grid.rows, []); // a top-level subset is not the envelope (protocol 2.3): empty, no error
+        assert.equal(grid.meta.error, null);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test("table.onInit runs once before any data, table.onFetched after every load with the position already adopted", async () => {
+    const order = [];
+    globalThis.fetch = async () =>
+        new Response(JSON.stringify({ success: true, data: { subset: [{ id: 1 }], total: 90, pos: 2 } }), { status: 200, headers: { "content-type": "application/json" } });
+    try {
+        const grid = FFTable({
+            fields: [{ name: "id" }],
+            form: { pk: "id" },
+            table: {
+                containerId: "st",
+                url: "/rows",
+                deferLoading: true,
+                onInit: () => order.push(`init rows=${grid.rows.length}`),
+                onFetched: (params) => order.push(`fetched pos=${params.pos} rows=${grid.rows.length}`),
+            },
+        });
+        grid.init();
+        await grid.fetch();
+        grid.params.pos = 1;
+        await grid.fetch();
+        assert.deepEqual(order, ["init rows=0", "fetched pos=2 rows=1", "fetched pos=2 rows=1"]); // the server's clamped page, once it is on screen
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
 // --- wire paging: the grid pages by the page size the adapter applied (protocol 2.3) ---
+
+test("a progressive grid appends only on loadMore: any other fetch starts over from the first page", async () => {
+    const sent = [];
+    globalThis.fetch = async (url, config) => {
+        const pos = JSON.parse(config.body).pos;
+        sent.push(pos);
+        const subset = pos === 0 ? [{ id: 1 }, { id: 2 }] : [{ id: 3 }, { id: 4 }];
+        return new Response(JSON.stringify({ success: true, data: { subset, total: 4 } }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+        });
+    };
+    try {
+        const grid = FFTable({
+            fields: [{ name: "id", title: "ID" }],
+            form: { pk: "id" },
+            table: { containerId: "st", url: "/rows", pageSize: 2, progressiveLoad: true, deferLoading: true },
+        });
+        grid.init();
+        await grid.fetch();
+        await grid.loadMore();
+        assert.deepEqual(grid.rows.map((r) => r.id), [1, 2, 3, 4]);
+        await grid.fetch(); // the refetch after a commit or a discard
+        assert.deepEqual(sent, [0, 1, 0]); // not page 1 again, appended to itself
+        assert.deepEqual(grid.rows.map((r) => r.id), [1, 2]);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
 
 test("a wire grid pages by the adapter's clamped page size, not the requested one", async () => {
     const page = Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Row ${i}`, qty: i }));
@@ -262,13 +440,13 @@ test("a progressive wire grid counts its pages by the applied size", async () =>
     }
 });
 
-test("a local grid falls back to the default page size when pageSize is below 1", async () => {
+test("a local grid falls back to the default page size when pageSize is not a positive integer", async () => {
     const data = Array.from({ length: 45 }, (_, i) => ({ id: i + 1, name: `Row ${i}` }));
     const realWarn = console.warn;
     const warnings = [];
     console.warn = (msg) => warnings.push(msg);
     try {
-        for (const pageSize of [0, -1, NaN]) {
+        for (const pageSize of [0, -1, NaN, 1.5, Infinity]) {
             warnings.length = 0;
             const grid = FFTable({
                 fields: [{ name: "id", title: "ID" }, { name: "name", title: "Name" }],

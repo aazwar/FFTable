@@ -207,6 +207,174 @@ test("mount runs a real grid end to end on the real Alpine instance", async () =
     unmount(el1); // keep the per-process grid counter honest for later tests
 });
 
+test("pagehide tears a leaving grid down, but not one entering the back/forward cache", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    const grid = makeGrid();
+    await new Promise((r) => setTimeout(r, 10));
+    grid.state.rowState[0].selected = true;
+    window.dispatchEvent(new dom.window.PageTransitionEvent("pagehide", { persisted: true }));
+    assert.equal(grid.state.cleaned, undefined); // only frozen: Back brings back its selection and its listeners
+    assert.equal(grid.state.rowState[0].selected, true);
+    window.dispatchEvent(new dom.window.PageTransitionEvent("pagehide", { persisted: false }));
+    assert.equal(grid.state.cleaned, true);
+    assert.equal(grid.state.rowState.length, 0);
+});
+
+test("a response that lands after cleanup paints nothing and leaves the next page's URL alone", async () => {
+    let release = null;
+    globalThis.fetch = () => new Promise((r) => (release = r));
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="late"></div>`;
+    const el = document.getElementById("late");
+    const grid = mount(el, {
+        fields: [{ name: "id", pk: true }],
+        form: { pk: "id" },
+        table: { containerId: "late", url: "/rows", sort: [{ col: "id", sort: "asc" }] },
+    });
+    await new Promise((r) => setTimeout(r, 20)); // the first request is in flight
+    assert.equal(grid.urlState, true); // the one grid of its page: it does bookmark its state
+    unmount(el);
+    history.replaceState({ key: "next-route" }, "", "/next"); // the app moved on
+    try {
+        release(
+            new Response(JSON.stringify({ success: true, data: { subset: [{ id: 1 }], total: 1 } }), {
+                headers: { "Content-Type": "application/json" },
+            }),
+        );
+        await new Promise((r) => setTimeout(r, 10));
+        assert.equal(grid.rows.length, 0); // nothing painted on the dead grid
+        assert.equal(location.search, ""); // its state was not bookmarked into the new route
+        assert.deepEqual(history.state, { key: "next-route" });
+    } finally {
+        history.replaceState(null, "", "/");
+    }
+});
+
+test("form.onFirstLoad runs once: after the first fetch, or right at init with deferLoading", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    let calls = 0;
+    const settings = {
+        fields: [{ name: "id", pk: true }],
+        form: { pk: "id", onFirstLoad: (data) => (calls++, data) },
+    };
+    // both placeholders are inserted and mounted in one tick, as onMounted and
+    // useLayoutEffect do (mount() keeps Alpine from initializing them twice)
+    document.body.innerHTML = `<div id="once"></div>`;
+    const el1 = document.getElementById("once");
+    const first = mount(el1, { ...settings, table: { containerId: "once", url: "/rows" } });
+    await new Promise((r) => setTimeout(r, 30)); // afterConstruct ran through Alpine's $nextTick, and the first fetch landed
+    assert.equal(calls, 1);
+    first.fetch();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(calls, 1); // a later fetch is not a first load
+    unmount(el1);
+
+    document.body.innerHTML = `<div id="twice"></div>`;
+    const el2 = document.getElementById("twice");
+    const deferred = mount(el2, {
+        ...settings,
+        table: { containerId: "twice", url: "/rows", deferLoading: true },
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(calls, 2); // init was the moment; afterConstruct did not add a second
+    deferred.fetch();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(calls, 2);
+    unmount(el2);
+});
+
+test("a row checkbox selects in multiple mode: the template hands the change event to the handler", async () => {
+    globalThis.fetch = async () =>
+        new Response(
+            JSON.stringify({ success: true, data: { subset: [{ id: 1, name: "Alpha" }, { id: 2, name: "Beta" }], total: 2 } }),
+            { headers: { "Content-Type": "application/json" } },
+        );
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="cb"></div>`;
+    const el = document.getElementById("cb");
+    const grid = mount(el, {
+        fields: [{ name: "id", pk: true }, { name: "name" }],
+        form: { pk: "id" },
+        table: { containerId: "cb", url: "/rows", selection: "multiple", selectionCheckbox: true },
+    });
+    try {
+        await new Promise((r) => setTimeout(r, 40)); // Alpine rendered the grid and its first page
+        const boxes = el.querySelectorAll('input[type="checkbox"][x-model^="state.rowState"]');
+        assert.equal(boxes.length, 2, "one per row");
+        for (const box of boxes) {
+            box.checked = true; // what the browser does before `change`
+            box.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+        }
+        assert.deepEqual(grid.selection, [0, 1]); // x-model ran first; the handler kept the checked state
+    } finally {
+        unmount(el);
+    }
+});
+
+test("mount initializes a grid exactly once, even right after a teardown", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="again"></div>`;
+    const el = document.getElementById("again");
+    mount(el, { fields: [{ name: "id", pk: true }], form: { pk: "id" }, table: { containerId: "again", url: "/rows" } });
+    await new Promise((r) => setTimeout(r, 20));
+    // StrictMode-style: unmount and mount again in one tick, then remount a live grid
+    unmount(el);
+    const again = mount(el, { fields: [{ name: "id", pk: true }], form: { pk: "id" }, table: { containerId: "again", url: "/rows" } });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(again.rows.length, 1); // the returned object is the live one: its init ran, and fetched
+    const live = mount(el, { fields: [{ name: "id", pk: true }], form: { pk: "id" }, table: { containerId: "again", url: "/rows" } });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(live.rows.length, 1);
+    assert.equal(again.state.cleaned, true); // the live grid it replaced was torn down
+    assert.equal(el.querySelectorAll("tbody tr[data-index]").length, 1); // one grid on the page, not two sets of rows
+    unmount(el);
+});
+
+test("a toolbar button without show is visible, and show() decides per render", async () => {
+    globalThis.fetch = async () =>
+        new Response(JSON.stringify({ success: true, data: { subset: [{ id: 1 }], total: 1 } }), { headers: { "Content-Type": "application/json" } });
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="tb"></div>`;
+    const el = document.getElementById("tb");
+    mount(el, {
+        fields: [{ name: "id", pk: true }],
+        form: { pk: "id" },
+        table: {
+            containerId: "tb",
+            url: "/rows",
+            toolbar: [{ title: "Plain" }, { title: "Never", show: () => false }, { title: "Till one is picked", show: (count) => count === 0 }],
+        },
+    });
+    try {
+        await new Promise((r) => setTimeout(r, 40));
+        const button = (title) => [...el.querySelectorAll("button")].find((b) => b.textContent.trim() === title);
+        assert.equal(button("Plain").style.display, ""); // no show(): shown
+        assert.equal(button("Never").style.display, "none");
+        assert.equal(button("Till one is picked").style.display, "");
+    } finally {
+        unmount(el);
+    }
+});
+
+test("an RTL locale mirrors the mounted grid, unless the page set its own direction", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="rtl-a"></div><div id="rtl-b" dir="ltr"></div>`;
+    const a = document.getElementById("rtl-a");
+    const b = document.getElementById("rtl-b");
+    const settings = { locale: "ar", fields: [{ name: "id", pk: true }], form: { pk: "id" }, table: { url: "/rows", deferLoading: true } };
+    mount(a, { ...settings, table: { ...settings.table, containerId: "rtl-a" } });
+    mount(b, { ...settings, table: { ...settings.table, containerId: "rtl-b" } });
+    await new Promise((r) => setTimeout(r, 40)); // afterConstruct ran through Alpine's $nextTick
+    assert.equal(a.getAttribute("dir"), "rtl");
+    assert.equal(b.getAttribute("dir"), "ltr"); // the page's own word wins
+    unmount(a);
+    unmount(b);
+});
+
 after(() => {
     delete globalThis.fetch;
     delete globalThis.csrfToken;
