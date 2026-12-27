@@ -16,6 +16,8 @@ import { translate } from "./i18n.js";
 // LOCALE also remains a page global for template expressions until the
 // neutral templates land (phase 2). No other framework runtime is consumed.
 
+const DEFAULT_PAGE_SIZE = 30;
+
 // Main FFTable function
 /**
  * Events in the FFTable class:
@@ -155,7 +157,7 @@ export function FFTable(settings) {
       showToolbar: true,
       showFilter: false,
       sort: [], // initial sorting [{ col: colname, sort: 'asc' }]
-      pageSize: 30,
+      pageSize: DEFAULT_PAGE_SIZE,
       formatter: {},
       sortable: {}, // default true, set this property to false to set unsortable
       noDataMessage: "", // empty → t('table.no_data') supplies the localized text
@@ -335,6 +337,13 @@ export function FFTable(settings) {
       this.params.fields = this.fields
         .filter((e) => !e.virtual)
         .map((e) => (e.queryPrefix ? e.queryPrefix + "." + e.name : e.name));
+      // Below 1 the grid hangs: pageCount → Infinity and pagination() never ends
+      if (!(this.table.pageSize >= 1)) {
+        console.warn(
+          `FFTable: pageSize must be ≥ 1, got ${this.table.pageSize} — using ${DEFAULT_PAGE_SIZE}`,
+        );
+        this.table.pageSize = DEFAULT_PAGE_SIZE;
+      }
       this.params.size = this.table.pageSize;
       this.params.limit = this.table.limit;
       this.params.sort = this.table.sort;

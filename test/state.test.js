@@ -261,3 +261,28 @@ test("a progressive wire grid counts its pages by the applied size", async () =>
         globalThis.fetch = realFetch;
     }
 });
+
+test("a local grid falls back to the default page size when pageSize is below 1", async () => {
+    const data = Array.from({ length: 45 }, (_, i) => ({ id: i + 1, name: `Row ${i}` }));
+    const realWarn = console.warn;
+    const warnings = [];
+    console.warn = (msg) => warnings.push(msg);
+    try {
+        for (const pageSize of [0, -1, NaN]) {
+            warnings.length = 0;
+            const grid = FFTable({
+                fields: [{ name: "id", title: "ID" }, { name: "name", title: "Name" }],
+                form: { pk: "id" },
+                table: { containerId: "st", data, pageSize },
+            });
+            grid.init();
+            await grid.fetch();
+            const said = warnings.filter((w) => String(w).includes("pageSize"));
+            assert.equal(grid.rows.length, 30, `pageSize ${pageSize}`); // ceil(45 / 0) is Infinity: the pager never returned
+            assert.equal(grid.state.count, 2, `pageSize ${pageSize}`);
+            assert.equal(said.length, 1, `pageSize ${pageSize}`); // said out loud
+        }
+    } finally {
+        console.warn = realWarn;
+    }
+});
