@@ -1949,9 +1949,11 @@ function localMatch(rows, params, fields) {
 }
 function pageFromResponse(response, size, requestedPos) {
   let total = response.total || 0;
-  let count = Math.ceil(total / size);
+  const limit = response.limit;
+  const applied = typeof limit === "number" && limit > 0 ? limit : size;
+  let count = Math.ceil(total / applied);
   let pos = response.pos ?? requestedPos;
-  return { total, count, pos };
+  return { total, count, pos, size: applied };
 }
 
 // src/js/util.js
@@ -2676,8 +2678,10 @@ function FFTable(settings) {
           if (this.table.progressiveLoad) {
             if (this.params.pos === 0) {
               this.rows = this.mergePending(rows);
-              this.state.total = response.total || 0;
-              this.state.count = Math.ceil(this.state.total / this.params.size);
+              const { total, count, size } = pageFromResponse(response, this.params.size, 0);
+              this.state.total = total;
+              this.state.count = count;
+              this.params.size = size;
               this.clearSelection();
             } else {
               this.rows.push(...this.mergePending(rows));
@@ -2689,13 +2693,14 @@ function FFTable(settings) {
             this.rows = quickMatch(this.applyFacets(rows), this.quick, this.cols);
             this.syncRowState();
             this.clearSelection();
-            const { total, count, pos } = pageFromResponse(
+            const { total, count, pos, size } = pageFromResponse(
               response,
               this.params.size,
               this.params.pos
             );
             this.state.total = total;
             this.state.count = count;
+            this.params.size = size;
             this.state.pos = pos;
             this.params.pos = this.state.pos;
             this.paging = pagination(this.state.pos + 1, this.state.count);
@@ -3290,6 +3295,7 @@ function FFTable(settings) {
       const counts = /* @__PURE__ */ new Map();
       universe.forEach((r) => {
         const key = String(r[name] ?? "");
+        if (key.includes("|")) return;
         counts.set(key, (counts.get(key) ?? 0) + 1);
       });
       return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => a.value.localeCompare(b.value));
