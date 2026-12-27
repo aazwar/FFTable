@@ -86,10 +86,36 @@ export function quickMatch(rows, term, cols) {
 }
 
 /**
- * Local (client-side) mode: apply the filter panel and the toolbar search to
- * the dataset, with the operator semantics of protocol 2.1–2.2. An entry with
- * an empty value is inactive; an operator the backend would reject is skipped
- * here — the client has no protocol to fail loudly with.
+ * The comparison an operator names, its word aliases included: `searchable: "gte"`
+ * sends op "gte", and an application may write "lte" in table.limit (protocol 2.1).
+ * @param {string} op - upper-cased operator
+ * @returns {string} the operator itself when it names no comparison
+ */
+function comparisonOf(op) {
+    switch (op) {
+        case "EQ":
+            return "=";
+        case "NEQ":
+        case "!=":
+            return "<>";
+        case "LT":
+            return "<";
+        case "LTE":
+            return "<=";
+        case "GT":
+            return ">";
+        case "GTE":
+            return ">=";
+        default:
+            return op;
+    }
+}
+
+/**
+ * Local (client-side) mode: apply the filter panel and the toolbar search to the
+ * dataset, with the operator semantics of protocol 2.1–2.2. An entry with
+ * an empty value is inactive; an operator the backend would reject matches
+ * nothing here, with a console warning — skipped, it would let every row through.
  * @param {Record<string, any>[]} rows - full local dataset
  * @param {{ filter?: { col: string, name?: string, op?: string, value?: string, value2?: string }[], limit?: { col: string, name?: string, op?: string, value?: string, value2?: string }[], search?: string, searchable?: { col: string, op?: string }[] }} params
  * @param {{ name: string, queryPrefix?: string }[]} fields - for resolving a
@@ -155,6 +181,13 @@ export function localMatch(rows, params, fields) {
         if (value === "") return () => true; // an entry without a value is inactive (protocol 2.1)
         const key = keyOf(entry);
         const op = String(entry.op || "LIKE").toUpperCase();
+        /**
+         * SQL semantics: a null never satisfies a comparison, a membership or a
+         * negated match — so a local grid shows the rows a wire grid shows.
+         * @param {(r: Record<string, any>) => boolean} test
+         * @returns {(r: Record<string, any>) => boolean}
+         */
+        const notNull = (test) => (r) => r[key] != null && test(r);
         switch (op) {
             case "LIKE":
             case "CONTAINS":
@@ -163,7 +196,7 @@ export function localMatch(rows, params, fields) {
             case "NOT LIKE":
             case "NOT CONTAINS":
             case "NOT CONTAIN":
-                return (r) => like(r[key], value, { negate: true, wild });
+                return notNull((r) => like(r[key], value, { negate: true, wild }));
             case "STARTS":
             case "START":
                 return (r) => like(r[key], value, { front: true, wild });
@@ -176,40 +209,44 @@ export function localMatch(rows, params, fields) {
                 return (r) => r[key] != null;
             case "BETWEEN":
                 // a half-filled range is inactive (protocol 2.1)
-                return value2 === "" ? () => true : (r) => cmp(r[key], value) >= 0 && cmp(r[key], value2) <= 0;
+                return value2 === "" ? () => true : notNull((r) => cmp(r[key], value) >= 0 && cmp(r[key], value2) <= 0);
             case "IN":
             case "NOT IN": {
                 const items = value.split("|").map((s) => s.trim()).filter(Boolean);
                 if (items.length === 0) return () => true;
-                return (r) => items.some((item) => equals(r[key], item)) === (op === "IN");
+                return notNull((r) => items.some((item) => equals(r[key], item)) === (op === "IN"));
             }
         }
-        const c = op === "!=" ? "<>" : op;
-        if (!["=", "<>", "<", "<=", ">", ">="].includes(c)) return () => true;
+        const c = comparisonOf(op);
+        if (!["=", "<>", "<", "<=", ">", ">="].includes(c)) {
+            // the adapter answers a request like this with a 400; skipped here, the entry
+            // would let the whole table through, standing conditions included
+            console.warn(`FFTable: unsupported filter operator "${op}" (protocol 2.1) — the entry matches nothing`);
+            return () => false;
+        }
         switch (c) {
             case "=":
-                return (r) => equals(r[key], value) || (value2 !== "" && equals(r[key], value2));
+                return notNull((r) => equals(r[key], value) || (value2 !== "" && equals(r[key], value2)));
             case "<>":
-                return (r) => !equals(r[key], value) && (value2 === "" || !equals(r[key], value2));
+                return notNull((r) => !equals(r[key], value) && (value2 === "" || !equals(r[key], value2)));
             case "<":
-                return (r) => cmp(r[key], value) < 0 || (value2 !== "" && cmp(r[key], value2) > 0);
+                return notNull((r) => cmp(r[key], value) < 0 || (value2 !== "" && cmp(r[key], value2) > 0));
             case "<=":
-                return (r) => cmp(r[key], value) <= 0 || (value2 !== "" && cmp(r[key], value2) >= 0);
+                return notNull((r) => cmp(r[key], value) <= 0 || (value2 !== "" && cmp(r[key], value2) >= 0));
             case ">":
-                return (r) => cmp(r[key], value) > 0 && (value2 === "" || cmp(r[key], value2) < 0);
+                return notNull((r) => cmp(r[key], value) > 0 && (value2 === "" || cmp(r[key], value2) < 0));
             default:
-                return (r) => cmp(r[key], value) >= 0 && (value2 === "" || cmp(r[key], value2) <= 0);
+                return notNull((r) => cmp(r[key], value) >= 0 && (value2 === "" || cmp(r[key], value2) <= 0));
         }
     };
-    // limit first: standing conditions (master-detail), then the panel on top
-    let out = rows.filter((r) => (params.limit ?? []).every((entry) => condition(entry, true)(r)));
-    out = out.filter((r) => (params.filter ?? []).every((entry) => condition(entry)(r)));
+    // each predicate is built once per entry, never once per row
+    const standing = (params.limit ?? []).map((entry) => condition(entry, true)); // master-detail conditions
+    const panel = (params.filter ?? []).map((entry) => condition(entry));
     const search = String(params.search ?? "").trim();
-    if (search !== "") {
-        const parts = (params.searchable ?? []).map((entry) => condition({ ...entry, value: search }));
-        if (parts.length > 0) out = out.filter((r) => parts.some((part) => part(r)));
-    }
-    return out;
+    const parts = search === "" ? [] : (params.searchable ?? []).map((entry) => condition({ ...entry, value: search }));
+    return rows.filter(
+        (r) => standing.every((test) => test(r)) && panel.every((test) => test(r)) && (parts.length === 0 || parts.some((part) => part(r))),
+    );
 }
 
 /**

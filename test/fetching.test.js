@@ -66,8 +66,43 @@ test("localMatch: an empty value leaves every row (inactive entry)", () => {
     assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "name", op: "LIKE", value: "" }]), MATCH_FIELDS)), [1, 2, 3]);
 });
 
-test("localMatch: an operator the adapter does not know is skipped client-side", () => {
-    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([{ col: "amount", op: "REGEXP", value: "1" }]), MATCH_FIELDS)), [1, 2, 3]);
+test("localMatch: an operator outside the protocol matches nothing and says so — never every row", () => {
+    // the adapter rejects such a request; client-side a skipped entry would let the
+    // whole table through, standing conditions included
+    const realWarn = console.warn;
+    const said = [];
+    console.warn = (message) => said.push(message);
+    try {
+        const regexp = { col: "amount", op: "REGEXP", value: "1" };
+        assert.deepEqual(ids(localMatch(MATCH_ROWS, P([regexp]), MATCH_FIELDS)), []);
+        assert.deepEqual(ids(localMatch(MATCH_ROWS, { limit: [regexp] }, MATCH_FIELDS)), []);
+        assert.equal(said.length, 2);
+        assert.match(said[0], /REGEXP/);
+    } finally {
+        console.warn = realWarn;
+    }
+});
+
+test("localMatch: the word aliases compare like their symbols, in entries and in search", () => {
+    // `searchable: "gte"` sends op "gte"; an application may write "lte" in table.limit
+    const filter = (op) => P([{ col: "amount", op, value: "250" }]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, filter("gte"), MATCH_FIELDS)), [2, 3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, filter("EQ"), MATCH_FIELDS)), [2]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, filter("NEQ"), MATCH_FIELDS)), [1, 3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, filter("lt"), MATCH_FIELDS)), [1]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, filter("LTE"), MATCH_FIELDS)), [1, 2]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, filter("GT"), MATCH_FIELDS)), [3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, P([], "250", [{ col: "amount", op: "gte" }]), MATCH_FIELDS)), [2, 3]);
+});
+
+test("localMatch: a null never satisfies a comparison, a negation or a membership", () => {
+    // SQL semantics, so a local grid and a wire grid show the same rows for a nullable column
+    const note = (op, value) => P([{ col: "note", op, value }]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, note("NOT LIKE", "x"), MATCH_FIELDS)), [3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, note("!=", "x"), MATCH_FIELDS)), [3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, note("NOT IN", "x|y"), MATCH_FIELDS)), [3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, note("<", "z"), MATCH_FIELDS)), [2, 3]);
+    assert.deepEqual(ids(localMatch(MATCH_ROWS, note(">=", "1"), MATCH_FIELDS)), [2, 3]);
 });
 
 test("localMatch: search ORs the searchable columns with their own operator", () => {
