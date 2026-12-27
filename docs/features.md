@@ -8,7 +8,7 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 
 | Feature | Knob | Example |
 |---|---|---|
-| Server-side (protocol §2) | `table.url` | [server-side](../demo/examples/server-side.html) |
+| Server-side (protocol §2 — [PROTOCOL.md](../spec/PROTOCOL.md)) | `table.url` | [server-side](../demo/examples/server-side.html) |
 | Local data (client search/filter/sort/paging) | `table.data` | [getting-started](../demo/examples/getting-started.html) |
 | Master-detail (detail rows scoped by `limit[]`) | `table.masterId`, `table.limit`, `table.onMasterChange` | Pro example (private repo) |
 | Deferred first load | `table.deferLoading` | getting-started |
@@ -31,7 +31,7 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Tree data (parent-id; wire-mode children lazy-fetched with a `=` filter — no new wire vocabulary, up to the adapter's 500-row clamp) | `table.parentKey`, `toggleNode()`; siblings sort inside their parent; rows in a parent cycle are not rendered | tree |
 | Set filter (checkbox facets with self-excluding counts) | `filter: { facet: true }`; local grids filter the full dataset via IN, wire grids narrow the loaded page client-side (protocol v1 has no IN). Values containing `\|` are never offered (the IN list is pipe-joined); empty values show as "(blank)" | facets |
 | Print stylesheet | `@media print` in `preset.css`: the table relaxes its runtime px columns and fixed layout to fit the sheet, sticky cells drop their positioning and shadows, toolbar/pager/footer/handles hide; a print title row appears when the page names one (`form.printTitle` / `form.object`); button behind `table.printable`. Single unbreakable cell values (long URLs, base64) can still push their column past the sheet | [grouping](../demo/examples/grouping.html) |
-| Server-side transactions | `table.transactional` (wire grids): add/edit/del stage locally with per-op undo (`undoChange`, `stageOp` for app hooks), `commitChanges()` posts protocol §4.3 bulk (one atomic server transaction), `discardChanges()` drops them; staged ops survive sort/page/search refetches | [transactions](../demo/examples/transactions.html) |
+| Server-side transactions | `table.transactional` (wire grids): add/edit/del stage locally with per-op undo (`undoChange`, `stageOp` for app hooks), `commitChanges()` posts protocol §4.3 bulk (one atomic server transaction, [PROTOCOL.md](../spec/PROTOCOL.md)), `discardChanges()` drops them; staged ops survive sort/page/search refetches | [transactions](../demo/examples/transactions.html) |
 | Per-cell classes | `table.cellClass(idx, cidx, row, col)` | columns (`rowClass` shown) |
 | Per-row classes | `table.rowClass(idx, row)` | [selection-footer](../demo/examples/selection-footer.html) |
 | Field decoding (wire → cell) | `column.decoder` / `column.encoder` | — |

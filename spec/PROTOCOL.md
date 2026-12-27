@@ -54,6 +54,10 @@ code wins and the document gets fixed in the same commit.
 `col` values are query-prefixed (`table.column`) when the app configures
 `queryPrefix`; adapters must not re-prefix.
 
+The tree view (`table.parentKey` on a wire grid) loads a node's children in
+one request — `pos: 0`, `size: 500`, one `=` filter on the parent column —
+so a parent with more children than the clamp shows the first 500.
+
 ### 2.1 Filter operators
 
 | `op` | Semantics | Value fields used |
@@ -122,8 +126,8 @@ top-level `subset` is ignored and the table renders empty without an error.
       { "id": 2, "name": "Budi", "total": 200 }
     ],
     "total": 37,                    // rows matching filter+search (for paging UI)
-    "limit": 10,                    // page size after the adapter's clamp (1–500)
-    "count": 4,                     // page count, 0 for an empty set; optional — falls back to ceil(total/size)
+    "limit": 10,                    // page size the adapter applied, after its clamp (1–500)
+    "count": 4,                     // page count, 0 for an empty set; informational — derived client-side
     "pos": 0                        // optional; server-clamped page index
   }
 }
@@ -132,6 +136,9 @@ top-level `subset` is ignored and the table renders empty without an error.
 - `total` must count the **filtered** set, not the table size.
 - If the requested `pos` is past the end, the adapter returns the last valid
   page and its own `pos`; the client adopts the server's position.
+- The client also adopts the applied page size from `limit` and derives the
+  page count as `ceil(total / limit)`. An adapter that clamps `size` must
+  report the clamped value, or the grid keeps paging by the size it asked for.
 - Row objects: keys are the **unprefixed** field names — the client requests
   `users.name` but reads `row["name"]`, so everything before the last dot is
   dropped. Values are already decoded scalars (dates as `YYYY-MM-DD` strings,
@@ -191,7 +198,7 @@ both render.
 `del`; on `add`/`edit` the client refreshes the grid, so `data` is a display
 convenience, not the source of truth.
 
-### 4.3 Bulk transactions (v2, opt-in)
+### 4.3 Bulk transactions (opt-in)
 
 A grid running with `transactional: true` stages add/edit/del locally and
 commits them as one atomic post — the server must wrap every `op` in a single
@@ -227,7 +234,7 @@ with `data` keyed by op index:
 }
 ```
 
-Servers that predate v2 reject the unknown `oper` (§7) — clients only send
+Servers without bulk support reject the unknown `oper` (§7) — clients only send
 `bulk` when the page opted in, and surface that error to the user.
 
 ## 5. File upload and download (Pro)
@@ -259,7 +266,8 @@ prefer section 4 envelopes for everything the user can act on.
 ## 7. Compatibility rules
 
 - `1.x` is additive: new optional request fields, new response fields, new
-  `op` values. Adapters must ignore unknown request fields and the client
+  `op` values, and new opt-in `oper` values (`bulk`, §4.3) that an adapter
+  may reject. Adapters must ignore unknown request fields and the client
   ignores unknown response fields.
 - A behavior change visible to either side is `2.0` and ships with a
   migration note.
@@ -270,7 +278,7 @@ prefer section 4 envelopes for everything the user can act on.
 ## 8. Reference behavior pinned by tests
 
 - `test/http.test.js` — transport, CSRF, envelope handling, legacy fallbacks.
-- `test/fetching.test.js` — local pipeline, decoder, position adoption.
+- `test/fetching.test.js` — local pipeline, decoder, position and page-size adoption.
 - `test/sort.test.js`, `test/pager.test.js`, `test/paging.test.js` —
   client-side state machines consuming these payloads.
 - Reference implementations (PDO, Dapper) ship with FFTable Pro and are

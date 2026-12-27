@@ -30,13 +30,13 @@
     <pre>
 POST /api/users                       ← table.url
 {
-  "pos": 0,                          // row offset (0-based)
-  "size": 10,                        // rows per page
+  "pos": 0,                          // page index (0-based)
+  "size": 10,                        // rows per page; the adapter clamps it to 1–500
   "sort":   [{ "col": "users.name", "sort": "asc" }],
-  "searchable": [{ "col": "users.name", "op": "like" }],
+  "searchable": [{ "col": "users.name", "op": "LIKE" }],
   "filter":   [{ "col": "users.amount", "op": "BETWEEN", "value": "50000", "value2": "100000" }],
   "limit":   [],                     // standing conditions (master-detail), cannot be cleared by the user
-  "fields": ["users.id", "users.name", "users.amount"],  // allowlist — unknown → rejected
+  "fields": ["users.id", "users.name", "users.amount"],  // unknown names are dropped
   "search": "37"                     // current search box text
 }
 
@@ -45,8 +45,10 @@ POST /api/users                       ← table.url
   "success": true,
   "data": {
     "subset": [{ "id": 30, "name": "User 30", "amount": 750000 }, …],
-    "count": 8,                      // rows matching AFTER search/filter (drives the pager)
-    "pos": 0                         // the applied offset (server may clamp)
+    "total": 37,                     // rows matching AFTER search/filter
+    "limit": 10,                     // page size the adapter applied (after its clamp)
+    "count": 4,                      // page count
+    "pos": 0                         // the page actually returned (server may clamp)
   }
 }</pre>
 
