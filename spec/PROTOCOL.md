@@ -66,7 +66,7 @@ so a parent with more children than the clamp shows the first 500.
 | `STARTS` (also `START`), `ENDS` (also `END`) | prefix / suffix match, case-insensitive | `value` |
 | `IS NULL`, `IS NOT NULL` | null test; a non-empty `value` only switches the entry on | `value` |
 | `IN`, `NOT IN` | membership; `value` is a `|`-separated list, each item trimmed and empty items dropped; nothing left is an error | `value` |
-| `=`, `<>` (also `!=`, `NEQ`), `<` (also `LT`), `<=` (also `LTE`), `>` (also `GT`), `>=` (also `GTE`) | scalar comparison — or the two-value form below when `value2` is set | `value`, `value2` |
+| `=` (also `EQ`), `<>` (also `!=`, `NEQ`), `<` (also `LT`), `<=` (also `LTE`), `>` (also `GT`), `>=` (also `GTE`) | scalar comparison — or the two-value form below when `value2` is set | `value`, `value2` |
 | `BETWEEN` | inclusive range; needs both values | `value`, `value2` |
 
 `filter` and `limit` entries share the table; operator matching ignores case.
@@ -83,12 +83,24 @@ Two-value comparisons, with `value` = a and `value2` = b:
 | `<>` | `col <> a AND col <> b` |
 
 An entry whose `value` is empty is inactive — the adapter skips it. `BETWEEN`
-with only one of its two values is inactive as well. Values arrive as strings;
-an adapter may bind them as the column's declared type.
+with only one of its two values is inactive as well. `value`, `value2` and the
+`search` term are trimmed first, as the grid trims what the person typed, so a
+whitespace-only value is empty. Values arrive as strings; an adapter may bind
+them as the column's declared type.
 
 In `filter` values and `search` terms, `%`, `_` and `\` (and `[` on SQL Server)
 are literal text, not wildcards: the adapter escapes them. In `limit` entries
 they stay wildcards — the application wrote them.
+
+A null never satisfies a comparison, a membership (`IN`, `NOT IN`) or a negated
+match (`NOT LIKE`, `<>`): such rows are left out, exactly as SQL leaves them
+out — `IS NULL` and `IS NOT NULL` are the way to select them. Equality,
+membership and ordering compare the way the database's collation does:
+case-sensitive on PostgreSQL and SQLite, case-insensitive under the default
+collations of MySQL and SQL Server; only the `LIKE` family is case-insensitive
+everywhere. Where a sort column holds nulls or ties the database places them,
+and the adapter closes the sort with the table's key so tied rows keep their
+page.
 
 An operator outside this table, or a `col` the adapter has not registered in a
 `filter`, `limit`, `sort` or `searchable` entry, is an error: the adapter
@@ -278,7 +290,8 @@ prefer section 4 envelopes for everything the user can act on.
 ## 8. Reference behavior pinned by tests
 
 - `test/http.test.js` — transport, CSRF, envelope handling, legacy fallbacks.
-- `test/fetching.test.js` — local pipeline, decoder, position and page-size adoption.
+- `test/fetching.test.js` — local pipeline (the operator table above, aliases and null
+  semantics included), decoder, position and page-size adoption.
 - `test/sort.test.js`, `test/pager.test.js`, `test/paging.test.js` —
   client-side state machines consuming these payloads.
 - Reference implementations (PDO, Dapper) ship with FFTable Pro and are
