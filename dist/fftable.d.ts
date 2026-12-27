@@ -147,6 +147,7 @@ export interface TableSettings {
     url?: string;
     /** Client-side mode: plain array; search/filter/sort/paging run in the browser. */
     data?: Row[];
+    /** Rows per page, 30 by default. A value below 1 (including 0) falls back to the default with a console warning. */
     pageSize?: number;
     /** Initial sorting, applied left to right. */
     sort?: SortEntry[];

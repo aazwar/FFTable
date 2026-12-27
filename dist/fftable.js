@@ -2256,6 +2256,7 @@ function popupInfo(message, title, onOk) {
 }
 
 // src/js/fftable.js
+var DEFAULT_PAGE_SIZE = 30;
 var gridsOnPage = 0;
 var alpineRef = null;
 function setAlpine(alpine2) {
@@ -2393,7 +2394,7 @@ function FFTable(settings) {
       showFilter: false,
       sort: [],
       // initial sorting [{ col: colname, sort: 'asc' }]
-      pageSize: 30,
+      pageSize: DEFAULT_PAGE_SIZE,
       formatter: {},
       sortable: {},
       // default true, set this property to false to set unsortable
@@ -2537,6 +2538,12 @@ function FFTable(settings) {
       this.buildCols();
       this.form.fields = this.fields.filter((e) => !(e.virtual || e.hidden));
       this.params.fields = this.fields.filter((e) => !e.virtual).map((e) => e.queryPrefix ? e.queryPrefix + "." + e.name : e.name);
+      if (!(this.table.pageSize >= 1)) {
+        console.warn(
+          `FFTable: pageSize must be \u2265 1, got ${this.table.pageSize} \u2014 using ${DEFAULT_PAGE_SIZE}`
+        );
+        this.table.pageSize = DEFAULT_PAGE_SIZE;
+      }
       this.params.size = this.table.pageSize;
       this.params.limit = this.table.limit;
       this.params.sort = this.table.sort;
