@@ -349,11 +349,7 @@ export function FFTable(settings) {
       // Mirror the configured sort into the editable sort state; the sort index, icon and
       // aria-sort all read this.sort, so without it the initial sort reports "none" until a
       // header is clicked. Copies keep the caller's config array pristine.
-      this.sort = this.table.sort.map((e) => ({
-        ...e,
-        // a col may come written as its wire name (query-prefixed): it is mapped back to its field
-        col: Object.keys(this.queryColumns).find((name) => this.queryColumns[name] === e.col) ?? e.col,
-      }));
+      this.sort = this.initialSort();
       this.pruneSort();
       // the wire wants query-prefixed names, exactly as a header click writes them
       this.params.sort = this.sort.map((e) => ({
@@ -846,6 +842,15 @@ export function FFTable(settings) {
       return icons[icon];
     },
 
+    // the configured initial sort, by field: a col may come written as its
+    // query-prefixed wire name, and is mapped back to the field it names
+    initialSort() {
+      return this.table.sort.map((e) => ({
+        ...e,
+        col: Object.keys(this.queryColumns).find((name) => this.queryColumns[name] === e.col) ?? e.col,
+      }));
+    },
+
     // toggle the sort state between 'null', 'asc' and 'desc'; shift+click
     // stacks the column into a multi-column sort regardless of the mode
     toggleSortColumn(col, multi = false) {
@@ -1124,7 +1129,7 @@ export function FFTable(settings) {
         entry.value2 = "";
         entry.blank = false;
       }
-      this.sort = this.table.sort.map((e) => ({ ...e }));
+      this.sort = this.initialSort();
       this.pruneSort();
       this.params.sort = this.sort.map((e) => ({
         ...e,
@@ -1531,6 +1536,14 @@ export function FFTable(settings) {
       let index = this.state.cursorIndex + dir;
       while (index >= 0 && index < this.rows.length && this.isRowHidden(index)) index += dir;
       this.moveCursor(index);
+    },
+
+    // the whole header sorts, as in every grid; the resize grip keeps its own
+    // gesture, and a column that cannot sort stays inert
+    headerClick(event, col) {
+      if (!this.table.sorting || this.table.sorting === "none" || !this.table.sortable[col]) return;
+      if (event?.target?.closest?.('[role="slider"]')) return;
+      this.doSort(event, col);
     },
 
     doSort(event, col) {

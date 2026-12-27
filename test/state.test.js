@@ -315,6 +315,9 @@ test("an initial sort is posted with its query prefix, like a sort made by click
             assert.deepEqual(sent.at(-1).sort, [{ col: "users.name", sort: "desc" }], col); // an unprefixed name is a 400 from a strict adapter
             assert.deepEqual(grid.sort, [{ col: "name", sort: "desc" }], col); // by its field, so the header shows it
             assert.deepEqual(sent.at(-1).fields, ["users.id", "users.name"]);
+            grid.resetState(); // a layout reset re-reads the configured sort
+            await grid.fetch();
+            assert.deepEqual(sent.at(-1).sort, [{ col: "users.name", sort: "desc" }], col + " after a layout reset");
             assert.deepEqual(sort, [{ col, sort: "desc" }], col); // the caller's configuration is left as written
         }
     } finally {

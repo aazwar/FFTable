@@ -190,3 +190,34 @@ test("a restored layout drops the configured sort of columns it hides", () => {
     assert.deepEqual(grid.sort, []);
     assert.deepEqual(grid.cols, ["id"]);
 });
+
+test("a header click sorts by that column; the resize handle and unsortable columns stay inert", () => {
+    const grid = makeGrid({ data: [{ id: 2, name: "b" }, { id: 1, name: "a" }] });
+    grid.fetch = async () => {}; // the sort state is under test, not the reload
+    const th = document.createElement("th");
+    const title = document.createElement("span");
+    const handle = document.createElement("div");
+    handle.setAttribute("role", "slider"); // the column-resize grip inside the header
+    th.append(title, handle);
+
+    grid.headerClick({ target: handle }, "name");
+    assert.deepEqual(grid.sort, []); // a click that ends on the grip was a resize
+
+    grid.headerClick({ target: title }, "name");
+    assert.deepEqual(grid.sort, [{ col: "name", sort: "asc" }]);
+    grid.headerClick({ target: th, shiftKey: true }, "id");
+    assert.deepEqual(grid.sort, [
+        { col: "name", sort: "asc" },
+        { col: "id", sort: "asc" },
+    ]); // shift+click still stacks
+
+    const locked = FFTable({
+        fields: [{ name: "id", title: "ID" }, { name: "name", title: "Name", sortable: false }],
+        form: { pk: "id" },
+        table: { deferLoading: true, data: [{ id: 1, name: "a" }] },
+    });
+    locked.init();
+    locked.fetch = async () => {};
+    locked.headerClick({ target: title }, "name");
+    assert.deepEqual(locked.sort, []);
+});

@@ -32,6 +32,12 @@ test("grid template drives rows and columns from component state", () => {
     assert.ok(table.includes('x-bind:id="table.containerId"'));
 });
 
+test("a header sorts as a whole: its click is delegated, nothing inside toggles on its own", () => {
+    // one click, one toggle — the sort icon stays the keyboard target, its click bubbles to the th
+    assert.ok(table.includes('x-on:click="headerClick($event, col)"'));
+    assert.ok(!table.includes('x-on:click="doSort('));
+});
+
 test("template strings call the component t() helper", () => {
     assert.ok(table.includes(`t('table.retry')`));
     assert.ok(table.includes(`t('table.no_data')`));
