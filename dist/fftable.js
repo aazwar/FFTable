@@ -491,7 +491,7 @@ var table_default = `<div
                     <button
                         type="button"
                         x-on:click="button.action(data, $data)"
-                        x-show="button.show && button.show(selection.length, $data.data)"
+                        x-show="!button.show || button.show(selection.length, $data.data)"
                         x-cloak
                         class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
                     >
@@ -680,7 +680,7 @@ var table_default = `<div
                     <button
                         type="button"
                         x-on:click="button.action(data, $data)"
-                        x-show="button.show && button.show(selection.length, $data.data)"
+                        x-show="!button.show || button.show(selection.length, $data.data)"
                         x-cloak
                         class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
                     >
@@ -967,7 +967,7 @@ var table_default = `<div
                                                         class="checkbox"
                                                         :aria-label="t('table.select_row')"
                                                         x-model="state.rowState[r.idx].selected"
-                                                        x-on:change="handleCheckboxChange(r.idx)"
+                                                        x-on:change="handleCheckboxChange(r.idx, $event)"
                                                         x-on:click.stop
                                                     />
                                                 </td>
@@ -1053,7 +1053,7 @@ var table_default = `<div
                                                 ></p>
                                                 <p
                                                     class="text-sm text-ff-muted mt-1"
-                                                    x-text="t('table.no_data_description')"
+                                                    x-text="table.noDataDescription || t('table.no_data_description')"
                                                 ></p>
                                             </div>
                                         </div>
@@ -1217,7 +1217,7 @@ var table_default = `<div
                         x-on:click="goPrevPage()"
                         class="block px-3 py-2 ms-0 leading-tight border rounded-s-lg bg-white border-ff-border hover:bg-ff-row-hover"
                     >
-                        <span class="sr-only">Previous</span>
+                        <span class="sr-only" x-text="t('table.previous')"></span>
                         <svg
                             class="size-5"
                             aria-hidden="true"
@@ -1248,7 +1248,7 @@ var table_default = `<div
                         x-on:click="goNextPage()"
                         class="block px-3 py-2 leading-tight border rounded-e-lg bg-white border-ff-border hover:bg-ff-row-hover"
                     >
-                        <span class="sr-only">Next</span>
+                        <span class="sr-only" x-text="t('table.next')"></span>
                         <svg
                             class="size-5"
                             aria-hidden="true"
@@ -1324,6 +1324,8 @@ var messages = {
       of: "of",
       loading: "Loading",
       load_more: "Load more",
+      previous: "Previous",
+      next: "Next",
       columns: "Columns",
       select_row: "Select row",
       select_all: "Select all rows",
@@ -1414,6 +1416,8 @@ var messages = {
       of: "dari",
       loading: "Memuat",
       load_more: "Muat lagi",
+      previous: "Sebelumnya",
+      next: "Berikutnya",
       columns: "Kolom",
       select_row: "Pilih baris",
       select_all: "Pilih semua baris",
@@ -1503,6 +1507,8 @@ var messages = {
       of: "\u0645\u0646",
       loading: "\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u062D\u0645\u064A\u0644",
       load_more: "\u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u0645\u0632\u064A\u062F",
+      previous: "\u0627\u0644\u0633\u0627\u0628\u0642",
+      next: "\u0627\u0644\u062A\u0627\u0644\u064A",
       columns: "\u0627\u0644\u0623\u0639\u0645\u062F\u0629",
       select_row: "\u062A\u062D\u062F\u064A\u062F \u0627\u0644\u0635\u0641",
       select_all: "\u062A\u062D\u062F\u064A\u062F \u0643\u0644 \u0627\u0644\u0635\u0641\u0648\u0641",
@@ -1592,6 +1598,8 @@ var messages = {
       of: "\u4EF6\u4E2D",
       loading: "\u8AAD\u307F\u8FBC\u307F\u4E2D",
       load_more: "\u3055\u3089\u306B\u8AAD\u307F\u8FBC\u3080",
+      previous: "\u524D\u3078",
+      next: "\u6B21\u3078",
       columns: "\u5217",
       select_row: "\u884C\u3092\u9078\u629E",
       select_all: "\u3059\u3079\u3066\u306E\u884C\u3092\u9078\u629E",
@@ -1681,6 +1689,8 @@ var messages = {
       of: "von",
       loading: "Wird geladen",
       load_more: "Mehr laden",
+      previous: "Zur\xFCck",
+      next: "Weiter",
       columns: "Spalten",
       select_row: "Zeile ausw\xE4hlen",
       select_all: "Alle Zeilen ausw\xE4hlen",
@@ -1938,7 +1948,10 @@ function localMatch(rows, params, fields) {
       case "IN":
       case "NOT IN": {
         const items = value.split("|").map((s) => s.trim()).filter(Boolean);
-        if (items.length === 0 && !blank) return () => true;
+        if (items.length === 0 && !blank) {
+          console.warn(`FFTable: an IN list with nothing in it (protocol 2.1) \u2014 the entry matches nothing`);
+          return () => false;
+        }
         const hit = (r) => (blank || r[key] != null) && (blank && (r[key] == null || r[key] === "") || items.some((item) => equals(r[key], item)));
         return op === "IN" ? hit : notNull((r) => !hit(r));
       }
@@ -1982,15 +1995,6 @@ function pageFromResponse(response, size, requestedPos) {
 
 // src/js/util.js
 var isFunction = (f) => Boolean(f && typeof f === "function");
-function secureRandom(max) {
-  const array = new Uint32Array(1);
-  crypto.getRandomValues(array);
-  const maxUint32 = 4294967295;
-  if (array[0] >= maxUint32 - maxUint32 % max) {
-    return secureRandom(max);
-  }
-  return array[0] % max;
-}
 function functioning(a, b) {
   if (typeof a === "function") {
     return (...args) => a(...args, b);
@@ -2055,7 +2059,7 @@ function toCsv(titles, cols, rows) {
     if (v === void 0) return "";
     if (v === null) return "null";
     if (typeof v === "string") {
-      if (/^[=+@]/.test(v)) v = "'" + v;
+      if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
       return '"' + v.replace(/"/g, '""') + '"';
     }
     if (typeof v === "number" || typeof v === "boolean") return String(v);
@@ -2264,7 +2268,7 @@ function notice(type, fallbackTitle, message, title, onOk) {
       title: title || fallbackTitle,
       message: renderMessage(message),
       type,
-      okTitle: type === "error" ? "Ok" : "Ok",
+      okTitle: "Ok",
       onOk
     })
   );
@@ -2318,13 +2322,15 @@ function FFTable(settings) {
       // Track cursor position separately from selection
       pendingOps: [],
       // staged {oper, pk, data, before, row, index} transactions (see commitChanges)
-      reqSeq: 0
+      reqSeq: 0,
       // id of the newest dispatched request; older responses are discarded
+      stagedSeq: 0
+      // source of the temporary key a staged add carries until the server assigns one
     },
     params: {
       pos: 0,
       size: 10,
-      limit: 0,
+      limit: [],
       sort: [],
       searchable: [],
       filter: [],
@@ -2446,10 +2452,6 @@ function FFTable(settings) {
       transactional: false
       // wire grids: stage add/edit/del locally (protocol §4.3 bulk), commit or discard as one transaction
     },
-    // built-in formatter
-    // stores the ui state
-    // stores the parameters passed in query string
-    // table state
     queryColumns: {},
     // field name → wire column (from queryPrefix); built in init
     cols: [],
@@ -2503,29 +2505,33 @@ function FFTable(settings) {
             raw: true,
             formatter: (v) => v?.downloadkey ? `<a href="/download?downloadkey=${encodeURIComponent(v.downloadkey)}" target="_blank">${escapeHtml(v.name)}</a>` : "",
             encoder: (v) => JSON.stringify(v),
-            decoder: (v) => JSON.parse(v),
+            // a row without a file carries "" (or nothing): an empty value is an empty descriptor
+            decoder: (v) => v === "" || v == null ? {} : typeof v === "string" ? JSON.parse(v) : v,
             default: {}
           });
         }
         if (f.formatter) this.table.formatter[f.name] = f.formatter;
-        this.table.sortable[f.name] = typeof f.sortable === "boolean" ? f.sortable : true;
+        const lock = this.table.sortable[f.name];
+        this.table.sortable[f.name] = typeof f.sortable === "boolean" ? f.sortable : typeof lock === "boolean" ? lock : true;
         f.visible = typeof f.visible === "boolean" ? f.visible : true;
         const prefix = f.queryPrefix ? `${f.queryPrefix}.` : "";
         this.queryColumns[f.name] = prefix + f.name;
         if (f.searchable) {
           this.params.searchable.push({
             col: prefix + f.name,
-            op: f.searchable
+            op: f.searchable === true ? "LIKE" : f.searchable
+            // "LIKE when it names none" (protocol 2.2)
           });
         }
         if (f.filter) {
+          const { op, facet } = typeof f.filter === "string" ? { op: f.filter } : f.filter;
           this.params.filter.push({
             title: f.title,
             col: prefix + f.name,
             name: f.name,
-            op: f.filter?.op || "LIKE",
+            op: op || "LIKE",
             value: "",
-            facet: !!f.filter.facet
+            facet: !!facet
             // checkbox facet of distinct loaded values
           });
         }
@@ -2539,11 +2545,8 @@ function FFTable(settings) {
       });
       let fwOrder = this.fields.filter((e) => e.order);
       if (fwOrder.length) {
-        let fwoOrder = this.fields.filter((e) => !e.order);
-        if (fwoOrder) {
-          let maxOrder = Math.max(...fwOrder.map((e) => e.order));
-          fwoOrder.forEach((e, i) => e.order = maxOrder + i + 1);
-        }
+        let maxOrder = Math.max(...fwOrder.map((e) => e.order));
+        this.fields.filter((e) => !e.order).forEach((e, i) => e.order = maxOrder + i + 1);
       }
       this.form.watch = [...new Set(this.form.watch)];
       this.quick = "";
@@ -2562,7 +2565,7 @@ function FFTable(settings) {
       this.buildCols();
       this.form.fields = this.fields.filter((e) => !(e.virtual || e.hidden));
       this.params.fields = this.fields.filter((e) => !e.virtual).map((e) => e.queryPrefix ? e.queryPrefix + "." + e.name : e.name);
-      if (!(this.table.pageSize >= 1)) {
+      if (!(Number.isInteger(this.table.pageSize) && this.table.pageSize >= 1)) {
         console.warn(
           `FFTable: pageSize must be \u2265 1, got ${this.table.pageSize} \u2014 using ${DEFAULT_PAGE_SIZE}`
         );
@@ -2572,19 +2575,15 @@ function FFTable(settings) {
       this.params.limit = this.table.limit;
       this.sort = this.initialSort();
       this.pruneSort();
-      this.params.sort = this.sort.map((e) => ({
-        ...e,
-        col: this.queryColumns[e.col] ?? e.col
-      }));
-      if (isFunction(this.form.onFirstLoad) && this.table.deferLoading) {
-        this.data = this.form.onFirstLoad(this.data);
-      }
+      this._wireSort();
+      if (this.table.deferLoading) this._runFormInitOnce();
       this.urlState = gridsOnPage === 1 && !this.table.progressiveLoad;
       this.urlState && this.readUrl();
       if (isFunction(this.table.onInit)) {
         this.table.onInit(this.$data);
       }
-      window.addEventListener("pagehide", () => this.cleanup());
+      this._onPageHide = (e) => e.persisted || this.cleanup();
+      window.addEventListener("pagehide", this._onPageHide);
       if (!this.table.deferLoading) {
         queueMicrotask(() => {
           const root = [...document.querySelectorAll("[data-fftable]")].find((el) => {
@@ -2595,10 +2594,6 @@ function FFTable(settings) {
           const proxy = root ? alpine().$data(root) : this;
           proxy.fetch();
         });
-      }
-      if (this.rows.length > 0) {
-        this.state.cursorIndex = 0;
-        this.syncRowState();
       }
     },
     dispatch(name, detail = {}) {
@@ -2671,7 +2666,7 @@ function FFTable(settings) {
     /**
      * fetch and populate data using current state
      */
-    async fetch() {
+    async fetch(appending = false) {
       if (this.table.data) {
         const matched = quickMatch(
           localMatch(this.table.data, this.params, this.fields),
@@ -2693,7 +2688,7 @@ function FFTable(settings) {
         this.params.pos = pos;
         this.paging = pagination(this.currentPage, this.totalPages);
         setTimeout(() => {
-          document.getElementById(this.table.containerId).scroll({ top: 0, left: 0, behavior: "auto" });
+          document.getElementById(this.table.containerId)?.scroll({ top: 0, left: 0, behavior: "auto" });
         }, 100);
         this._runFormInitOnce();
         isFunction(this.table.onFetched) && this.table.onFetched(this.params);
@@ -2703,30 +2698,28 @@ function FFTable(settings) {
       }
       this.meta.loading = true;
       this.meta.error = null;
+      if (this.table.progressiveLoad && !appending) this.params.pos = 0;
       const seq = ++this.state.reqSeq;
       try {
-        const response = await fetchData(this.table.url, this.params);
+        const response = await fetchData(this.table.url, this._wireParams()) ?? {};
         if (seq !== this.state.reqSeq) return;
         if (response) {
           let rows = decodeRows(response.subset || [], this.fields);
           if (this.table.progressiveLoad) {
-            if (this.params.pos === 0) {
-              this.rows = this.mergePending(rows);
+            if (appending) {
+              this._rawRows.push(...rows);
+              this.rows.push(...this._pipeline(rows, false));
+            } else {
+              this._paint(rows);
               const { total, count, size } = pageFromResponse(response, this.params.size, 0);
               this.state.total = total;
               this.state.count = count;
               this.params.size = size;
               this.clearSelection();
-            } else {
-              this.rows.push(...this.mergePending(rows));
             }
             this.syncRowState();
           } else {
-            this._rawRows = rows;
-            rows = this.mergePending(rows);
-            this.rows = quickMatch(this.applyFacets(rows), this.quick, this.cols);
-            this.syncRowState();
-            this.clearSelection();
+            this._paint(rows);
             const { total, count, pos, size } = pageFromResponse(
               response,
               this.params.size,
@@ -2805,9 +2798,6 @@ function FFTable(settings) {
           this.addObserver(observer);
         }
       }
-      if (isFunction(this.form.onFirstLoad)) {
-        this.data = this.form.onFirstLoad(this.data);
-      }
     },
     /**
      * Get small number of index order to be displayed in the table
@@ -2817,18 +2807,20 @@ function FFTable(settings) {
     sidx(field) {
       return sortIndex(this.sort, field, this.table.sorting);
     },
+    // Template-expression helpers exposed on the component scope so Alpine
+    // resolves them there first and window globals become unnecessary. The
+    // script-tag entry still also exposes them on window for pages that call
+    // them in their own markup.
+    valuing,
+    functioning,
+    alpining,
+    ffOptions,
+    // the filter panel lists a select field's options through it
     /**
      * Translate an i18n key with this table's locale (settings.locale).
      * @param {string} key
      * @returns {string}
      */
-    // Template-expression helpers exposed on the component scope so Alpine
-    // resolves them there first and window globals become unnecessary
-    // (neutral templates, phase 2). The script-tag entry still also exposes
-    // them on window for pages that call them in their own markup.
-    valuing,
-    functioning,
-    alpining,
     t(key) {
       return translate(key, settings.locale);
     },
@@ -2856,11 +2848,6 @@ function FFTable(settings) {
       }, {});
     },
     /**
-     * Get column definitions
-     * @param {string} col - column name
-     * @returns {Object} The field property for the given column
-     */
-    /**
      * Class string for one data row: selection state classes plus the
      * optional table.rowClass result (string, or function called per row).
      * Lives in JS (not the template) so it is unit-testable.
@@ -2874,17 +2861,14 @@ function FFTable(settings) {
       const base = this.state.rowState[idx]?.selected ? "bg-ff-accent-soft border-table-selected" : extra ? "border-ff-border" : "bg-white border-ff-border";
       return extra ? `${base} ${extra}` : base;
     },
+    /**
+     * Get column definitions
+     * @param {string} col - column name
+     * @returns {Object} The field property for the given column
+     */
     fprop(col) {
       this.fieldByName ??= new Map(this.fields.map((e) => [e.name, e]));
       return this.fieldByName.get(col) ?? this.fields.find((e) => e.name == col);
-    },
-    /**
-     * Is this column watched?
-     * @param {string} col - column name
-     * @returns {boolean} True if the column is watched, false otherwise
-     */
-    isWatched(col) {
-      return this.form.watch.indexOf(col) > -1;
     },
     /**
      * Which columns are watching this column
@@ -2904,13 +2888,11 @@ function FFTable(settings) {
       return this.state.total;
     },
     get firstDisplayedRow() {
-      if (!this.state.total) return 0;
       return number.format(
         firstDisplayed(this.params.size, this.state.pos, this.state.total)
       );
     },
     get lastDisplayedRow() {
-      if (!this.state.total) return 0;
       return number.format(
         lastDisplayed(
           this.params.size,
@@ -2953,6 +2935,23 @@ function FFTable(settings) {
         col: Object.keys(this.queryColumns).find((name) => this.queryColumns[name] === e.col) ?? e.col
       }));
     },
+    // the wire wants query-prefixed names, exactly as a header click writes them
+    _wireSort() {
+      this.params.sort = this.sort.map((e) => ({
+        ...e,
+        col: this.queryColumns[e.col] ?? e.col
+      }));
+    },
+    // the wire wants what the person typed, trimmed (protocol 2.1): a blank
+    // value is an inactive entry there, exactly as it is in local mode
+    _wireParams() {
+      const trim = (v) => typeof v === "string" ? v.trim() : v;
+      return {
+        ...this.params,
+        search: trim(this.params.search),
+        filter: (this.params.filter ?? []).map((e) => ({ ...e, value: trim(e.value), value2: trim(e.value2) }))
+      };
+    },
     // toggle the sort state between 'null', 'asc' and 'desc'; shift+click
     // stacks the column into a multi-column sort regardless of the mode
     toggleSortColumn(col, multi = false) {
@@ -2960,10 +2959,6 @@ function FFTable(settings) {
     },
     goFirstPage() {
       this.params.pos = 0;
-      this.fetch();
-    },
-    goLastPage() {
-      this.params.pos = this.state.count - 1;
       this.fetch();
     },
     goNextPage() {
@@ -2991,8 +2986,8 @@ function FFTable(settings) {
      */
     readUrl() {
       const query = new URLSearchParams(location.search);
-      const pos = query.get("pos");
-      if (pos !== null) this.params.pos = Number(pos) || 0;
+      const pos = Number(query.get("pos"));
+      if (Number.isInteger(pos) && pos >= 0) this.params.pos = pos;
       const q = query.get("q");
       if (q !== null) this.params.search = q;
       const sorts = query.getAll("sort").map((entry) => {
@@ -3003,10 +2998,7 @@ function FFTable(settings) {
       );
       if (sorts.length) {
         this.sort = sorts;
-        this.params.sort = sorts.map((e) => ({
-          ...e,
-          col: this.queryColumns[e.col] ?? e.col
-        }));
+        this._wireSort();
       }
       query.forEach((value, key) => {
         const prefix = key.startsWith("f2_") ? "f2_" : key.startsWith("f_") ? "f_" : null;
@@ -3028,7 +3020,8 @@ function FFTable(settings) {
       });
       const search = query.toString();
       history.replaceState(
-        null,
+        history.state,
+        // a router's own state must survive the grid's bookmark
         "",
         `${location.pathname}${search ? "?" + search : ""}${location.hash}`
       );
@@ -3036,7 +3029,7 @@ function FFTable(settings) {
     // Column layout: visibility + widths derive from fields (buildCols); with
     // table.stateKey set they persist under fftable.layout.<key>.
     buildCols() {
-      const visible = this.fields.filter((e) => e.visible && !e.hidden).toSorted((a, b) => this.pinBand(a) - this.pinBand(b) || a.order - b.order);
+      const visible = this.fields.filter((e) => e.visible && !e.hidden).sort((a, b) => this.pinBand(a) - this.pinBand(b) || a.order - b.order);
       this.cols = visible.map((e) => e.name);
       this.titles = visible.map((e) => e.title);
       this.pruneSort();
@@ -3048,7 +3041,7 @@ function FFTable(settings) {
       this.sort = this.sort.filter((s) => this.cols.includes(s.col));
     },
     get menuFields() {
-      return this.fields.filter((e) => !e.hidden).toSorted(
+      return this.fields.filter((e) => !e.hidden).sort(
         (a, b) => this.pinBand(a) - this.pinBand(b) || (a.order ?? 0) - (b.order ?? 0)
       );
     },
@@ -3164,6 +3157,7 @@ function FFTable(settings) {
       }
       this.colWidths = {};
       this.quick = "";
+      this.facets = {};
       this.params.search = "";
       for (const entry of this.params.filter) {
         entry.value = "";
@@ -3172,10 +3166,7 @@ function FFTable(settings) {
       }
       this.sort = this.initialSort();
       this.pruneSort();
-      this.params.sort = this.sort.map((e) => ({
-        ...e,
-        col: this.queryColumns[e.col] ?? e.col
-      }));
+      this._wireSort();
       this.params.pos = 0;
       this.buildCols();
       this.fetch();
@@ -3254,7 +3245,7 @@ function FFTable(settings) {
           if (c === col) break;
           if (this.pinSide(c) === "left") px += widths[c] ?? 0;
         }
-        if (col !== "__selection" && this.selectionColumn) px += widths.__selection ?? 0;
+        if (this.selectionColumn) px += widths.__selection ?? 0;
       } else {
         let after = false;
         for (const c of cols) {
@@ -3309,10 +3300,24 @@ function FFTable(settings) {
         this.fetch();
         return;
       }
-      this.rows = quickMatch(this.applyFacets(this.mergePending(this._rawRows ?? [])), this.quick, this.cols);
+      this._paint(this._rawRows ?? []);
+      this.saveLayout();
+    },
+    /**
+     * The wire pipeline onto the screen. `rows` are the unfiltered rows as
+     * fetched — remembered as `_rawRows`, the source a later quick-filter
+     * keystroke repaints from. this.rows is always a fresh array: a write keeps
+     * the two in step separately (see _setRow), so they must never alias.
+     */
+    _paint(rows) {
+      this._rawRows = rows;
+      this.rows = this._pipeline(rows);
       this.syncRowState();
       this.clearSelection();
-      this.saveLayout();
+    },
+    // staged ops, facets, quick filter — in that order
+    _pipeline(rows, appendAdds = true) {
+      return [...quickMatch(this.applyFacets(this.mergePending(rows, appendAdds)), this.quick, this.cols)];
     },
     // ---- Set filter (facet checkboxes in the filter panel) ---------------
     // One feature, two honest modes: local grids filter the full dataset
@@ -3349,6 +3354,7 @@ function FFTable(settings) {
     facetActiveCount() {
       return Object.values(this.facets ?? {}).filter((v) => v.length > 0).length;
     },
+    // replace a facet's checked values — an empty list clears it — and re-apply
     setFacet(name, values) {
       if (this.table.data) {
         const entry = this.params.filter.find((e) => e.name === name);
@@ -3362,13 +3368,18 @@ function FFTable(settings) {
         delete this.facets[name];
       }
       this.saveLayout();
+      if (this.table.data) this.goFirstPage();
+      else this.applyQuickFilter();
     },
     toggleFacet(name, value) {
       const current = this.facetState(name);
       const next = current.includes(String(value)) ? current.filter((v) => v !== String(value)) : [...current, String(value)];
       this.setFacet(name, next);
-      if (this.table.data) this.goFirstPage();
-      else this.applyQuickFilter();
+    },
+    // a group's identity: the \u0000 sentinel keeps null/undefined from merging
+    // with a literal "null" string
+    groupKey(row, col) {
+      return row[col] == null ? "\0" : String(row[col]);
     },
     // Grouping is a pure render layer over this.rows: selection, keyboard and
     // export keep their index semantics untouched. Group order is
@@ -3381,7 +3392,7 @@ function FFTable(settings) {
       const order = [];
       const byValue = /* @__PURE__ */ new Map();
       this.rows.forEach((row, idx) => {
-        const key = row[col] == null ? "\0" : String(row[col]);
+        const key = this.groupKey(row, col);
         if (!byValue.has(key)) {
           byValue.set(key, { value: row[col], key, rows: [] });
           order.push(byValue.get(key));
@@ -3406,7 +3417,10 @@ function FFTable(settings) {
       if (!members.length) return sums;
       for (const col of this.cols) {
         if (col === this.table.groupBy) continue;
-        const nums = members.map((row) => Number(row[col]));
+        const nums = members.map((row) => {
+          const v = row[col];
+          return typeof v === "number" || typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+        });
         if (nums.every(Number.isFinite)) sums[col] = nums.reduce((a, b) => a + b, 0);
       }
       return sums;
@@ -3472,24 +3486,27 @@ function FFTable(settings) {
       this.expandedNodes.add(key);
     },
     async loadChildren(id) {
+      const seq = this.state.reqSeq;
       try {
-        const field = this.fields.find((f) => f.name === this.table.parentKey);
-        const col = field ? field.queryPrefix ? `${field.queryPrefix}.${field.name}` : field.name : this.table.parentKey;
+        const col = this.queryColumns[this.table.parentKey] ?? this.table.parentKey;
+        const wire = this._wireParams();
         const payload = {
-          ...this.params,
+          ...wire,
           pos: 0,
           // one shot: a node's children are not paged inside the tree, so ask
           // for the protocol's documented adapter clamp instead of pageSize
           // (30 default would silently truncate large sub-trees)
           size: 500,
-          filter: [...this.params.filter || [], { col, op: "=", value: id }]
+          filter: [...wire.filter || [], { col, op: "=", value: id }]
         };
         const response = await fetchData(this.table.url, payload);
         const rows = decodeRows(response?.subset || [], this.fields);
         if (Number(response?.total) > rows.length) {
           console.warn(`FFTable: node "${id}" has ${response.total} children; ${rows.length} arrived (adapters clamp a page to 500 rows).`);
         }
-        this.rows.push(...this.mergePending(rows));
+        if (seq !== this.state.reqSeq) return;
+        this._rawRows?.push(...rows);
+        this.rows.push(...this._pipeline(rows, false));
         this.childrenLoaded.add(String(id));
         this.expandedNodes.add(String(id));
         this.syncRowState();
@@ -3505,8 +3522,10 @@ function FFTable(settings) {
       if (this.table.parentKey) {
         const pk = this.form.pk;
         const byId = new Map(this.rows.map((r) => [String(r[pk]), r]));
-        let p = row[this.table.parentKey];
-        while (p != null && byId.has(String(p))) {
+        const seen = /* @__PURE__ */ new Set();
+        for (let p = row[this.table.parentKey]; p != null && byId.has(String(p)); ) {
+          if (seen.has(String(p))) return true;
+          seen.add(String(p));
           if (!this.expandedNodes.has(String(p))) return true;
           p = byId.get(String(p))[this.table.parentKey];
         }
@@ -3514,7 +3533,7 @@ function FFTable(settings) {
       }
       const col = this.table.groupBy;
       if (!col) return false;
-      return this.collapsedGroups.has(String(row[col]));
+      return this.collapsedGroups.has(this.groupKey(row, col));
     },
     stepCursor(dir) {
       let index = this.state.cursorIndex + dir;
@@ -3530,12 +3549,19 @@ function FFTable(settings) {
     },
     doSort(event, col) {
       this.toggleSortColumn(col, event?.shiftKey);
-      this.params.sort = this.sort.map((e) => ({
-        ...e,
-        col: this.queryColumns[e.col]
-      }));
+      this._wireSort();
       this.params.pos = 0;
       this.fetch();
+    },
+    /** Select every live row between two indices, inclusive. */
+    _selectRange(from, to) {
+      const start = Math.min(from, to);
+      const end = Math.max(from, to);
+      for (let i = start; i <= end; i++) {
+        if (this.state.rowState[i]) {
+          this.state.rowState[i].selected = true;
+        }
+      }
     },
     /**
      * Core selection logic - handles all selection behaviors
@@ -3564,13 +3590,7 @@ function FFTable(settings) {
         }
       } else if (this.table.selection === "multiple") {
         if (isRange && this.state.lastSelectedIndex !== -1 && this.state.lastSelectedIndex !== index) {
-          const start = Math.min(this.state.lastSelectedIndex, index);
-          const end = Math.max(this.state.lastSelectedIndex, index);
-          for (let i = start; i <= end; i++) {
-            if (this.state.rowState[i]) {
-              this.state.rowState[i].selected = true;
-            }
-          }
+          this._selectRange(this.state.lastSelectedIndex, index);
         } else if (isToggle) {
           rowState.selected = !rowState.selected;
         } else if (clearOthers) {
@@ -3662,13 +3682,7 @@ function FFTable(settings) {
         const newState = event ? event.target.checked : !rowState.selected;
         rowState.selected = newState;
         if (newState && event?.shiftKey && this.state.lastSelectedIndex !== -1 && this.state.lastSelectedIndex !== index) {
-          const start = Math.min(this.state.lastSelectedIndex, index);
-          const end = Math.max(this.state.lastSelectedIndex, index);
-          for (let i = start; i <= end; i++) {
-            if (this.state.rowState[i]) {
-              this.state.rowState[i].selected = true;
-            }
-          }
+          this._selectRange(this.state.lastSelectedIndex, index);
         }
       }
       this.state.lastSelectedIndex = rowState.selected ? index : -1;
@@ -3688,12 +3702,12 @@ function FFTable(settings) {
     // Progressive loading
     async loadMore() {
       if (this.meta.loading || !this.table.progressiveLoad) return;
-      const currentPage = Math.floor(this.rows.length / this.params.size);
+      const currentPage = Math.floor((this._rawRows ?? this.rows).length / this.params.size);
       if (currentPage >= this.state.count) return;
       this.meta.progressiveLoading = true;
       this.params.pos = currentPage;
       try {
-        await this.fetch();
+        await this.fetch(true);
       } finally {
         this.meta.progressiveLoading = false;
       }
@@ -3701,7 +3715,6 @@ function FFTable(settings) {
     // Memory management
     addObserver(observer) {
       this.state.observers.add(observer);
-      return () => this.state.observers.delete(observer);
     },
     addEventListener(element, event, handler) {
       const wrappedHandler = handler.bind(this);
@@ -3711,17 +3724,13 @@ function FFTable(settings) {
       handlers.add(wrappedHandler);
       listeners.set(event, handlers);
       this.state.eventListeners.set(element, listeners);
-      return () => {
-        element.removeEventListener(event, wrappedHandler);
-        handlers.delete(wrappedHandler);
-        if (handlers.size === 0) listeners.delete(event);
-        if (listeners.size === 0) this.state.eventListeners.delete(element);
-      };
     },
     cleanup() {
       if (this.state.cleaned) return;
       this.state.cleaned = true;
       gridsOnPage = Math.max(0, gridsOnPage - 1);
+      window.removeEventListener("pagehide", this._onPageHide);
+      this.state.reqSeq++;
       this.state.observers.forEach((observer) => observer.disconnect());
       this.state.observers.clear();
       this.state.eventListeners.forEach((listeners, element) => {
@@ -3763,19 +3772,6 @@ function FFTable(settings) {
         return value === this.data[field] || this.captions.FieldsMatch;
       }
       // No "custom" here: validateField runs a page's own function in its own branch below.
-    },
-    getFieldError(fieldName) {
-      if (!this.form?.fields) return null;
-      const field = this.form.fields.find((f) => f.name === fieldName);
-      if (!field?.validation) return null;
-      const error = this.errors?.[fieldName];
-      return error ? String(error) : null;
-    },
-    hasErrors() {
-      if (!this.form?.fields) return false;
-      const validationFields = this.form.fields.filter((f) => f.validation);
-      if (validationFields.length === 0) return false;
-      return validationFields.some((field) => this.errors?.[field.name]);
     },
     async validateField(field, value) {
       if (!field.validation) return true;
@@ -3882,10 +3878,11 @@ function FFTable(settings) {
       const modalBody = modal.querySelector('#modal-body, .modal-body, [class*="body"]') || modal;
       modalBody?.querySelector("input")?.focus();
       this.fields.forEach((f) => {
-        f.type == "date" && (this.data[f.name] = (0, import_dayjs.default)(this.data[f.name]).format("YYYY-MM-DD"));
-        f.type == "datetime-local" && (this.data[f.name] = (0, import_dayjs.default)(this.data[f.name]).format(
-          "YYYY-MM-DDTHH:mm"
-        ));
+        if (f.type != "date" && f.type != "datetime-local") return;
+        const value = this.data[f.name];
+        const d = (0, import_dayjs.default)(value);
+        if (value == null || value === "" || !d.isValid()) return;
+        this.data[f.name] = d.format(f.type == "date" ? "YYYY-MM-DD" : "YYYY-MM-DDTHH:mm");
       });
       isFunction(this.form.onShow) && (this.data = await this.form.onShow(
         this.data,
@@ -3901,7 +3898,9 @@ function FFTable(settings) {
     deleteDialog() {
       if (!this.selection.length) return;
       const pk = this.pk();
-      const delDisplay = isFunction(this.form.deleteDisplay) ? this.form.deleteDisplay(this.data) : Object.values(pk).join(", ");
+      const delDisplay = escapeHtml(
+        isFunction(this.form.deleteDisplay) ? this.form.deleteDisplay(this.data) : Object.values(pk).join(", ")
+      );
       const { Delete, ConfirmDelete } = this.captions;
       this.confirmPopup(Delete, `${ConfirmDelete} ${delDisplay}`, () => {
         this.form.oper = "del";
@@ -3974,6 +3973,11 @@ function FFTable(settings) {
      */
     async validate() {
       if (this.meta.saving) return;
+      const idx = this.selection[0];
+      if (this.form.oper !== "add" && idx == null) {
+        popupError("The row this form acts on is no longer on screen \u2014 nothing was sent");
+        return;
+      }
       this.meta.saving = true;
       try {
         if (this.form.oper !== "del" && !await this.validateForm()) {
@@ -4024,17 +4028,13 @@ function FFTable(settings) {
           !hasFileField,
           this.form?.csrf
         );
-        let idx = this.selection[0];
         let row = response;
-        if (row) {
-          this.fields.filter((e) => e.decoder).forEach((f) => {
-            row[f.name] = f.decoder(row[f.name], f.name, row);
-          });
-        }
+        if (row) decodeRows([row], this.fields);
         document.querySelectorAll("#" + this.form.id + ' [type="file"]').forEach((el) => el.value = "");
         switch (this.form.oper) {
           case "add":
             this.rows.unshift(row);
+            this._rawRows?.unshift(row);
             this.state.rowState.unshift({ selected: false });
             if (this.selection.length) {
               this.data = { ...this.rows[this.selection[0]] };
@@ -4048,22 +4048,21 @@ function FFTable(settings) {
             }
             break;
           case "edit":
-            this.rows[idx] = row;
+            this._setRow(idx, row);
             this.data = { ...row };
-            isFunction(this.form.onSubmitted) && (this.data = await this.form.onSubmitted(row, this.form.oper));
-            break;
-          case "del":
-            this.rows.splice(idx, 1);
-            this.state.rowState.splice(idx, 1);
-            const remainingSelections = this.selection;
-            if (remainingSelections.length > 0) {
-              this.data = { ...this.rows[remainingSelections[0]] };
-            } else {
-              this.data = {};
+            if (isFunction(this.form.onSubmitted)) {
+              const returned = await this.form.onSubmitted(row, this.form.oper);
+              if (returned) this.data = returned;
             }
-            this.state.total--;
-            this.syncPaging();
             break;
+          case "del": {
+            const raw = this._rawRows?.indexOf(this.rows[idx]) ?? -1;
+            this.removeRowAt(idx);
+            if (raw >= 0) this._rawRows.splice(raw, 1);
+            const remainingSelections = this.selection;
+            this.data = remainingSelections.length ? { ...this.rows[remainingSelections[0]] } : {};
+            break;
+          }
           default:
             break;
         }
@@ -4090,7 +4089,6 @@ function FFTable(settings) {
     // Uploader
     deleteUrl: "",
     uploadUrl: "",
-    downloadUrl: "",
     fileUpload: null,
     uploadProcess(description, callback, other) {
       if (!this.uploadUrl) {
@@ -4134,10 +4132,8 @@ function FFTable(settings) {
         );
         const idx = this.selection[0];
         if (idx != null && this.rows[idx]) {
-          this.fields.filter((e) => e.decoder).forEach((f) => {
-            row[f.name] = f.decoder(row[f.name], f.name, row);
-          });
-          this.rows[idx] = row;
+          decodeRows([row], this.fields);
+          this._setRow(idx, row);
           this.data = { ...row };
         }
       } catch (err) {
@@ -4152,6 +4148,16 @@ function FFTable(settings) {
         ([k, v]) => String(row?.[k]) === String(v)
       );
     },
+    /**
+     * A saved row replaces the one at `idx` on screen and in the unfiltered
+     * rows (`_rawRows`): the two diverge once a filter is active, and the
+     * quick filter repaints from the latter.
+     */
+    _setRow(idx, row) {
+      const raw = this._rawRows?.indexOf(this.rows[idx]) ?? -1;
+      this.rows[idx] = row;
+      if (raw >= 0) this._rawRows[raw] = row;
+    },
     /** Remove one row (and its rowState slot) from the flat view. */
     removeRowAt(i) {
       this.rows.splice(i, 1);
@@ -4164,8 +4170,10 @@ function FFTable(settings) {
      * know about staged ops yet, so any refetch (sort/page/filter/search)
      * must not wipe them off the screen.
      * @param {any[]} rows
+     * @param {boolean} [appendAdds=true] - false when the rows join the loaded
+     *   ones (a later page, tree children): a staged add is already on screen
      */
-    mergePending(rows) {
+    mergePending(rows, appendAdds = true) {
       const ops = this.state.pendingOps ?? [];
       if (!ops.length) return rows;
       let out = rows.filter(
@@ -4175,7 +4183,7 @@ function FFTable(settings) {
         if (op.oper === "edit") {
           const row = out.find((r) => this.pkMatches(r, op.pk));
           if (row) Object.assign(row, op.data);
-        } else if (op.oper === "add") {
+        } else if (op.oper === "add" && appendAdds) {
           if (!out.includes(op.row)) out.push({ ...op.row, ...op.data });
         }
       }
@@ -4191,7 +4199,7 @@ function FFTable(settings) {
       const oper = requestData.oper;
       const data = requestData.data ?? {};
       if (oper === "add") {
-        const seq = this.state.reqSeq++;
+        const seq = ++this.state.stagedSeq;
         const row = { ...data, __temp: seq };
         this.rows.unshift(row);
         this.state.rowState.unshift({ selected: false });
@@ -4331,7 +4339,8 @@ function FFTable(settings) {
         return;
       }
       const secVal = this.data[section];
-      secVal.downloadkey && popupDialog("Delete file", `Delete file "${secVal.name}"?`, async () => {
+      secVal.downloadkey && // the dialog renders its message as HTML: a file name is data
+      popupDialog("Delete file", `Delete file "${escapeHtml(secVal.name)}"?`, async () => {
         try {
           await fetchData(
             this.deleteUrl,
@@ -4346,30 +4355,6 @@ function FFTable(settings) {
         this.data[section] = {};
         if (this.form.oper === "edit") await this.autoSave();
       });
-    },
-    initUploader(uploadUrl, deleteUrl, downloadUrl, accept) {
-      this.uploadUrl = uploadUrl;
-      this.deleteUrl = deleteUrl;
-      this.downloadUrl = downloadUrl;
-      const fileUpload = document.createElement("input");
-      fileUpload.setAttribute("type", "file");
-      fileUpload.setAttribute("id", "fileUpload" + secureRandom(3));
-      fileUpload.setAttribute("accept", accept);
-      fileUpload.setAttribute("class", "hidden");
-      fileUpload.addEventListener("change", () => {
-        const selectedFile = fileUpload.files[0];
-        if (selectedFile) {
-          const callback = fileUpload.getAttribute("data-callback");
-          const description = fileUpload.getAttribute("data-description");
-          const other = fileUpload.getAttribute("data-other");
-          const formData = new FormData();
-          formData.append("description", description);
-          formData.append("file", selectedFile);
-          fetchData(uploadUrl, formData, false).then((data) => this[callback](data, other)).catch((err) => popupError(err));
-        }
-      });
-      document.body.append(fileUpload);
-      this.fileUpload = fileUpload;
     },
     /**
      * Setter for table footer. This method will search an element which
@@ -4392,9 +4377,8 @@ function FFTable(settings) {
     footerCell(row, name) {
       return row.find((item) => item?.name === name) || {};
     },
-    // Export: CSV, JSON, XLS-as-HTML. Ported from the PHP fork; the toolbar
-    // dropdown wiring (table.exportable, table.actions overrides) lands
-    // with the neutral templates in phase 2.
+    // Export: CSV, JSON, XLS-as-HTML, ported from the PHP fork. The toolbar
+    // dropdown (table.exportable) and the table.actions overrides call these.
     saveCsv() {
       const csv = toCsv(this.titles, this.cols, this.rows);
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -4456,6 +4440,7 @@ function FFTable(settings) {
       }
       if (event.table === this.table.masterId && isFunction(this.table.onMasterChange)) {
         this.params.limit = event.event === "select" ? this.table.onMasterChange(event.data) : this.table.limit;
+        this.params.pos = 0;
         this.fetch();
       }
     },
@@ -4590,22 +4575,30 @@ function mount(el, settings) {
   el.__fftableGrid = grid;
   const name = `fftable_${++mountSeq}`;
   Alpine.data(name, () => grid);
-  el.setAttribute("x-data", name);
-  el.setAttribute("data-fftable", "");
-  el.innerHTML = table_default;
-  if (el.id) el.removeAttribute("id");
+  Alpine.mutateDom(() => {
+    el.setAttribute("data-fftable", "");
+    el.setAttribute("x-data", name);
+    el.innerHTML = table_default;
+    if (el.id) el.removeAttribute("id");
+  });
   if (!started && !alpineIsRunning()) {
     Alpine.start();
     started = true;
+  } else {
+    queueMicrotask(() => {
+      if (el.__fftableGrid === grid) Alpine.initTree(el);
+    });
   }
   return grid;
 }
 function unmount(el) {
   el.__fftableGrid?.cleanup?.();
   delete el.__fftableGrid;
-  Alpine.destroyTree(el);
-  el.removeAttribute("x-data");
-  el.innerHTML = "";
+  Alpine.mutateDom(() => {
+    Alpine.destroyTree(el);
+    el.removeAttribute("x-data");
+    el.innerHTML = "";
+  });
 }
 export {
   Alpine,

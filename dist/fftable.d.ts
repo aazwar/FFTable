@@ -10,6 +10,14 @@ export type Row = Record<string, any>;
 /** Form operation the grid submits (protocol §4). */
 export type Oper = "add" | "edit" | "del";
 
+/** One staged transaction (see `table.transactional`, `state.pendingOps`, `commitChanges()`). */
+export interface StagedOp {
+    oper: Oper;
+    pk: Record<string, unknown>;
+    data: Row;
+    before?: Row | null;
+}
+
 /** Parsed option item produced by ffOptions() and consumed by select fields. */
 export interface OptionItem {
     value: any;
@@ -21,6 +29,18 @@ export type OptionInput = string | Array<string | OptionItem>;
 
 /** Cell formatter; returning HTML needs `raw: true` on the field. */
 export type Formatter = (value: any, name: string, row: Row) => string;
+
+/** One cell of a footer summary row (`table.footerData`). */
+export interface FooterCell {
+    /** The column it sits under. */
+    name: string;
+    value: any;
+    formatter?: Formatter;
+    /** Extra class: a string, or a function of the value. */
+    class?: string | ((value: any) => string);
+    /** Render the formatter's result as HTML. */
+    raw?: boolean;
+}
 
 /** Value transform around load/save. */
 export type ValueTransform = (value: any, name: string, row: Row) => any;
@@ -45,7 +65,19 @@ export interface WireParams {
     search?: string;
     sort?: SortEntry[];
     searchable?: Array<{ col: string; op: string }>;
-    filter?: Array<{ title?: string; col: string; name: string; op: string; value: string }>;
+    filter?: Array<{
+        title?: string;
+        col: string;
+        name: string;
+        op: string;
+        value: string;
+        /** Second bound of a BETWEEN / outside range. */
+        value2?: string;
+        /** A checkbox facet of distinct loaded values (matches through IN). */
+        facet?: boolean;
+        /** The facet's "(blank)" box: null and empty values ride as this flag. */
+        blank?: boolean;
+    }>;
     limit?: LimitCondition[];
     fields?: string[];
 }
@@ -117,8 +149,10 @@ export interface FFTableField {
 export interface ToolbarButton {
     title?: string;
     icon?: string;
-    show?: boolean;
-    action?: () => void;
+    /** Decides per render whether the button shows; receives the selected row count and the form data. */
+    show?: (selectionCount: number, data: Row) => boolean;
+    /** Runs on click with the form data and the component. */
+    action?: (data: Row, component: FFTableComponent) => void;
     /** Render before the search box instead of after the built-in buttons. */
     first_position?: boolean;
 }
@@ -147,7 +181,7 @@ export interface TableSettings {
     url?: string;
     /** Client-side mode: plain array; search/filter/sort/paging run in the browser. */
     data?: Row[];
-    /** Rows per page, 30 by default. A value below 1 (including 0) falls back to the default with a console warning. */
+    /** Rows per page, 30 by default. Anything but a positive integer falls back to the default with a console warning. */
     pageSize?: number;
     /** Initial sorting, applied left to right. */
     sort?: SortEntry[];
@@ -178,7 +212,8 @@ export interface TableSettings {
     containerClass?: string;
     /** Static string or per-row callback; a background it supplies wins over bg-white. */
     rowClass?: string | ((rowIndex: number, row: Row) => string);
-    cellClass?: ((rowIndex: number, colIndex: number, row: Row, col: FFTableField) => string) | null;
+    /** `col` is the column name. */
+    cellClass?: ((rowIndex: number, colIndex: number, row: Row, col: string) => string | Record<string, boolean>) | null;
     toolbar?: ToolbarButton[];
     /** Standing conditions the user cannot clear (master-detail). */
     limit?: LimitCondition[];
@@ -207,8 +242,8 @@ export interface TableSettings {
     groupBy?: string;
     /** Render rows as a tree linked by this column (parent value = the `form.pk` of the parent row). Wire-mode first expansion fetches children with a `=` filter on this column — no protocol change. Wins over `groupBy`. */
     parentKey?: string;
-    /** Footer summary rows: name → value. */
-    footerData?: Row[];
+    /** Footer summary rows, each a list of cells (see `setFooterVal`). */
+    footerData?: FooterCell[][];
 }
 
 /** The `form.*` settings. */
@@ -224,10 +259,10 @@ export interface FormSettings {
     /** Hand-written modal element ids, replacing the generated one. */
     addFormModal?: string;
     editFormModal?: string;
-    /** Once, after the first fetch succeeds. */
-    onFirstLoad?: () => void;
-    /** Before the form is shown. */
-    onShow?: () => void;
+    /** Once: after the first fetch succeeds, or right at init with `table.deferLoading`. A returned row replaces the form data. */
+    onFirstLoad?: (data: Row) => Row | void;
+    /** Before the form is shown: (data, oper, the filter panel entries). A returned row replaces the form data. */
+    onShow?: (data: Row, oper: Oper, filter?: WireParams["filter"]) => Row | void | Promise<Row | void>;
     /** After a successful submit; a returned row replaces the form's data. */
     onSubmitted?: (row: Row, oper: Oper) => Row | void | Promise<Row | void>;
     /** Keep the modal open for back-to-back inserts. */
@@ -282,8 +317,10 @@ export interface FFTableSettings {
  * event hooks touch.
  */
 export interface FFTableComponent {
-    meta: { loading: boolean; saving: boolean; progressiveLoading: boolean };
+    meta: { loading: boolean; saving: boolean; progressiveLoading: boolean; error: { message: string } | null };
     params: WireParams;
+    /** Runtime state: row totals and paging, the staged ops, and the row/selection state the template binds to. */
+    state: { total: number; pos: number; count: number; pendingOps: StagedOp[]; [key: string]: any };
     fields: FFTableField[];
     captions: Captions;
     form: FormSettings & { oper?: Oper };
@@ -325,8 +362,8 @@ export interface FFTableComponent {
     toggleGroup(key: string): void;
     /** Session set of expanded tree node ids (strings of `form.pk`). */
     expandedNodes: Set<string>;
-    /** Toggle a tree node: expand, collapse, or (wire mode, first time) fetch its children. */
-    toggleNode(id: unknown): void;
+    /** Toggle a tree node: expand, collapse, or (wire mode, first time) fetch its children — then a promise that resolves once they merged. */
+    toggleNode(id: unknown): void | Promise<void>;
     /** Whether the row shows an expand chevron: known children, or an unloaded wire node. */
     isBranch(row: Row): boolean;
     /** Whether the row is currently rendered: false when a tree ancestor is collapsed. */
@@ -339,10 +376,8 @@ export interface FFTableComponent {
     facetValues(name: string): { value: string; count: number }[];
     /** Replace a facet's checked values (empty array clears it). */
     setFacet(name: string, values: string[]): void;
-    /** Staged transactions awaiting commitChanges() (see table.transactional). */
-    readonly pendingOps: { oper: "add" | "edit" | "del"; pk: Record<string, unknown>; data: Row; before?: Row | null }[];
     /** Record one app-owned op (e.g. a Pro inline-edit hook) without touching the wire. */
-    stageOp(op: { oper: "add" | "edit" | "del"; pk: Record<string, unknown>; data: Row; before?: Row }): void;
+    stageOp(op: StagedOp & { row?: Row }): void;
     /** Pop the newest staged op and revert its on-screen effect. */
     undoChange(): void;
     /** POST every staged op as one atomic §4.3 bulk transaction, then refetch. */
@@ -373,7 +408,9 @@ export interface DialogButton {
 }
 
 export interface ShowPopupOptions {
+    /** Plain text. */
     title?: string;
+    /** Rendered as HTML — the http errors carry `<br>`. Escape anything that is not the grid's own word. */
     message?: string;
     type?: string;
     buttons?: DialogButton[];
@@ -412,7 +449,7 @@ export const Alpine: any;
  * Alpine once and scopes later mounts with initTree. Returns the component
  * object (Alpine drives init(); read state after a tick).
  */
-export function mount(el: HTMLElement, settings: FFSettings): FFTableInstance;
+export function mount(el: HTMLElement, settings: FFTableSettings): FFTableComponent;
 
 /** Tear down one mounted grid (wrapper frameworks call this on unmount). */
 export function unmount(el: HTMLElement): void;
