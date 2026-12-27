@@ -237,3 +237,71 @@ test("a facet value containing a pipe is never offered as an option", async () =
         [1, 3, 5],
     ); // "active|trial" is another value, not two
 });
+
+test('the "(blank)" facet box selects null and empty values, alone or beside other values', async () => {
+    const grid = makeGrid({
+        data: [...ROWS, { id: 7, status: "active", region: null, total: 700 }, { id: 8, status: "trial", region: "", total: 800 }],
+    });
+    grid.init();
+    await grid.fetch();
+    // null and "" share the one bucket the checkbox lists
+    assert.deepEqual(
+        grid.facetValues("region").map((o) => o.value),
+        ["", "east", "north", "west"],
+    );
+    grid.toggleFacet("region", "");
+    await grid.fetch();
+    assert.deepEqual(grid.rows.map((r) => r.id), [7, 8]);
+    assert.deepEqual(grid.facetState("region"), [""]); // the box stays checked
+    grid.toggleFacet("region", "east");
+    await grid.fetch();
+    assert.deepEqual(grid.rows.map((r) => r.id), [1, 2, 5, 7, 8]);
+});
+
+test("clearFilter unchecks the (blank) box as well", async () => {
+    const grid = makeGrid({ data: [...ROWS, { id: 7, status: "active", region: null, total: 700 }] });
+    grid.init();
+    await grid.fetch();
+    grid.setFacet("region", [""]);
+    await grid.fetch();
+    assert.deepEqual(grid.rows.map((r) => r.id), [7]);
+    grid.clearFilter();
+    await grid.fetch();
+    assert.deepEqual(grid.facetState("region"), []);
+    assert.equal(grid.rows.length, 7);
+});
+
+test("a (blank)-only facet selection survives a save/restore cycle", async () => {
+    const KEY = "facets.blank";
+    const data = [...ROWS, { id: 7, status: "active", region: null, total: 700 }];
+    const grid = makeGrid({ stateKey: KEY, data });
+    grid.init();
+    await grid.fetch();
+    grid.setFacet("region", [""]);
+    grid.saveLayout();
+    const grid2 = makeGrid({ stateKey: KEY, data });
+    grid2.init();
+    await grid2.fetch();
+    assert.deepEqual(grid2.facetState("region"), [""]);
+    assert.deepEqual(grid2.rows.map((r) => r.id), [7]);
+    localStorage.removeItem("fftable.layout." + KEY);
+});
+
+test("wire grids narrow the loaded page by the (blank) box too", async () => {
+    globalThis.fetch = async () =>
+        new Response(
+            JSON.stringify({ success: true, data: { subset: [ROWS[0], ROWS[2], { id: 7, status: "active", region: null, total: 700 }], total: 3 } }),
+            { status: 200, headers: { "content-type": "application/json" } },
+        );
+    try {
+        const grid = makeGrid({ data: undefined, url: "/rows", deferLoading: true });
+        grid.init();
+        await grid.fetch();
+        grid.toggleFacet("region", "");
+        assert.deepEqual(grid.rows.map((r) => r.id), [7]);
+        grid.toggleFacet("region", "west");
+        assert.deepEqual(grid.rows.map((r) => r.id), [3, 7]);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});

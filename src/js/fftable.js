@@ -1042,9 +1042,10 @@ export function FFTable(settings) {
           if (target) {
             target.value = String(entry.value ?? "");
             target.value2 = String(entry.value2 ?? "");
+            target.blank = target.facet === true && entry.blank === true;
             // a facet entry is a pipe-joined IN list; restore the op that makes
             // localMatch treat it as one
-            if (target.facet && target.value !== "") target.op = "IN";
+            if (target.facet && (target.value !== "" || target.blank)) target.op = "IN";
           }
         }
         // wire-mode facets probe
@@ -1075,12 +1076,13 @@ export function FFTable(settings) {
         quick: String(this.quick ?? ""),
         filter: (this.params.filter ?? [])
           .filter(
-            (e) => String(e.value ?? "").trim() !== "" || String(e.value2 ?? "").trim() !== "",
+            (e) => String(e.value ?? "").trim() !== "" || String(e.value2 ?? "").trim() !== "" || e.blank === true,
           )
-          .map(({ name, value, value2 }) => ({
+          .map(({ name, value, value2, blank }) => ({
             name,
             value: String(value ?? ""),
             value2: String(value2 ?? ""),
+            ...(blank ? { blank: true } : {}),
           })),
         facets: this.table.data
           ? undefined // local mode persists through its IN filter entries
@@ -1120,6 +1122,7 @@ export function FFTable(settings) {
       for (const entry of this.params.filter) {
         entry.value = "";
         entry.value2 = "";
+        entry.blank = false;
       }
       this.sort = this.table.sort.map((e) => ({ ...e }));
       this.pruneSort();
@@ -1270,6 +1273,7 @@ export function FFTable(settings) {
       this.params.filter.forEach((e) => {
         e.value = "";
         e.value2 = "";
+        e.blank = false;
       });
       this.facets = {}; // wire-mode facet state; the fetch below re-applies (now empty) filters
       this.goFirstPage();
@@ -1298,14 +1302,14 @@ export function FFTable(settings) {
     // ---- Set filter (facet checkboxes in the filter panel) ---------------
     // One feature, two honest modes: local grids filter the full dataset
     // through a params.filter IN entry (localMatch already implements IN);
-    // wire grids narrow the loaded page client-side because protocol v1 has
-    // no IN operator — the entry never goes out.
+    // wire grids narrow the loaded page client-side — the entry never goes out.
+    // "(blank)" rides as a flag beside the list: null and "" cannot be a pipe-joined value.
 
     // the currently checked values for one facet column, regardless of mode
     facetState(name) {
       if (this.table.data) {
         const entry = this.params.filter.find((e) => e.name === name);
-        return entry ? String(entry.value || "").split("|").filter(Boolean) : [];
+        return entry ? [...(entry.blank ? [""] : []), ...String(entry.value || "").split("|").filter(Boolean)] : [];
       }
       return this.facets[name] ?? [];
     },
@@ -1320,7 +1324,7 @@ export function FFTable(settings) {
       } else {
         const entries = Object.entries(this.facets)
           .filter(([k]) => k !== name)
-          .map(([k, v]) => ({ name: k, op: "IN", value: v.join("|") }));
+          .map(([k, v]) => ({ name: k, op: "IN", value: v.join("|"), blank: v.includes("") }));
         universe = quickMatch(localMatch(this._rawRows ?? [], { filter: entries }, this.fields), this.quick, this.cols);
       }
       const counts = new Map();
@@ -1344,7 +1348,8 @@ export function FFTable(settings) {
         const entry = this.params.filter.find((e) => e.name === name);
         if (!entry) return;
         entry.op = "IN"; // facet columns always match through IN; field op is ignored
-        entry.value = values.join("|"); // empty string = inactive, per protocol 2.1
+        entry.value = values.filter((v) => v !== "").join("|"); // an empty list = inactive, per protocol 2.1
+        entry.blank = values.includes("");
       } else if (values.length) {
         this.facets[name] = values;
       } else {
@@ -2714,6 +2719,7 @@ export function FFTable(settings) {
         name,
         op: "IN",
         value: values.join("|"),
+        blank: values.includes(""),
       }));
       if (!entries.length) return rows;
       return localMatch(rows, { filter: entries }, this.fields);

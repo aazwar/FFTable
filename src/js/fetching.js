@@ -171,14 +171,16 @@ export function localMatch(rows, params, fields) {
     };
     /**
      * Build one row predicate for a protocol entry (or a search entry).
-     * @param {{ col: string, name?: string, op?: string, value?: string, value2?: string }} entry
+     * @param {{ col: string, name?: string, op?: string, value?: string, value2?: string, blank?: boolean }} entry
      * @param {boolean} [wild] - limit semantics: % and _ act as wildcards
      * @returns {(r: Record<string, any>) => boolean}
      */
     const condition = (entry, wild = false) => {
+        // a facet's "(blank)" box selects null and empty values, which a pipe-joined list cannot carry
+        const blank = entry.blank === true;
         const value = String(entry.value ?? "").trim();
         const value2 = String(entry.value2 ?? "").trim();
-        if (value === "") return () => true; // an entry without a value is inactive (protocol 2.1)
+        if (value === "" && !blank) return () => true; // an entry without a value is inactive (protocol 2.1)
         const key = keyOf(entry);
         const op = String(entry.op || "LIKE").toUpperCase();
         /**
@@ -213,8 +215,11 @@ export function localMatch(rows, params, fields) {
             case "IN":
             case "NOT IN": {
                 const items = value.split("|").map((s) => s.trim()).filter(Boolean);
-                if (items.length === 0) return () => true;
-                return notNull((r) => items.some((item) => equals(r[key], item)) === (op === "IN"));
+                if (items.length === 0 && !blank) return () => true;
+                /** @type {(r: Record<string, any>) => boolean} */
+                const hit = (r) => (blank || r[key] != null) && ((blank && (r[key] == null || r[key] === "")) || items.some((item) => equals(r[key], item)));
+                // a null is a value only when "(blank)" is checked
+                return op === "IN" ? hit : notNull((r) => !hit(r));
             }
         }
         const c = comparisonOf(op);
