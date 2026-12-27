@@ -735,9 +735,9 @@ var table_default = `<div
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
                     </svg>
                     <span
-                        x-show="params.filter.some(e => e.value || e.value2) || facetActiveCount()"
-                        class="ff-badge"
-                        x-text="params.filter.filter(e => e.value || e.value2).length + facetActiveCount()"
+                                                        x-show="params.filter.some(e => e.value || e.value2 || e.blank) || facetActiveCount()"
+                                                        class="ff-badge"
+                                                        x-text="params.filter.filter(e => e.value || e.value2 || e.blank).length + facetActiveCount()"
                     ></span>
                 </button>
             </div>
@@ -791,8 +791,9 @@ var table_default = `<div
                                     <template x-for="(col, index) in cols">
                                         <th
                                             :data-col="col"
+                                            x-on:click="headerClick($event, col)"
                                             class="relative ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
-                                            x-bind:class="[table.density == 'compact' ? 'py-1.5' : 'py-3.5', pinSide(col) ? 'sticky z-30' : '']"
+                                            x-bind:class="[table.density == 'compact' ? 'py-1.5' : 'py-3.5', pinSide(col) ? 'sticky z-30' : '', table.sorting && table.sorting != 'none' && table.sortable[col] ? 'cursor-pointer' : '']"
                                             x-bind:style="pinStyle(col)"
                                             role="columnheader"
                                             scope="col"
@@ -809,7 +810,6 @@ var table_default = `<div
                                                         class="w-3 h-3 ms-1 print:hidden focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
                                                         :aria-label="titles[index] ?? col"
                                                         x-html="getSortIcon(col)"
-                                                        x-on:click="doSort($event, col)"
                                                     ></button>
                                                 </template>
                                             </div>
@@ -1907,9 +1907,10 @@ function localMatch(rows, params, fields) {
     return negate !== rx.test(String(value ?? ""));
   };
   const condition = (entry, wild = false) => {
+    const blank = entry.blank === true;
     const value = String(entry.value ?? "").trim();
     const value2 = String(entry.value2 ?? "").trim();
-    if (value === "") return () => true;
+    if (value === "" && !blank) return () => true;
     const key = keyOf(entry);
     const op = String(entry.op || "LIKE").toUpperCase();
     const notNull = (test) => (r) => r[key] != null && test(r);
@@ -1937,8 +1938,9 @@ function localMatch(rows, params, fields) {
       case "IN":
       case "NOT IN": {
         const items = value.split("|").map((s) => s.trim()).filter(Boolean);
-        if (items.length === 0) return () => true;
-        return notNull((r) => items.some((item) => equals(r[key], item)) === (op === "IN"));
+        if (items.length === 0 && !blank) return () => true;
+        const hit = (r) => (blank || r[key] != null) && (blank && (r[key] == null || r[key] === "") || items.some((item) => equals(r[key], item)));
+        return op === "IN" ? hit : notNull((r) => !hit(r));
       }
     }
     const c = comparisonOf(op);
@@ -2568,11 +2570,7 @@ function FFTable(settings) {
       }
       this.params.size = this.table.pageSize;
       this.params.limit = this.table.limit;
-      this.sort = this.table.sort.map((e) => ({
-        ...e,
-        // a col may come written as its wire name (query-prefixed): it is mapped back to its field
-        col: Object.keys(this.queryColumns).find((name) => this.queryColumns[name] === e.col) ?? e.col
-      }));
+      this.sort = this.initialSort();
       this.pruneSort();
       this.params.sort = this.sort.map((e) => ({
         ...e,
@@ -2947,6 +2945,14 @@ function FFTable(settings) {
       icon = row ? row.sort : "none";
       return icons[icon];
     },
+    // the configured initial sort, by field: a col may come written as its
+    // query-prefixed wire name, and is mapped back to the field it names
+    initialSort() {
+      return this.table.sort.map((e) => ({
+        ...e,
+        col: Object.keys(this.queryColumns).find((name) => this.queryColumns[name] === e.col) ?? e.col
+      }));
+    },
     // toggle the sort state between 'null', 'asc' and 'desc'; shift+click
     // stacks the column into a multi-column sort regardless of the mode
     toggleSortColumn(col, multi = false) {
@@ -3097,7 +3103,8 @@ function FFTable(settings) {
           if (target) {
             target.value = String(entry.value ?? "");
             target.value2 = String(entry.value2 ?? "");
-            if (target.facet && target.value !== "") target.op = "IN";
+            target.blank = target.facet === true && entry.blank === true;
+            if (target.facet && (target.value !== "" || target.blank)) target.op = "IN";
           }
         }
         if (st.facets && typeof st.facets === "object" && !Array.isArray(st.facets)) {
@@ -3123,11 +3130,12 @@ function FFTable(settings) {
         search: String(this.params.search ?? ""),
         quick: String(this.quick ?? ""),
         filter: (this.params.filter ?? []).filter(
-          (e) => String(e.value ?? "").trim() !== "" || String(e.value2 ?? "").trim() !== ""
-        ).map(({ name, value, value2 }) => ({
+          (e) => String(e.value ?? "").trim() !== "" || String(e.value2 ?? "").trim() !== "" || e.blank === true
+        ).map(({ name, value, value2, blank }) => ({
           name,
           value: String(value ?? ""),
-          value2: String(value2 ?? "")
+          value2: String(value2 ?? ""),
+          ...blank ? { blank: true } : {}
         })),
         facets: this.table.data ? void 0 : Object.keys(this.facets ?? {}).length ? { ...this.facets } : void 0
       };
@@ -3160,8 +3168,9 @@ function FFTable(settings) {
       for (const entry of this.params.filter) {
         entry.value = "";
         entry.value2 = "";
+        entry.blank = false;
       }
-      this.sort = this.table.sort.map((e) => ({ ...e }));
+      this.sort = this.initialSort();
       this.pruneSort();
       this.params.sort = this.sort.map((e) => ({
         ...e,
@@ -3282,6 +3291,7 @@ function FFTable(settings) {
       this.params.filter.forEach((e) => {
         e.value = "";
         e.value2 = "";
+        e.blank = false;
       });
       this.facets = {};
       this.goFirstPage();
@@ -3307,13 +3317,13 @@ function FFTable(settings) {
     // ---- Set filter (facet checkboxes in the filter panel) ---------------
     // One feature, two honest modes: local grids filter the full dataset
     // through a params.filter IN entry (localMatch already implements IN);
-    // wire grids narrow the loaded page client-side because protocol v1 has
-    // no IN operator — the entry never goes out.
+    // wire grids narrow the loaded page client-side — the entry never goes out.
+    // "(blank)" rides as a flag beside the list: null and "" cannot be a pipe-joined value.
     // the currently checked values for one facet column, regardless of mode
     facetState(name) {
       if (this.table.data) {
         const entry = this.params.filter.find((e) => e.name === name);
-        return entry ? String(entry.value || "").split("|").filter(Boolean) : [];
+        return entry ? [...entry.blank ? [""] : [], ...String(entry.value || "").split("|").filter(Boolean)] : [];
       }
       return this.facets[name] ?? [];
     },
@@ -3325,7 +3335,7 @@ function FFTable(settings) {
         const params = { ...this.params, filter: this.params.filter.filter((e) => !(e.facet && e.name === name)) };
         universe = localMatch(this.table.data, params, this.fields);
       } else {
-        const entries = Object.entries(this.facets).filter(([k]) => k !== name).map(([k, v]) => ({ name: k, op: "IN", value: v.join("|") }));
+        const entries = Object.entries(this.facets).filter(([k]) => k !== name).map(([k, v]) => ({ name: k, op: "IN", value: v.join("|"), blank: v.includes("") }));
         universe = quickMatch(localMatch(this._rawRows ?? [], { filter: entries }, this.fields), this.quick, this.cols);
       }
       const counts = /* @__PURE__ */ new Map();
@@ -3344,7 +3354,8 @@ function FFTable(settings) {
         const entry = this.params.filter.find((e) => e.name === name);
         if (!entry) return;
         entry.op = "IN";
-        entry.value = values.join("|");
+        entry.value = values.filter((v) => v !== "").join("|");
+        entry.blank = values.includes("");
       } else if (values.length) {
         this.facets[name] = values;
       } else {
@@ -3475,6 +3486,9 @@ function FFTable(settings) {
         };
         const response = await fetchData(this.table.url, payload);
         const rows = decodeRows(response?.subset || [], this.fields);
+        if (Number(response?.total) > rows.length) {
+          console.warn(`FFTable: node "${id}" has ${response.total} children; ${rows.length} arrived (adapters clamp a page to 500 rows).`);
+        }
         this.rows.push(...this.mergePending(rows));
         this.childrenLoaded.add(String(id));
         this.expandedNodes.add(String(id));
@@ -3506,6 +3520,13 @@ function FFTable(settings) {
       let index = this.state.cursorIndex + dir;
       while (index >= 0 && index < this.rows.length && this.isRowHidden(index)) index += dir;
       this.moveCursor(index);
+    },
+    // the whole header sorts, as in every grid; the resize grip keeps its own
+    // gesture, and a column that cannot sort stays inert
+    headerClick(event, col) {
+      if (!this.table.sorting || this.table.sorting === "none" || !this.table.sortable[col]) return;
+      if (event?.target?.closest?.('[role="slider"]')) return;
+      this.doSort(event, col);
     },
     doSort(event, col) {
       this.toggleSortColumn(col, event?.shiftKey);
@@ -4451,7 +4472,8 @@ function FFTable(settings) {
       const entries = Object.entries(this.facets ?? {}).map(([name, values]) => ({
         name,
         op: "IN",
-        value: values.join("|")
+        value: values.join("|"),
+        blank: values.includes("")
       }));
       if (!entries.length) return rows;
       return localMatch(rows, { filter: entries }, this.fields);
@@ -4587,6 +4609,7 @@ function unmount(el) {
 }
 export {
   Alpine,
+  FFTable,
   ffOptions,
   messages,
   mount,
