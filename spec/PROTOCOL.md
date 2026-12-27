@@ -85,8 +85,14 @@ Two-value comparisons, with `value` = a and `value2` = b:
 An entry whose `value` is empty is inactive — the adapter skips it. `BETWEEN`
 with only one of its two values is inactive as well. `value`, `value2` and the
 `search` term are trimmed first, as the grid trims what the person typed, so a
-whitespace-only value is empty. Values arrive as strings; an adapter may bind
-them as the column's declared type.
+whitespace-only value is empty. Values arrive as strings; an adapter that knows
+a column's type binds them as that type — and refuses, with a 400, a value the
+type cannot take: text for a number, a malformed date. Left to the database,
+the same text is nothing on SQLite, an error on SQL Server, and every row on
+MySQL, where `'abc'` compares as 0 — a `limit` entry must never widen like
+that. What every adapter accepts is the invariant culture for numbers (`1.5`,
+`1e3`) and ISO 8601 for dates (`2026-12-31`, `2026-12-31T14:30`); an adapter
+may accept more. A column registered without a type is compared as text.
 
 In `filter` values and `search` terms, `%`, `_` and `\` (and `[` on SQL Server)
 are literal text, not wildcards: the adapter escapes them. In `limit` entries
@@ -113,8 +119,11 @@ every registered column is selected.
 
 `search` applies to every `searchable` column with that entry's own `op`
 (`LIKE` when it names none), combined with OR; the term is used as the entry's
-`value`. The result set is then narrowed by AND-ing all active `filter`
-entries.
+`value`. The search box is free text, so a searchable column whose type the
+term cannot take is left out of that search instead of failing it: letters
+typed into the search box of a grid with a numeric search column still search
+its text columns. The result set is then narrowed by AND-ing all active
+`filter` entries.
 
 `limit` entries have the same shape and operators as `filter` and are AND-ed
 the same way. They come from the application, not the filter panel: the client
