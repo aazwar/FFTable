@@ -5,6 +5,7 @@
 //  - the ESM mount()/unmount() path needs no script-tag entry at all
 import assert from "node:assert/strict";
 import { test, after } from "node:test";
+import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 
 // jsdom globals before importing the component
@@ -33,6 +34,18 @@ const { FFTable, setAlpine } = await import("../src/js/fftable.js");
 const { valuing, alpining, functioning } = await import("../src/js/util.js");
 const esm = await import("../src/js/esm.js");
 const { mount, unmount } = esm;
+
+test("the ESM entry exports every value its types declare", () => {
+    // dist/fftable.d.ts is hand-written: a name it declares but the entry does not
+    // export compiles in every consumer and fails at runtime — FFTable went missing that way
+    const declared = [
+        ...readFileSync(new URL("../src/types/fftable.d.ts", import.meta.url), "utf8").matchAll(/^export (?:function|const) (\w+)/gm),
+    ].map((m) => m[1]);
+    assert.ok(declared.includes("FFTable"), "the parse reads the d.ts's exported values");
+    for (const name of declared) {
+        assert.notEqual(esm[name], undefined, name);
+    }
+});
 
 function makeGrid(extra = {}) {
     document.body.innerHTML = `<div id="host"><div id="nt" data-fftable></div></div>`;

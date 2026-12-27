@@ -19,7 +19,7 @@ export { messages } from "./i18n.js";
 // Popup + modal API, so bundler and Pro consumers get dialogs without the
 // script-tag globals.
 export { showPopup, popupDialog, popupError, popupInfo, popupWarning } from "./dialog.js";
-export { setAlpine };
+export { FFTable, setAlpine };
 
 // The injected injection point: from here on the grid talks to this Alpine
 // instance and window.Alpine becomes optional.
