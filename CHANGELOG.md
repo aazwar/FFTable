@@ -1,0 +1,84 @@
+# Changelog
+
+All notable changes to `@aazwar/fftable` are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
+git tag and the package version, which are always kept equal.
+
+## [1.0.0] — unreleased
+
+The first stable release. `0.8.0` was the last version on npm before the
+release candidates; everything below is relative to it.
+
+### Added
+
+- **The bundler path.** `mount(el, settings)` and `unmount(el)` build a grid
+  with no script tag and no `window` globals; `setAlpine()` injects the Alpine
+  instance. The templates are framework-neutral and resolve every helper on the
+  component scope.
+- **German locale** (`de`), and an RTL demo next to the Arabic one.
+- Pager arrows carry localized screen-reader labels (`table.previous`,
+  `table.next`) in every bundled locale.
+- This changelog.
+
+### Changed
+
+- **Protocol 2.1** ([spec/PROTOCOL.md](spec/PROTOCOL.md)): the `EQ` alias,
+  trimming, the null and collation rules, and typed columns refusing what they
+  cannot take. The client-side pipeline answers exactly like the reference
+  adapters.
+- **Wire requests are trimmed.** `search`, `value` and `value2` reach the adapter
+  trimmed, as the spec always promised; a whitespace-only value is an inactive
+  entry.
+- `searchable: true` sends the operator `LIKE` (it used to send `true`); a
+  `filter` given as a string is the operator (`filter: "BETWEEN"`).
+- An `IN` list with nothing in it matches nothing, locally as on the adapter.
+- A whole header sorts, not only the title; the resize grip keeps its gesture.
+- A facet's **(blank)** box selects null and empty values; the panel's **Clear**
+  re-applies the filter.
+- `pageSize` must be a positive integer; anything else falls back to 30 with a
+  console warning (below 1 the grid used to hang).
+- `form.onFirstLoad` runs exactly once: after the first fetch, or right at init
+  with `table.deferLoading`.
+- A progressive list is only ever appended to by `loadMore`; every other load
+  (a commit's refresh, a master change, a discard) starts over from the first
+  page, and the quick filter works on it.
+- **Types** (`dist/fftable.d.ts`) now match the runtime: `ToolbarButton.show`
+  is a function and `action` receives `(data, component)`; `table.footerData`
+  is a list of cell lists; `cellClass` receives the column name; staged ops live
+  on `state.pendingOps`; `meta.error`; the filter entry's `value2`, `facet` and
+  `blank`; the hooks' return values; `mount`/`unmount` were untyped.
+- **Docs**: what `captions` really covers (the form's words — the grid's chrome
+  reads the `table.*` strings), the full `table.*` key list, and `uploadUrl` /
+  `locale` named as the top-level settings they are.
+
+### Fixed
+
+- Selection: a row checkbox never selected in `multiple` mode.
+- Forms: an empty date became "Invalid Date" (or the moment the form opened) and
+  was posted on save; an edit or delete whose row was no longer selected wrote
+  to `rows[undefined]` or removed row 0; an `onSubmitted` hook returning nothing
+  wiped the form's data; a `table.sortable` lock was overwritten at init.
+- Lifecycle: a page entering the back/forward cache was torn down (Back brought
+  back a grid without selection or listeners); a response landing after
+  `cleanup()` repainted, persisted and rewrote the URL of whatever page was
+  current; the URL bookmark nulled `history.state`; `mount()` let Alpine
+  initialize a placeholder twice when it was inserted and mounted in one tick
+  (`onMounted`, `useLayoutEffect`).
+- Wire pipeline: a saved add, edit or delete was undone by the next quick-filter
+  keystroke; later pages and lazy tree children duplicated a staged add; tree
+  children landed on another page; a master change kept the previous master's
+  page; a staged add discarded an in-flight response and left the grid loading.
+- Trees: rows in a parent cycle trapped the cursor in an endless loop.
+- Input edges: `pos` in a hand-edited URL, uploader columns with an empty value,
+  a response outside the envelope, a group whose only "numbers" are null, blanks
+  or booleans, `toSorted` on Safari 15.
+- Template: the filter panel's select inputs called an undefined `ffOptions`;
+  the delete-confirm dialogs rendered the row's own words as markup; a toolbar
+  button without `show()` was hidden; `table.noDataDescription` was never read;
+  the CSV export let a leading `-`, tab or CR start a formula.
+
+### Removed
+
+Undocumented members nothing read: `initUploader` (the live uploader is
+`uploadFile`), `secureRandom`, `isWatched`, `goLastPage`, `getFieldError`,
+`hasErrors` and the `downloadUrl` property.

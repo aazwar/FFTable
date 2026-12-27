@@ -13,7 +13,7 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 |---|---|---|
 | `fields` | `[]` | the columns — see [Field properties](#field-properties) |
 | `locale` | browser default | dictionary for the grid's strings — see [Localization](i18n.md) |
-| `captions` | `{}` | override single words of the grid (all of it — toolbar, pager, form): `captions: { Ok: "Save" }` — see [Localization](i18n.md) |
+| `captions` | `{}` | override the form's words — validation messages, the delete and discard confirms: `captions: { ConfirmDelete: "Delete this record?" }`. The grid's own chrome (toolbar, pager, empty state) is translated through the locale's `table.*` strings instead — see [Localization](i18n.md) |
 | `params` | — | the wire parameters (`pos`, `size`, `sort`, `search`, `filter`, …); usually left alone, bound to the UI |
 
 ## `table.*`
@@ -98,7 +98,7 @@ backend would reject is skipped there instead of erroring.
 ## Print (PDF via the browser)
 
 `table.printable: true` shows the print button — `table.actions.print?.(rows)`
-may override it. Printing hides the toolbar, pager and sort icons, shows
-`form.printTitle` (default `Table`), and Pro keeps rows unbroken with the
-header repeating on every page. The browser's Save as PDF is the PDF engine;
+may override it. Printing hides the toolbar, pager and sort icons, shows a
+heading when `form.printTitle` (or `form.object`) is set, and Pro keeps rows
+unbroken with the header repeating on every page. The browser's Save as PDF is the PDF engine;
 there is no library.

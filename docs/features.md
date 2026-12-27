@@ -67,7 +67,7 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Validation rules | `form.fields.{required, email, min, max, …}` + async rules | custom-form |
 | Lifecycle hooks | `form.onShow`, `form.onFirstLoad`, `form.onSubmitted`, `table.onInit`, `table.onFetched` | [events](../demo/examples/events.html) |
 | Inline cell editing (Pro) | `field.inline: true` | Pro example (private repo) |
-| File upload | `table.uploadUrl`, `field.type: "uploader"`, `table.UploadCallback` | Pro example (private repo) |
+| File upload | `uploadUrl` (top level, like `deleteUrl`), `field.type: "uploader"`, `UploadCallback` | Pro example (private repo) |
 | Continue-insert mode | `form.continousInsert` | — |
 
 ## Look & feel
@@ -78,8 +78,8 @@ pass to `FFTable({...})`; see [settings.md](settings.md) for the full list.
 | Scroll container | `table.containerId`, `table.containerClass` | any page with many rows |
 | Mobile cards (Pro) | `table.cards: false` to opt out | shrink any page below 768px |
 | Theming | `--color-ff-*` tokens — [theming.md](theming.md) | [theming](../demo/tailwind.html) |
-| RTL (Arabic etc.) | automatic from `table.locale` | [rtl](../demo/rtl.html) |
-| Localization | `table.locale: "en" \| "id" \| "ar" \| "ja"`, `captions` override — [i18n.md](i18n.md) | rtl |
+| RTL (Arabic etc.) | automatic from `locale` | [rtl](../demo/rtl.html) |
+| Localization | `locale: "en" \| "id" \| "ar" \| "ja" \| "de"` (top level), `captions` override — [i18n.md](i18n.md) | rtl |
 
 ## Pro-only summary
 
