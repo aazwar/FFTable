@@ -1305,6 +1305,8 @@ export function FFTable(settings) {
       const counts = new Map();
       universe.forEach((r) => {
         const key = String(r[name] ?? "");
+        // a pipe-joined IN list cannot carry a value that itself contains a pipe
+        if (key.includes("|")) return;
         counts.set(key, (counts.get(key) ?? 0) + 1);
       });
       return [...counts.entries()]

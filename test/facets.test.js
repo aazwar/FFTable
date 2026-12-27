@@ -220,3 +220,20 @@ test("clearFilter wipes facets in both modes", async () => {
         globalThis.fetch = realFetch;
     }
 });
+
+test("a facet value containing a pipe is never offered as an option", async () => {
+    // the selection serializes as a pipe-joined IN list, so this value could not round-trip
+    const grid = makeGrid({ data: [...ROWS, { id: 7, status: "active|trial", region: "east", total: 700 }] });
+    grid.init();
+    await grid.fetch();
+    assert.deepEqual(
+        grid.facetValues("status").map((o) => o.value),
+        ["active", "suspended", "trial"],
+    );
+    grid.toggleFacet("status", "active");
+    await grid.fetch();
+    assert.deepEqual(
+        grid.rows.map((r) => r.id),
+        [1, 3, 5],
+    ); // "active|trial" is another value, not two
+});
