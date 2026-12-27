@@ -11,6 +11,8 @@ globalThis.document = dom.window.document;
 globalThis.localStorage = dom.window.localStorage;
 globalThis.location = dom.window.location;
 globalThis.history = dom.window.history;
+globalThis.csrfToken = "test-token"; // fetchData refuses to send without one
+const realFetch = globalThis.fetch;
 // fetch() re-scrolls the container 100 ms after loading; jsdom has no scroller
 dom.window.HTMLElement.prototype.scroll = () => {};
 // fetch() re-scrolls the container by id 100 ms after loading: keep one in the DOM
@@ -201,4 +203,61 @@ test("resetState works without a stateKey (memory-only reset)", async () => {
     grid.quick = "x";
     grid.resetState();
     assert.equal(grid.quick, "");
+});
+
+// --- wire paging: the grid pages by the page size the adapter applied (protocol 2.3) ---
+
+test("a wire grid pages by the adapter's clamped page size, not the requested one", async () => {
+    const page = Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Row ${i}`, qty: i }));
+    const sent = [];
+    globalThis.fetch = async (url, config) => {
+        sent.push(JSON.parse(config.body));
+        return new Response(
+            JSON.stringify({ success: true, data: { subset: page, total: 1200, limit: 500, count: 3 } }),
+            { status: 200, headers: { "content-type": "application/json" } },
+        );
+    };
+    try {
+        const grid = FFTable({
+            fields: [{ name: "id", title: "ID" }, { name: "name", title: "Name" }],
+            form: { pk: "id" },
+            table: { containerId: "st", url: "/rows", pageSize: 1000, deferLoading: true },
+        });
+        grid.init();
+        await grid.fetch();
+        assert.equal(sent[0].size, 1000); // the request carries the app's page size untouched
+        assert.equal(grid.state.count, 3); // ceil(1200 / 500): the last 200 rows stay reachable
+        assert.equal(grid.lastDisplayedRow, "500"); // the footer counts the rows shown
+        grid.params.pos = 1;
+        await grid.fetch();
+        assert.equal(sent[1].size, 500); // the next request asks for what the adapter applies
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
+test("a progressive wire grid counts its pages by the applied size", async () => {
+    const page = Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Row ${i}`, qty: i }));
+    const sent = [];
+    globalThis.fetch = async (url, config) => {
+        sent.push(JSON.parse(config.body));
+        return new Response(
+            JSON.stringify({ success: true, data: { subset: page, total: 1200, limit: 500, count: 3 } }),
+            { status: 200, headers: { "content-type": "application/json" } },
+        );
+    };
+    try {
+        const grid = FFTable({
+            fields: [{ name: "id", title: "ID" }, { name: "name", title: "Name" }],
+            form: { pk: "id" },
+            table: { containerId: "st", url: "/rows", pageSize: 1000, progressiveLoad: true, deferLoading: true },
+        });
+        grid.init();
+        await grid.fetch();
+        assert.equal(grid.state.count, 3); // not 2: loadMore stops at the page count
+        await grid.loadMore();
+        assert.equal(sent[1].pos, 1); // floor(500 rows / 500): page 1, not page 0 again
+    } finally {
+        globalThis.fetch = realFetch;
+    }
 });

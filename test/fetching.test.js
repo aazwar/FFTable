@@ -197,7 +197,20 @@ test("pageFromResponse: computes count from total and size", () => {
         total: 95,
         count: 4,
         pos: 0,
+        size: 30,
     });
+});
+
+test("pageFromResponse: the adapter's clamped page size wins over the requested one", () => {
+    // 1000 requested, 500 applied: 1200 rows are 3 pages, not 2 — the last 200 stay reachable
+    assert.deepEqual(pageFromResponse({ total: 1200, limit: 500 }, 1000, 0), {
+        total: 1200,
+        count: 3,
+        pos: 0,
+        size: 500,
+    });
+    // an unusable limit leaves the request's size in place
+    assert.equal(pageFromResponse({ total: 1200, limit: 0 }, 1000, 0).size, 1000);
 });
 
 test("pageFromResponse: the server's clamped position wins", () => {
@@ -211,7 +224,7 @@ test("pageFromResponse: clamp of 0 is adopted, not treated as missing", () => {
 });
 
 test("pageFromResponse: missing total means an empty table", () => {
-    assert.deepEqual(pageFromResponse({}, 30, 2), { total: 0, count: 0, pos: 2 });
+    assert.deepEqual(pageFromResponse({}, 30, 2), { total: 0, count: 0, pos: 2, size: 30 });
 });
 
 // --- limit conditions (master-detail standing conditions; wire semantics: wildcards active) ---

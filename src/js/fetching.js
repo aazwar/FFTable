@@ -216,15 +216,20 @@ export function localMatch(rows, params, fields) {
  * Compute page state from a server response. The server's clamped position
  * wins over the requested one, so UI and params stay in sync when the
  * requested page is out of range. pos 0 is a valid clamp and is adopted.
- * Verbatim from the merge base (normal pagination branch of fetch()).
- * @param {{ total?: number, pos?: number }} response
- * @param {number} size - page size
+ * The adapter also clamps the page size (1–500); the grid pages by the size
+ * it applied, or the page count and the footer range disagree with the rows.
+ * Page math verbatim from the merge base (normal pagination branch of fetch()).
+ * @param {{ total?: number, pos?: number, limit?: number }} response
+ * @param {number} size - requested page size
  * @param {number} requestedPos - zero-based page index that was requested
- * @returns {{ total: number, count: number, pos: number }}
+ * @returns {{ total: number, count: number, pos: number, size: number }} the
+ *   page size the adapter applied, falling back to the requested one
  */
 export function pageFromResponse(response, size, requestedPos) {
     let total = response.total || 0;
-    let count = Math.ceil(total / size);
+    const limit = response.limit;
+    const applied = typeof limit === "number" && limit > 0 ? limit : size;
+    let count = Math.ceil(total / applied);
     let pos = response.pos ?? requestedPos;
-    return { total, count, pos };
+    return { total, count, pos, size: applied };
 }

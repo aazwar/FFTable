@@ -537,8 +537,10 @@ export function FFTable(settings) {
             // For progressive loading, append new data
             if (this.params.pos === 0) {
               this.rows = this.mergePending(rows);
-              this.state.total = response.total || 0;
-              this.state.count = Math.ceil(this.state.total / this.params.size);
+              const { total, count, size } = pageFromResponse(response, this.params.size, 0);
+              this.state.total = total;
+              this.state.count = count;
+              this.params.size = size; // loadMore finds the next page by it
               this.clearSelection(); // Row set replaced — index-keyed selection is stale
             } else {
               this.rows.push(...this.mergePending(rows));
@@ -551,13 +553,15 @@ export function FFTable(settings) {
       this.rows = quickMatch(this.applyFacets(rows), this.quick, this.cols);
       this.syncRowState(); // Sync row state after updating rows
       this.clearSelection(); // Row set replaced — index-keyed selection is stale
-            const { total, count, pos } = pageFromResponse(
+            const { total, count, pos, size } = pageFromResponse(
               response,
               this.params.size,
               this.params.pos,
             );
             this.state.total = total;
             this.state.count = count;
+            // Page by the size the adapter applied (it clamps to 1–500)
+            this.params.size = size;
             // Adopt the server's clamped position so UI and params stay in
             // sync when the requested page is out of range.
             this.state.pos = pos;
