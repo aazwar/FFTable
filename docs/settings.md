@@ -23,7 +23,7 @@ FFTable({ fields: [...], locale: "en", table: { ... } })
 | `url` | — | backend endpoint answering the [table protocol](../spec/PROTOCOL.md); omit it and set `data` for client-side mode |
 | `data` | — | a plain array for fully client-side mode: search, filter, sort and paging run in the browser with the same operator semantics |
 | `pageSize` | `30` | rows per page, at least 1 — anything else falls back to the default with a console warning; a wire grid pages by the size the adapter applied after its clamp ([protocol §2.3](../spec/PROTOCOL.md)) |
-| `sort` | `[]` | initial sorting, `[{ col, sort: "asc" \| "desc" }]` |
+| `sort` | `[]` | initial sorting, `[{ col, sort: "asc" \| "desc" }]`; `col` is the field name (`queryPrefix` is applied on the wire) |
 | `sorting` | `"multiple"` | `"single"` allows one sort column at a time |
 | `searchBox` | `true` | show the toolbar search box (searches the fields flagged `searchable`) |
 | `exportable` | `false` | show the CSV / JSON / Excel export dropdown |

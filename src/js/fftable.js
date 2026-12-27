@@ -346,12 +346,20 @@ export function FFTable(settings) {
       }
       this.params.size = this.table.pageSize;
       this.params.limit = this.table.limit;
-      this.params.sort = this.table.sort;
       // Mirror the configured sort into the editable sort state; the sort index, icon and
       // aria-sort all read this.sort, so without it the initial sort reports "none" until a
       // header is clicked. Copies keep the caller's config array pristine.
-      this.sort = this.table.sort.map((e) => ({ ...e }));
+      this.sort = this.table.sort.map((e) => ({
+        ...e,
+        // a col may come written as its wire name (query-prefixed): it is mapped back to its field
+        col: Object.keys(this.queryColumns).find((name) => this.queryColumns[name] === e.col) ?? e.col,
+      }));
       this.pruneSort();
+      // the wire wants query-prefixed names, exactly as a header click writes them
+      this.params.sort = this.sort.map((e) => ({
+        ...e,
+        col: this.queryColumns[e.col] ?? e.col,
+      }));
 
       // form.onFirstLoad runs after the first fetch succeeds (see _runFormInitOnce);
       // with deferLoading there is no fetch, so run it immediately.

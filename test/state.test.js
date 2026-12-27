@@ -286,3 +286,38 @@ test("a local grid falls back to the default page size when pageSize is below 1"
         console.warn = realWarn;
     }
 });
+
+// --- wire requests: every column name travels query-prefixed, whatever wrote it ---
+
+test("an initial sort is posted with its query prefix, like a sort made by clicking a header", async () => {
+    const sent = [];
+    globalThis.fetch = async (url, config) => {
+        sent.push(JSON.parse(config.body));
+        return new Response(
+            JSON.stringify({ success: true, data: { subset: [], total: 0, limit: 30, count: 0 } }),
+            { status: 200, headers: { "content-type": "application/json" } },
+        );
+    };
+    try {
+        // written either way: by field name, or by its query-prefixed wire name
+        for (const col of ["name", "users.name"]) {
+            const sort = [{ col, sort: "desc" }];
+            const grid = FFTable({
+                fields: [
+                    { name: "id", title: "ID", queryPrefix: "users" },
+                    { name: "name", title: "Name", queryPrefix: "users" },
+                ],
+                form: { pk: "id" },
+                table: { containerId: "st", url: "/grid/users", sort },
+            });
+            grid.init();
+            await grid.fetch();
+            assert.deepEqual(sent.at(-1).sort, [{ col: "users.name", sort: "desc" }], col); // an unprefixed name is a 400 from a strict adapter
+            assert.deepEqual(grid.sort, [{ col: "name", sort: "desc" }], col); // by its field, so the header shows it
+            assert.deepEqual(sent.at(-1).fields, ["users.id", "users.name"]);
+            assert.deepEqual(sort, [{ col, sort: "desc" }], col); // the caller's configuration is left as written
+        }
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
