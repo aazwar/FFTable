@@ -28,4 +28,6 @@ jobs:
       - run: npm i -g pnpm # build.mjs menjalankan tailwindcss lewat pnpm exec
       - run: npm run build
       - run: npm test
-      - run: npm publish
+      # npm menolak versi pra-rilis di bawah tag implisit `latest`: versi x.y.z-rc… masuk dist-tag `next`
+      - run: |
+          npm publish $(node -p "require('./package.json').version.includes('-') ? '--tag next' : ''")
