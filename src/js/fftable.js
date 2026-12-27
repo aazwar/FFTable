@@ -1503,6 +1503,10 @@ export function FFTable(settings) {
         };
         const response = await fetchData(this.table.url, payload);
         const rows = decodeRows(response?.subset || [], this.fields);
+        // protocol 2: adapters clamp a page to 500 rows, so a larger node arrives cut
+        if (Number(response?.total) > rows.length) {
+          console.warn(`FFTable: node "${id}" has ${response.total} children; ${rows.length} arrived (adapters clamp a page to 500 rows).`);
+        }
         this.rows.push(...this.mergePending(rows));
         this.childrenLoaded.add(String(id));
         this.expandedNodes.add(String(id));

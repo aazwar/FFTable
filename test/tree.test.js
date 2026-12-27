@@ -176,6 +176,31 @@ test("children fetch asks for the clamp size, not the page size", async () => {
     }
 });
 
+test("a node the adapter's clamp cut short is announced, not silently shortened", async () => {
+    const warnings = [];
+    const realWarn = console.warn;
+    console.warn = (...args) => warnings.push(args.join(" "));
+    globalThis.fetch = async (url, config) => {
+        const children = JSON.parse(config.body).filter.some((e) => e.op === "=" && e.col === "parent_id");
+        const data = children ? { subset: [{ id: 41, name: "Pup", parent_id: 4 }], total: 2 } : { subset: [ROWS[0], ROWS[3]], total: 2 };
+        return new Response(JSON.stringify({ success: true, data }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+        });
+    };
+    try {
+        const grid = makeGrid({ data: undefined, url: "/rows", deferLoading: true });
+        grid.init();
+        await grid.fetch();
+        await grid.toggleNode(4);
+        assert.equal(grid.rows.length, 3); // Dog's one returned child is merged
+        assert.deepEqual(warnings, ['FFTable: node "4" has 2 children; 1 arrived (adapters clamp a page to 500 rows).']);
+    } finally {
+        globalThis.fetch = realFetch;
+        console.warn = realWarn;
+    }
+});
+
 test("a failed children fetch surfaces an error and stays retryable", async () => {
     globalThis.csrfToken = "test-token";
     globalThis.fetch = async () => new Response("boom", { status: 500, statusText: "boom" });

@@ -56,7 +56,8 @@ code wins and the document gets fixed in the same commit.
 
 The tree view (`table.parentKey` on a wire grid) loads a node's children in
 one request — `pos: 0`, `size: 500`, one `=` filter on the parent column —
-so a parent with more children than the clamp shows the first 500.
+so a parent with more children than the clamp shows the first 500 — and the
+grid writes a warning to the console whenever a node arrives cut short.
 
 ### 2.1 Filter operators
 
