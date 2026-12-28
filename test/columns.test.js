@@ -84,6 +84,25 @@ test("layout persists under stateKey and restores into a new grid", () => {
     assert.deepEqual(JSON.parse(localStorage.getItem("fftable.layout.k1")).hidden, []);
 });
 
+test("a config-hidden column toggled on stays visible across a reload", () => {
+    localStorage.clear();
+    const grid = makeGrid({ stateKey: "k5" });
+    grid.toggleColumn("amount");
+    assert.deepEqual(grid.cols, ["id", "name", "amount"]);
+    assert.deepEqual(JSON.parse(localStorage.getItem("fftable.layout.k5")).hidden, []);
+
+    // the saved layout is the source of truth: absent from hidden = visible,
+    // even when the config shipped the field with visible: false
+    const reloaded = makeGrid({ stateKey: "k5" });
+    assert.deepEqual(reloaded.cols, ["id", "name", "amount"]);
+    assert.equal(reloaded.fields.find((f) => f.name === "amount").visible, true);
+
+    // and the user can still put it back, persistently
+    reloaded.toggleColumn("amount");
+    const again = makeGrid({ stateKey: "k5" });
+    assert.deepEqual(again.cols, ["id", "name"]);
+});
+
 test("unknown columns are dropped and corrupt entries behave like no layout", () => {
     localStorage.clear();
     localStorage.setItem(
@@ -92,7 +111,9 @@ test("unknown columns are dropped and corrupt entries behave like no layout", ()
     );
     const grid = makeGrid({ stateKey: "k2" });
     assert.deepEqual(grid.colWidths, { name: 180 });
-    assert.deepEqual(grid.cols, ["id", "name"]);
+    // the layout is authoritative for fields it lists: amount is absent from
+    // its hidden list, so the config's visible: false gives way
+    assert.deepEqual(grid.cols, ["id", "name", "amount"]);
 
     localStorage.setItem("fftable.layout.k3", "{corrupt");
     const other = makeGrid({ stateKey: "k3" });
@@ -188,7 +209,9 @@ test("a restored layout drops the configured sort of columns it hides", () => {
     localStorage.setItem("fftable.layout.k7", JSON.stringify({ v: 1, hidden: ["name"] }));
     const grid = makeGrid({ stateKey: "k7", sort: [{ col: "name", sort: "asc" }] });
     assert.deepEqual(grid.sort, []);
-    assert.deepEqual(grid.cols, ["id"]);
+    // name is hidden by the layout; amount is not, so the config's
+    // visible: false gives way and amount renders
+    assert.deepEqual(grid.cols, ["id", "amount"]);
 });
 
 test("a header click sorts by that column; the resize handle and unsortable columns stay inert", () => {

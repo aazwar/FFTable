@@ -1004,10 +1004,15 @@ export function FFTable(settings) {
       try {
         const saved = JSON.parse(raw);
         if (saved.v !== 1) return; // a future or foreign schema is ignored wholesale
-        // a saved layout outlives a rename: unknown names are dropped
-        for (const name of saved.hidden ?? []) {
-          const field = this.fields.find((e) => e.name === name);
-          if (field && !field.hidden) field.visible = false;
+        // the saved layout is the source of truth for visibility: a column
+        // absent from `hidden` is visible, even when the config shipped it
+        // with visible: false — otherwise a user's show toggle would vanish
+        // on every reload. A saved layout outlives a rename: unknown names
+        // in `hidden` simply match nothing.
+        const savedHidden = new Set(saved.hidden ?? []);
+        for (const field of this.fields) {
+          if (field.hidden) continue;
+          field.visible = !savedHidden.has(field.name);
         }
         for (const [name, width] of Object.entries(saved.widths ?? {})) {
           if (this.fields.some((e) => e.name === name) && Number(width) > 0) {

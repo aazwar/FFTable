@@ -3082,9 +3082,10 @@ function FFTable(settings) {
       try {
         const saved = JSON.parse(raw);
         if (saved.v !== 1) return;
-        for (const name of saved.hidden ?? []) {
-          const field = this.fields.find((e) => e.name === name);
-          if (field && !field.hidden) field.visible = false;
+        const savedHidden = new Set(saved.hidden ?? []);
+        for (const field of this.fields) {
+          if (field.hidden) continue;
+          field.visible = !savedHidden.has(field.name);
         }
         for (const [name, width] of Object.entries(saved.widths ?? {})) {
           if (this.fields.some((e) => e.name === name) && Number(width) > 0) {
