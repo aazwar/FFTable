@@ -206,12 +206,13 @@ columns plus only the changed field. Servers that read known fields from
 {
   "success": false,
   "message": "The given data was invalid.",
-  "errors": { "email": "Email sudah dipakai", "name": "Wajib diisi" }
+  "data": { "email": "Email sudah dipakai", "name": "Wajib diisi" }
 }
 ```
 
-`errors` maps **field name → message**; the client renders each message under
-its field. Multiple errors per field: string with line breaks or an array —
+`data` maps **field name → message** — the client reads the map from `data`
+and renders each message under its field. (Earlier drafts used a top-level
+`errors` key; the shipped client never reads that key.) Multiple errors per field: string with line breaks or an array —
 both render.
 
 ### 4.2 Success
