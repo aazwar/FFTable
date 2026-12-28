@@ -4,7 +4,7 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
-## [1.0.0] — unreleased
+## [1.0.0] — 2026-12-28
 
 The first stable release. `0.8.0` was the last version on npm before the
 release candidates; everything below is relative to it.
@@ -18,6 +18,13 @@ release candidates; everything below is relative to it.
 - **German locale** (`de`), and an RTL demo next to the Arabic one.
 - Pager arrows carry localized screen-reader labels (`table.previous`,
   `table.next`) in every bundled locale.
+- **Print prints the grid.** The toolbar's Print button marks its own grid, so
+  the sheet carries the table alone and not the page around it (a direct
+  `window.print()` still prints the page).
+- A field with `options` labels its facet entries with the option's label (the
+  raw value when it has none), sorted by label.
+- Column headers follow their column's alignment: a numeric field or a string
+  `field.class` aligns the header too.
 - This changelog.
 
 ### Changed
@@ -35,6 +42,11 @@ release candidates; everything below is relative to it.
 - A whole header sorts, not only the title; the resize grip keeps its gesture.
 - A facet's **(blank)** box selects null and empty values; the panel's **Clear**
   re-applies the filter.
+- A saved layout is the source of truth for column visibility: a field shipped
+  with `visible: false` that the person toggles on stays on across reloads (it
+  used to revert on the next load).
+- Dialog popups carry `ff-popup*` component classes instead of scanned Tailwind
+  utilities, so they look the same in every browser and host whatever the build.
 - `pageSize` must be a positive integer; anything else falls back to 30 with a
   console warning (below 1 the grid used to hang).
 - `form.onFirstLoad` runs exactly once: after the first fetch, or right at init
@@ -50,6 +62,8 @@ release candidates; everything below is relative to it.
 - **Docs**: what `captions` really covers (the form's words — the grid's chrome
   reads the `table.*` strings), the full `table.*` key list, and `uploadUrl` /
   `locale` named as the top-level settings they are.
+- **Protocol §4.1** says what the client has always read: field errors ride in
+  `data`, never in a top-level `errors` key.
 
 ### Fixed
 
@@ -69,6 +83,8 @@ release candidates; everything below is relative to it.
   children landed on another page; a master change kept the previous master's
   page; a staged add discarded an in-flight response and left the grid loading.
 - Trees: rows in a parent cycle trapped the cursor in an endless loop.
+- The group row's member-count badge is an inline pill next to the group name;
+  it used to float over the sticky header and clip at the cell's edge.
 - Input edges: `pos` in a hand-edited URL, uploader columns with an empty value,
   a response outside the envelope, a group whose only "numbers" are null, blanks
   or booleans, `toSorted` on Safari 15.
