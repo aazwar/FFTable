@@ -4,6 +4,23 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
+## [1.1.0] — 2026-12-29
+
+### Added
+- **`@aazwar/fftable/react`** — the official React component:
+  `<FFTable settings={…} ref={grid}/>` renders one placeholder div and `mount()`
+  owns its subtree — React never renders the table body. Props are the whole
+  settings object (its callbacks are the events); serializable changes remount
+  the grid (`mount()` tears the previous one down — the tested master-change
+  flow); the ref receives the live component for imperative calls. `react` is
+  an optional peer dependency.
+- `mount(el, settings, { extend })` — patch the component before Alpine
+  registers it. Wrappers must wrap `init()` (Pro's `extendFFTable` generates
+  the form modal and mobile cards in exactly that wrap); patching the returned
+  component came too late whenever `mount()` started Alpine itself, so Pro
+  grids on bundler pages fell back to the script-tag pair. Until now —
+  `mount(el, settings, { extend: extendFFTable })`.
+
 ## [1.0.1] — 2026-12-29
 
 ### Fixed

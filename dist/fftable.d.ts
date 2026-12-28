@@ -451,7 +451,18 @@ export const Alpine: any;
  * Alpine once and scopes later mounts with initTree. Returns the component
  * object (Alpine drives init(); read state after a tick).
  */
-export function mount(el: HTMLElement, settings: FFTableSettings): FFTableComponent;
+/** Options for mount() — today just the wrapper hook. */
+export interface MountOptions {
+    /**
+     * Patches the component before Alpine registers it — the hook the React
+     * wrapper and `extendFFTable()` ride. Patching the returned component
+     * comes too late: whenever mount() starts Alpine itself, init() has
+     * already run, so a wrap around init() never fires.
+     */
+    extend?: (component: FFTableComponent) => FFTableComponent;
+}
+
+export function mount(el: HTMLElement, settings: FFTableSettings, options?: MountOptions): FFTableComponent;
 
 /** Tear down one mounted grid (wrapper frameworks call this on unmount). */
 export function unmount(el: HTMLElement): void;

@@ -66,10 +66,16 @@ function alpineIsRunning() {
  * with any x-data component.
  * @param {HTMLElement} el - placeholder carrying [data-fftable]-style id config
  * @param {any} settings - the FFTable settings object
+ * @param {object} [options]
+ * @param {(component: any) => any} [options.extend] patches the component before
+ *   Alpine registers it — the hook the React wrapper and Pro's extendFFTable()
+ *   ride. A patch applied to the returned component comes too late: whenever
+ *   mount() starts Alpine itself, init() has already run inside this call, so a
+ *   wrap around init() would wait for a second call that never comes.
  */
-export function mount(el, settings) {
+export function mount(el, settings, { extend = (component) => component } = {}) {
   if (el.__fftableGrid) unmount(el); // StrictMode / route remounts
-  const grid = FFTable(settings);
+  const grid = extend(FFTable(settings));
   el.__fftableGrid = grid;
   const name = `fftable_${++mountSeq}`;
   Alpine.data(name, () => grid);

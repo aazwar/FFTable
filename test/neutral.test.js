@@ -426,6 +426,37 @@ test("an RTL locale mirrors the mounted grid, unless the page set its own direct
     unmount(b);
 });
 
+test("mount() takes an extend hook that patches the component before Alpine sees it", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="ex"></div>`;
+    const el = document.getElementById("ex");
+    // Pro's extendFFTable wraps init() — the wrap must be in place when Alpine
+    // calls init, i.e. applied before registration, not after the call.
+    let wrappedInitRan = 0;
+    const grid = mount(
+        el,
+        {
+            fields: [{ name: "id", pk: true }],
+            form: { pk: "id" },
+            table: { containerId: "ex", data: [{ id: 1 }], pageSize: 50 },
+        },
+        {
+            extend: (component) => {
+                assert.equal(typeof component.init, "function"); // the raw factory product
+                component.__extended = true;
+                const origInit = component.init.bind(component);
+                component.init = () => { origInit(); wrappedInitRan++; };
+                return component;
+            },
+        },
+    );
+    await until(() => wrappedInitRan === 1, "Alpine called the wrapped init");
+    assert.equal(grid.__extended, true); // the same component object came back
+    assert.equal("_x_dataStack" in el, true); // and Alpine bound exactly it
+    unmount(el);
+});
+
 after(() => {
     delete globalThis.fetch;
     delete globalThis.csrfToken;

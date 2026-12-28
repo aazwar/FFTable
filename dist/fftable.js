@@ -28,9 +28,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/.pnpm/dayjs@1.11.23/node_modules/dayjs/dayjs.min.js
+// node_modules/dayjs/dayjs.min.js
 var require_dayjs_min = __commonJS({
-  "node_modules/.pnpm/dayjs@1.11.23/node_modules/dayjs/dayjs.min.js"(exports, module) {
+  "node_modules/dayjs/dayjs.min.js"(exports, module) {
     !(function(t, e) {
       "object" == typeof exports && "undefined" != typeof module ? module.exports = e() : "function" == typeof define && define.amd ? define(e) : (t = "undefined" != typeof globalThis ? globalThis : t || self).dayjs = e();
     })(exports, (function() {
@@ -4611,9 +4611,9 @@ function alpineIsRunning() {
   const root = document.querySelector("[x-data]");
   return root ? "_x_dataStack" in root : false;
 }
-function mount(el, settings) {
+function mount(el, settings, { extend = (component) => component } = {}) {
   if (el.__fftableGrid) unmount(el);
-  const grid = FFTable(settings);
+  const grid = extend(FFTable(settings));
   el.__fftableGrid = grid;
   const name = `fftable_${++mountSeq}`;
   Alpine.data(name, () => grid);

@@ -27,9 +27,22 @@ await build({
     loader: { ".html": "text" },
 });
 
+// The React wrapper island: imports the package root by name — kept external
+// so "." and "./react" share one core copy (one mount sequence, one started
+// flag). react and alpinejs stay external to the consumer's runtime.
+await build({
+    entryPoints: ["src/js/react.js"],
+    bundle: true,
+    format: "esm",
+    external: ["react", "alpinejs", "@aazwar/fftable"],
+    outfile: "dist/react.js",
+    loader: { ".html": "text" },
+});
+
 // Hand-written d.ts for the ESM entry; src/types/fftable.d.ts is the source
 // of truth and package.json points "types" at this copy.
 cpSync("src/types/fftable.d.ts", "dist/fftable.d.ts");
+cpSync("src/types/react.d.ts", "dist/react.d.ts");
 
 // Compiled CSS for consumers without Tailwind.
 execSync(
@@ -47,4 +60,4 @@ execSync(
 // Alpine for the demo page (the package's only runtime peer).
 cpSync("node_modules/alpinejs/dist/cdn.min.js", "dist/vendor/alpine.min.js");
 
-console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/fftable.d.ts, dist/fftable.css, dist/vendor/alpine.min.js");
+console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/react.js, dist/fftable.d.ts, dist/react.d.ts, dist/fftable.css, dist/vendor/alpine.min.js");
