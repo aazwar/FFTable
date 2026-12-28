@@ -97,11 +97,12 @@
     </dialog>
 
     <div data-fftable></div>
-    <div class="log" x-text="log || 'Event log appears here'"></div>
+    <div class="log" x-data="{ log: '' }" x-text="log || 'Event log appears here'"></div>
 </main>
 
 <script>
     function demoGrid() {
+        const log = (msg) => { Alpine.$data(document.querySelector(".log")).log += msg; }; // the .log line's own scope
         return FFTable({
             table: {
                 data: [
@@ -121,8 +122,8 @@
                 // hand-written modals per operation (core feature)
                 addFormModal: "add-modal",
                 editFormModal: "edit-modal",
-                onShow: (data, oper) => { this.log += "onShow — " + oper + "\n"; return data; },
-                onSubmitted: (row) => { this.log += "onSubmitted — " + JSON.stringify(row) + "\n"; },
+                onShow: (data, oper) => { log("onShow — " + oper + "\n"); return data; },
+                onSubmitted: (row) => log("onSubmitted — " + JSON.stringify(row) + "\n"),
             },
             // demo stub: replaces the §4 POST. It first runs the CORE rules
             // (validateForm reads field.validation above) so the .err spans
