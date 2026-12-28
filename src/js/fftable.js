@@ -1347,9 +1347,17 @@ export function FFTable(settings) {
         if (key.includes("|")) return;
         counts.set(key, (counts.get(key) ?? 0) + 1);
       });
+      // a field with options labels its facet entries (Label#value pairs) —
+      // the panel shows "Active 5", not the stored "active 5"
+      const field = this.fields.find((e) => e.name === name);
+      const options = field?.options ? ffOptions(field.options) : null;
       return [...counts.entries()]
-        .map(([value, count]) => ({ value, count }))
-        .sort((a, b) => a.value.localeCompare(b.value));
+        .map(([value, count]) => ({
+          value,
+          count,
+          ...(options ? { label: options.find((e) => e.value == value)?.label ?? value } : {}),
+        }))
+        .sort((a, b) => (a.label ?? a.value).localeCompare(b.label ?? b.value));
     },
 
     facetActiveCount() {

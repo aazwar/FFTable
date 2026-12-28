@@ -353,3 +353,27 @@ test("wire grids narrow the loaded page by the (blank) box too", async () => {
         globalThis.fetch = realFetch;
     }
 });
+
+test("facet entries carry the options label when the field defines options", async () => {
+    // makeGrid's extra only merges into table — labeled fields need their own grid
+    const grid = FFTable({
+        fields: [
+            { name: "status", title: "Status", type: "select", options: "Active#active|Trial#trial|Suspended#suspended", filter: { facet: true } },
+            { name: "region", title: "Region", filter: { facet: true } },
+            { name: "total", title: "Total", type: "number" },
+        ],
+        form: { pk: "id" },
+        table: { containerId: "fac", data: ROWS, deferLoading: true },
+    });
+    grid.init();
+    await grid.fetch();
+    const facets = grid.facetValues("status");
+    assert.deepEqual(facets.map((f) => f.value), ["active", "suspended", "trial"]);
+    assert.deepEqual(
+        facets.map((f) => f.label),
+        ["Active", "Suspended", "Trial"],
+        "facet entries must resolve the Label#value labels for the panel",
+    );
+    // a field without options keeps the raw value as its label
+    assert.deepEqual(grid.facetValues("region").map((f) => f.label ?? f.value), ["east", "north", "west"]);
+});

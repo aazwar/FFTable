@@ -356,7 +356,7 @@ var table_default = `<div
                                             :checked="facetState(field.name).includes(opt.value)"
                                             x-on:change="toggleFacet(field.name, opt.value)"
                                         />
-                                        <span x-text="opt.value === '' ? t('table.facet_blank') : opt.value"></span>
+                                        <span x-text="opt.value === '' ? t('table.facet_blank') : (opt.label ?? opt.value)"></span>
                                         <span class="ff-badge" x-text="opt.count"></span>
                                     </label>
                                 </template>
@@ -3361,7 +3361,13 @@ function FFTable(settings) {
         if (key.includes("|")) return;
         counts.set(key, (counts.get(key) ?? 0) + 1);
       });
-      return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => a.value.localeCompare(b.value));
+      const field = this.fields.find((e) => e.name === name);
+      const options = field?.options ? ffOptions(field.options) : null;
+      return [...counts.entries()].map(([value, count]) => ({
+        value,
+        count,
+        ...options ? { label: options.find((e) => e.value == value)?.label ?? value } : {}
+      })).sort((a, b) => (a.label ?? a.value).localeCompare(b.label ?? b.value));
     },
     facetActiveCount() {
       return Object.values(this.facets ?? {}).filter((v) => v.length > 0).length;
