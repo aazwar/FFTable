@@ -5,3 +5,13 @@
 @source "../js/*.js";
 @source "../demo/*.html";
 @import "./preset.css";
+
+/* Printing a grid prints the grid: the Print button marks its wrapper with
+   .ff-printing (markPrinting), the page around it goes invisible and the
+   wrapper moves to the sheet's top-left. :has keeps direct window.print()
+   calls (no marker) printing the plain page instead of a blank sheet. */
+@media print {
+    body:has(.ff-printing) * { visibility: hidden !important; }
+    body .ff-printing, body .ff-printing * { visibility: visible !important; }
+    body .ff-printing { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 100%; }
+}

@@ -2630,10 +2630,29 @@ export function FFTable(settings) {
 
     // Export: CSV, JSON, XLS-as-HTML, ported from the PHP fork. The toolbar
     // dropdown (table.exportable) and the table.actions overrides call these.
+    /**
+     * Print isolation: mark THIS grid's wrapper so the shipped print
+     * stylesheet can hide the page around it while the dialog is open
+     * (visibility trick, sheet-pinned wrapper). table.actions.print replaces
+     * the whole flow and never calls this; afterprint cleans up so a second
+     * grid on the page can print on its own.
+     */
+    markPrinting(event) {
+        const scope = event?.target?.closest?.(".printable") ?? document.querySelector(".printable");
+        if (!scope) return;
+        document.querySelectorAll(".ff-printing").forEach((el) => el.classList.remove("ff-printing"));
+        scope.classList.add("ff-printing");
+        const clear = () => {
+            scope.classList.remove("ff-printing");
+            window.removeEventListener("afterprint", clear);
+        };
+        window.addEventListener("afterprint", clear);
+    },
+
     saveCsv() {
-      const csv = toCsv(this.titles, this.cols, this.rows);
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-      saveAs(blob, (this.form.object || "Data") + ".csv");
+        const csv = toCsv(this.titles, this.cols, this.rows);
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        saveAs(blob, (this.form.object || "Data") + ".csv");
     },
 
     getSelectedData() {

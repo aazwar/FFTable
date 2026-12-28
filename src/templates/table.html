@@ -230,7 +230,7 @@
                 </button>
                 <button
                     type="button"
-                    x-on:click="table.actions.print?.(rows) ?? window.print()"
+                    x-on:click="table.actions.print?.(rows) ?? (markPrinting($event), window.print())"
                     x-show="table.printable"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
