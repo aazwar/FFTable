@@ -125,16 +125,39 @@ export function mount(el, settings, { extend = (component) => component } = {}) 
       started = true;
     }
   } else {
-    // A tick later: right after a teardown Alpine still marks the element's
-    // old x-data for reconciliation (until the microtask queue drains) and
-    // would fold this grid into the previous one's data instead of starting
-    // its own. The identity check leaves a mount→unmount→mount sequence
-    // (StrictMode) with exactly one init.
+    // A tick later: the identity check leaves a mount→unmount→mount sequence
+    // (StrictMode) with exactly one init. flushObserver() queues Alpine's own
+    // onMutate replay AHEAD of this microtask, and the replay's x-data
+    // attribute record runs the whole data handler — scope, magics, init.
+    // Whether it beat this microtask is environment timing: in Chromium it
+    // has, and a second initTree here re-defines the magics on the same
+    // component ("Cannot redefine property: $nextTick") and corrupts the
+    // deferred-directive queue — the React island's keyed remount froze the
+    // tbody exactly there. In jsdom the replay lands too late to have bound.
+    // Bind here only when the replay left no scope on the element.
     queueMicrotask(() => {
-      if (el.__fftableGrid === grid) Alpine.initTree(el);
+      if (el.__fftableGrid !== grid) return;
+      if (el._x_dataStack?.length) return;
+      if ("_x_marker" in el) delete el._x_marker;
+      Alpine.initTree(el);
     });
   }
-  return grid;
+  // The imperative handle the consumer holds must REACH Alpine's reactivity:
+  // template effects read the component through the bound scope proxy, so
+  // writes to the raw factory product never trigger a re-render — the
+  // documented `grid.params.search = …; grid.doSearch()` froze rows on screen
+  // on every path (the React island's ref handle included). Forward every
+  // access to the live scope proxy once the binding lands; before it (and
+  // after this grid's unmount or replacement) the raw component answers.
+  return new Proxy(grid, {
+    get: (t, k) => Reflect.get(live() ?? t, k),
+    set: (t, k, v) => Reflect.set(live() ?? t, k, v),
+    has: (t, k) => k in (live() ?? t),
+  });
+
+  function live() {
+    return el.__fftableGrid === grid ? el._x_dataStack?.[0] : undefined;
+  }
 }
 
 /** Tear down one mounted grid (wrapper frameworks call this on unmount). */

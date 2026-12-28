@@ -457,6 +457,54 @@ test("mount() takes an extend hook that patches the component before Alpine sees
     unmount(el);
 });
 
+test("a remount leaves one live binding: the DOM follows mutations through the bound proxy", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="rv"></div>`;
+    const el = document.getElementById("rv");
+    const settings = (rows) => ({
+        fields: [{ name: "id", pk: true }, { name: "name" }],
+        form: { pk: "id" },
+        table: { containerId: "rv", data: rows, pageSize: 10 },
+    });
+    mount(el, settings([{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }]));
+    await until(() => "_x_dataStack" in el, "the first grid bound");
+    mount(el, settings([{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }, { id: 3, name: "Linus" }]));
+    await until(() => el.querySelectorAll("tbody tr").length === 3, "the remount rendered the new data");
+    // mutate through the bound proxy — the browser's double-init race bound a
+    // live pager over a dead tbody (Alpine's onMutate pass rides a microtask
+    // queued ahead of mount's own initTree); the tbody must follow
+    el._x_dataStack[0].quick = "grace";
+    el._x_dataStack[0].applyQuickFilter();
+    await until(() => el.querySelectorAll("tbody tr").length === 1, "the tbody followed the mutation");
+    assert.equal(el.querySelector("tbody tr")?.textContent.includes("Grace"), true);
+    unmount(el);
+});
+
+test("mutations through mount()'s returned component reach the DOM", async () => {
+    stubWire();
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="im"></div>`;
+    const el = document.getElementById("im");
+    // the DOCUMENTED imperative flow: the returned component is the handle —
+    // its writes must ride Alpine's reactivity (the React island's ref froze
+    // rows exactly here: component state moved, DOM never followed)
+    const grid = mount(el, {
+        fields: [{ name: "id", pk: true }, { name: "name", searchable: "like" }],
+        form: { pk: "id" },
+        table: { containerId: "im", data: [{ id: 1, name: "Ada" }, { id: 2, name: "Grace" }], pageSize: 10 },
+    });
+    await until(() => el.querySelectorAll("tbody tr").length === 2, "the grid rendered both rows");
+    grid.params.search = "ada";
+    grid.doSearch();
+    await until(() => el.querySelectorAll("tbody tr").length === 1, "the search through the returned component filtered the DOM");
+    assert.equal(el.querySelector("tbody tr")?.textContent.includes("Ada"), true);
+    grid.params.search = "";
+    grid.doSearch();
+    await until(() => el.querySelectorAll("tbody tr").length === 2, "clearing it restores the rows");
+    unmount(el);
+});
+
 after(() => {
     delete globalThis.fetch;
     delete globalThis.csrfToken;

@@ -4,6 +4,27 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
+## [1.1.1] — 2026-12-29
+
+### Fixed
+- **The imperative handle was dead on every path.** Writes to the component
+  `mount()` returns (the documented `grid.params.search = …; grid.doSearch()`,
+  the React island's ref) hit the raw factory product — template effects read
+  the component through the bound scope proxy, so those writes never triggered
+  a re-render: the state moved, the rows on screen never did. `mount()` now
+  returns a forwarding handle that rides the live scope proxy.
+- A remount double-processed the injected subtree: Alpine's `flushObserver()`
+  queues its own `onMutate` replay ahead of `mount()`'s follow-up `initTree`
+  microtask, and depending on the environment's timing the tree was bound
+  twice — in Chromium the second pass re-defined the magics on the same
+  component (`Cannot redefine property: $nextTick`) and corrupted the
+  deferred-directive queue; a live pager ended up over a dead tbody. Any
+  post-remount data change (the React island's keyed remount on new settings)
+  froze the rows on screen. `initTree` now binds only when the replay left no
+  scope on the element.
+- Both surfaced through the new React island (`@aazwar/fftable/react`) and its
+  visual demo; covered by three new tests on the mount path.
+
 ## [1.1.0] — 2026-12-29
 
 ### Added

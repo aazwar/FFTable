@@ -4643,10 +4643,20 @@ function mount(el, settings, { extend = (component) => component } = {}) {
     }
   } else {
     queueMicrotask(() => {
-      if (el.__fftableGrid === grid) Alpine.initTree(el);
+      if (el.__fftableGrid !== grid) return;
+      if (el._x_dataStack?.length) return;
+      if ("_x_marker" in el) delete el._x_marker;
+      Alpine.initTree(el);
     });
   }
-  return grid;
+  return new Proxy(grid, {
+    get: (t, k) => Reflect.get(live() ?? t, k),
+    set: (t, k, v) => Reflect.set(live() ?? t, k, v),
+    has: (t, k) => k in (live() ?? t)
+  });
+  function live() {
+    return el.__fftableGrid === grid ? el._x_dataStack?.[0] : void 0;
+  }
 }
 function unmount(el) {
   el.__fftableGrid?.cleanup?.();
