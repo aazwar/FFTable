@@ -11,6 +11,8 @@ A data table for [Alpine.js](https://alpinejs.dev) and [Tailwind CSS](https://ta
 
 Most grid libraries build their DOM in JavaScript, which makes the markup hard to read and harder to theme. FFTable ships a real HTML template: the rows, the toolbar, the pager — all plain markup with Alpine directives, styled with plain Tailwind utilities. The JavaScript only supplies state and behavior. If you can read HTML, you can restyle a FFTable.
 
+:arrow_right: **[FFTable Pro](https://fftable.fuwafuwa.web.id/)** — generated CRUD forms, inline editing, mobile cards, master–detail and backend reference adapters, on top of this MIT-licensed core.
+
 ## Features
 
 - **Template-first rendering** — the grid is HTML you can read and override; no `createElement` archaeology
@@ -111,4 +113,4 @@ Evergreen browsers with the `<dialog>` element: Chrome/Edge 37+, Firefox 98+, Sa
 
 ## License
 
-Core is [MIT](LICENSE). [FFTable Pro](docs/img/export.png) — modal CRUD forms with validation, master–detail, mobile card layout, and the backend reference adapters — is commercial; it ships as a separate package.
+Core is [MIT](LICENSE). [FFTable Pro](https://fftable.fuwafuwa.web.id/) — modal CRUD forms with validation, master–detail, mobile card layout, and the backend reference adapters — is commercial; it ships as a separate package.
