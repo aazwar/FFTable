@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — HTMX (grid inside swapped fragments)</title>
+  <link rel="stylesheet" href="../../dist/fftable.css" />
+  <script src="../vendor/htmx.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+    p.lead { color: #6b7280; font-size: 0.85rem; margin: 0 0 1.25rem; }
+    code { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; padding: 0 0.25rem; }
+    button.swap { background: #4f46e5; color: #fff; border: 0; border-radius: 6px; padding: 0.45rem 0.9rem; font-size: 0.85rem; cursor: pointer; }
+  </style>
+  <!-- The HOST owns Alpine (here: a plain script tag; in Livewire: their bundle).
+       The import map only has to RESOLVE the peer import — setAlpine(window.Alpine)
+       below replaces the imported instance, so one runtime serves the page. -->
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "alpinejs": "/node_modules/alpinejs/dist/module.esm.js",
+        "@aazwar/fftable": "/dist/fftable.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main class="page">
+    <h1>HTMX</h1>
+    <p class="lead">The fragment arrives <em>after</em> the page loads; <code>htmx:afterSwap</code> hands the
+      placeholder to <code>mount()</code>. Swapping again unmounts the previous grid first.</p>
+    <button class="swap" hx-get="fragments/htmx-grid.html" hx-target="#slot" hx-swap="innerHTML">Load grid fragment</button>
+    <div id="slot" style="margin-top: 1rem;"></div>
+  </main>
+
+  <script type="module">
+    import { mount, unmount, setAlpine } from "@aazwar/fftable";
+    setAlpine(window.Alpine); // one runtime: the host's Alpine, not the import-mapped copy
+
+    const ROWS = Array.from({ length: 9 }, (_, i) => ({
+      id: i + 1, customer: ["Alpha Corp", "Beta Ltd", "Gamma BV"][i % 3],
+      status: ["active", "pastdue", "closed"][i % 3], total: 1200 * (i + 1),
+    }));
+
+    const settings = (el) => ({
+      fields: [
+        { name: "id", pk: true, title: "ID" },
+        { name: "customer", title: "Customer", searchable: true },
+        { name: "status", title: "Status" },
+        { name: "total", title: "Total", align: "right" },
+      ],
+      form: { pk: "id" },
+      table: { containerId: el.id, data: ROWS, pageSize: 50, selection: "multiple", selectionCheckbox: true },
+    });
+
+    let mountedEl = null; // fragments leave the DOM unannounced: unmount before mounting again
+    document.body.addEventListener("htmx:afterSwap", (e) => {
+      const el = e.detail.target.matches?.("[data-fftable-mount]")
+        ? e.detail.target
+        : e.detail.target.querySelector("[data-fftable-mount]");
+      if (!el || el === mountedEl) return;
+      if (mountedEl && !mountedEl.isConnected) unmount(mountedEl);
+      mount(el, settings(el));
+      mountedEl = el;
+    });
+
+    window.__htmxProbe = () => {
+      const el = document.querySelector("[data-fftable-mount]");
+      const grid = el && el.__fftableGrid;
+      return {
+        alpineVersion: window.Alpine.version,
+        mounted: !!grid,
+        rows: document.querySelectorAll("#orders tbody tr[data-index]").length,
+        selection: grid ? Alpine.raw(grid).selection : null,
+      };
+    };
+  </script>
+</body>
+</html>

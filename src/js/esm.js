@@ -9,9 +9,9 @@
 // Named import: the CJS build's default is a namespace wrapper ({ Alpine }),
 // the ESM build exports the same name — this resolves correctly in Node
 // tests and in every bundler.
-import { Alpine } from "alpinejs";
+import { Alpine as bundledAlpine } from "alpinejs";
 import tableHtml from "../templates/table.html";
-import { FFTable, setAlpine } from "./fftable.js";
+import { FFTable, setAlpine as setComponentAlpine } from "./fftable.js";
 // canonical option-list parser ("Label#value|…" / "a|b" / arrays) — shared by
 // the grid auto-formatter and Pro's form generator
 export { ffOptions } from "./util.js";
@@ -19,12 +19,24 @@ export { messages } from "./i18n.js";
 // Popup + modal API, so bundler and Pro consumers get dialogs without the
 // script-tag globals.
 export { showPopup, popupDialog, popupError, popupInfo, popupWarning } from "./dialog.js";
-export { FFTable, setAlpine };
+export { FFTable };
 
-// The injected injection point: from here on the grid talks to this Alpine
-// instance and window.Alpine becomes optional.
-setAlpine(Alpine);
-export { Alpine };
+// The working Alpine instance. The bundled peer import is the default — the
+// consumer's bundler/import map resolves it to their own copy so an Alpine
+// app and these grids share one runtime — and setAlpine() swaps it for an
+// instance the host already runs (Livewire's bundle, a script tag). mount()
+// and unmount() follow the swap; window.Alpine becomes optional.
+let Alpine = bundledAlpine;
+export { Alpine }; // live binding: importers always see the working instance
+
+/** Rebind every Alpine touchpoint (mount path + component runtime) to `alpine`. */
+export function setAlpine(alpine) {
+  Alpine = alpine;
+  setComponentAlpine(alpine);
+}
+setComponentAlpine(Alpine);
+
+let injectedNotStartedWarned = false;
 
 let mountSeq = 0;
 let started = false;
@@ -80,8 +92,32 @@ export function mount(el, settings) {
   // which would re-run initTree over the whole document and double-initialize
   // every component already on it.
   if (!started && !alpineIsRunning()) {
-    Alpine.start();
-    started = true;
+    if (Alpine !== bundledAlpine) {
+      // The consumer injected an instance: they own its lifecycle — their
+      // script tag or framework bundle (Livewire) started it. Starting it
+      // again here would re-run initTree over the whole document (Alpine
+      // does not guard against that). If nothing actually bound the grid,
+      // the instance was never started: say why, once.
+      queueMicrotask(() => {
+        if (el.__fftableGrid !== grid || "_x_dataStack" in el) return;
+        if ("_x_marker" in el) {
+          // The host's boot walked this node before it carried x-data (a
+          // Livewire component subtree is server-rendered and stamped during
+          // boot), so its observer and every later initTree skip it forever.
+          // Clearing the stamp and binding explicitly is the only way in.
+          delete el._x_marker;
+          Alpine.initTree(el);
+          return;
+        }
+        if (!injectedNotStartedWarned) {
+          injectedNotStartedWarned = true;
+          console.warn("fftable: the Alpine instance passed to setAlpine() has not started — start it yourself before mount() (a script-tag or framework Alpine starts itself)");
+        }
+      });
+    } else {
+      Alpine.start();
+      started = true;
+    }
   } else {
     // A tick later: right after a teardown Alpine still marks the element's
     // old x-data for reconciliation (until the microtask queue drains) and

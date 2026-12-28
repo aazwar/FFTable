@@ -125,6 +125,50 @@ test("setAlpine closes the window.Alpine coupling for the first fetch", async ()
     grid.cleanup(); // keep the per-process grid counter honest for later tests
 });
 
+test("setAlpine rebinds the mount path: registration and lifecycle ride the injected instance", async () => {
+    stubWire();
+    const calls = { data: [], start: 0, mutateDom: 0, destroyTree: 0 };
+    const fake = {
+        version: "fake",
+        data: (name) => calls.data.push(name),
+        mutateDom: (fn) => { calls.mutateDom++; fn(); },
+        destroyTree: () => calls.destroyTree++,
+        start: () => calls.start++,
+    };
+    const original = esm.Alpine; // live binding: reads the working instance
+    esm.setAlpine(fake); // the entry's setAlpine: rebinds mount AND the component runtime
+    try {
+        document.body.innerHTML = `<div id="inj"></div>`;
+        const el = document.getElementById("inj");
+        const grid = mount(el, {
+            fields: [{ name: "id", pk: true }],
+            form: { pk: "id" },
+            table: { containerId: "inj", data: [{ id: 1 }], pageSize: 50 },
+        });
+        assert.ok(calls.data[0].startsWith("fftable_")); // registered on the injected instance, not the bundled copy
+        assert.equal(calls.start, 0); // the injected instance owns its lifecycle: never started for them
+        assert.equal(calls.mutateDom, 1); // the template injection ran through it too
+        assert.equal(grid.rows.length, 0); // nothing bound it yet (a fake Alpine never inits)
+        unmount(el);
+        assert.equal(calls.destroyTree, 1); // teardown rides the injected instance as well
+
+        // a node the host's boot already walked carries _x_marker and would be
+        // skipped by every later initTree — mount clears the stamp and binds
+        document.body.innerHTML = `<div id="inj2" x-data="fftable_9"></div>`;
+        const stamped = document.getElementById("inj2");
+        stamped._x_marker = 7;
+        calls.initTree = 0;
+        fake.initTree = (target) => { calls.initTree++; target._x_dataStack = [grid2]; };
+        const grid2 = mount(stamped, { fields: [{ name: "id", pk: true }], form: { pk: "id" }, table: { containerId: "inj2", data: [{ id: 1 }], pageSize: 50 } });
+        await until(() => calls.initTree === 1, "the stamped node was healed with an explicit initTree");
+        assert.equal("_x_marker" in stamped, false); // the stamp is gone
+        assert.equal("_x_dataStack" in stamped, true); // the fake bound it
+        unmount(stamped);
+    } finally {
+        esm.setAlpine(original); // restore the bundled default for later tests
+    }
+});
+
 test("mount never restarts a running Alpine instance", async () => {
     stubWire();
     globalThis.csrfToken = "t";

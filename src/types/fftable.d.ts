@@ -433,10 +433,12 @@ export function popupDialog(
 ): Promise<boolean | undefined>;
 
 /**
- * Register the Alpine instance the grids talk to. mount() does this once
- * with the ESM entry's own import; script-tag consumers need nothing (the
- * fallback reads window.Alpine from the CDN build). Only needed if you
- * bootstrap grids before the ESM entry import completes.
+ * Rebind every Alpine touchpoint — mount/unmount and the component runtime —
+ * to `alpine`. Default: the entry's own peer import (your bundler resolves
+ * it). Pass a host's running instance to share one runtime with it, e.g.
+ * `setAlpine(window.Alpine)` on a Livewire page. The injected instance owns
+ * its lifecycle: mount() never starts it — start it yourself, as script tags
+ * and framework bundles do.
  */
 export function setAlpine(alpine: any): void;
 

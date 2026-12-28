@@ -4,6 +4,23 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
+## [Unreleased]
+
+### Fixed
+- `setAlpine()` now rebinds the mount path together with the component
+  runtime. Handing a host's Alpine instance to a grid used to register the
+  component on the bundled peer copy while the page initialized the grid on
+  the host's runtime — an empty scope and a dead grid. `mount()` also binds a
+  placeholder whose node the host's boot walk stamped before it carried
+  `x-data` (Alpine skips stamped nodes forever), which is what a Livewire
+  component subtree looks like at boot.
+
+### Added
+- `docs/integrations.md` — verified HTMX and Livewire recipes (`wire:key` +
+  `wire:ignore` are load-bearing) and the CSP requirement spelled out.
+- `demo/examples/htmx.html` with a static fragment and a vendored HTMX
+  2.0.4 (`demo/vendor/`) — a runnable HTMX demo on any static file server.
+
 ## [1.0.0] — 2026-12-28
 
 The first stable release. `0.8.0` was the last version on npm before the

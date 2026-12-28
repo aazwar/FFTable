@@ -309,7 +309,7 @@ var require_dayjs_min = __commonJS({
 });
 
 // src/js/esm.js
-import { Alpine } from "alpinejs";
+import { Alpine as bundledAlpine } from "alpinejs";
 
 // src/templates/table.html
 var table_default = `<div
@@ -4598,7 +4598,13 @@ function FFTable(settings) {
 }
 
 // src/js/esm.js
+var Alpine = bundledAlpine;
+function setAlpine2(alpine2) {
+  Alpine = alpine2;
+  setAlpine(alpine2);
+}
 setAlpine(Alpine);
+var injectedNotStartedWarned = false;
 var mountSeq = 0;
 var started = false;
 function alpineIsRunning() {
@@ -4618,8 +4624,23 @@ function mount(el, settings) {
     if (el.id) el.removeAttribute("id");
   });
   if (!started && !alpineIsRunning()) {
-    Alpine.start();
-    started = true;
+    if (Alpine !== bundledAlpine) {
+      queueMicrotask(() => {
+        if (el.__fftableGrid !== grid || "_x_dataStack" in el) return;
+        if ("_x_marker" in el) {
+          delete el._x_marker;
+          Alpine.initTree(el);
+          return;
+        }
+        if (!injectedNotStartedWarned) {
+          injectedNotStartedWarned = true;
+          console.warn("fftable: the Alpine instance passed to setAlpine() has not started \u2014 start it yourself before mount() (a script-tag or framework Alpine starts itself)");
+        }
+      });
+    } else {
+      Alpine.start();
+      started = true;
+    }
   } else {
     queueMicrotask(() => {
       if (el.__fftableGrid === grid) Alpine.initTree(el);
@@ -4646,7 +4667,7 @@ export {
   popupError,
   popupInfo,
   popupWarning,
-  setAlpine,
+  setAlpine2 as setAlpine,
   showPopup,
   unmount
 };

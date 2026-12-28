@@ -74,7 +74,9 @@ Point `table.url` at a backend that answers the [table protocol](spec/PROTOCOL.m
 For React/Vue/HTMX-free bundler apps: import the ESM entry and `mount` grids
 programmatically. Alpine resolves as a peer dependency through your bundler,
 so an Alpine app and these grids share one runtime; no `window.FFTable` or
-`x-data` function is needed.
+`x-data` function is needed. For grids inside HTMX-swapped fragments or
+Livewire components — and for the CSP requirement — see
+[integrations.md](docs/integrations.md) ([runnable HTMX demo](demo/examples/htmx.html)).
 
 ```js
 import { mount, unmount } from "@aazwar/fftable";
