@@ -2200,7 +2200,7 @@ function fetchData(url, data, json = true, csrfToken = null) {
 }
 
 // src/templates/dialog.html
-var dialog_default = '<div class="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-xl">%ICONS%<h3 class="py-2 text-xl font-bold text-neutral-700">%TITLE%</h3><ul class="mx-2 mb-5 w-full list-disc text-start text-sm font-normal text-neutral-600 %ALIGN%">%MESSAGE%</ul><div class="mb-4 flex justify-center gap-2">%BUTTONS%</div></div>\n';
+var dialog_default = '<div class="ff-popup-card w-full max-w-md rounded-lg bg-white p-6 text-center shadow-xl">%ICONS%<h3 class="py-2 text-xl font-bold text-neutral-700">%TITLE%</h3><ul class="mx-2 mb-5 w-full list-disc text-start text-sm font-normal text-neutral-600 %ALIGN%">%MESSAGE%</ul><div class="mb-4 flex justify-center gap-2">%BUTTONS%</div></div>\n';
 
 // src/js/dialog.js
 var ICONS = {
@@ -2215,7 +2215,7 @@ function openDialog(opts) {
       /** @type {HTMLDialogElement} */
       document.createElement("dialog")
     );
-    el.className = "fixed inset-0 m-auto w-fit h-fit backdrop:bg-black/50";
+    el.className = "ff-popup fixed inset-0 m-auto w-fit h-fit";
     document.body.append(el);
     const buttons = opts.buttons ?? [
       { title: opts.okTitle ?? "Ok", type: "ok", onclick: opts.onOk },
@@ -2223,7 +2223,7 @@ function openDialog(opts) {
     ];
     el.innerHTML = dialog_default.replace("%ICONS%", ICONS[opts.type ?? "info"] ?? "").replace("%TITLE%", opts.title ?? "").replace("%ALIGN%", opts.align === "center" ? "text-center" : "").replace("%MESSAGE%", opts.message ?? "").replace("%BUTTONS%", buttons.map(
       (b, i) => `
-                        <button type="button" data-ff-button="${i}" class="min-w-24 rounded-md border border-neutral-200 px-4 py-2 text-sm ${b.type === "ok" ? "bg-ff-accent text-white hover:bg-ff-accent/90" : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"}">${b.title}</button>`
+                        <button type="button" data-ff-button="${i}" class="ff-popup-btn ${b.type === "ok" ? "ff-popup-btn-primary" : ""} min-w-24 rounded-md px-4 py-2 text-sm">${b.title}</button>`
     ).join(""));
     const ctrl = {
       close(value) {

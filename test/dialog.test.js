@@ -24,8 +24,26 @@ dialogProto.close = function (returnValue) {
 after(() => dom.window.close());
 
 const dlg = () => document.querySelector("dialog");
+
 const button = (label) =>
     [...dlg().querySelectorAll("button")].find((b) => b.textContent.trim() === label);
+
+test("the popup ships component classes so its look never depends on scanned utilities", async () => {
+    const p = showPopup({
+        title: "Ship order",
+        buttons: [
+            { title: "Ship now", type: "ok" },
+            { title: "Hold", onclick() { this.close("hold"); } },
+            { title: "Cancel", type: "cancel" },
+        ],
+    });
+    assert.ok(dlg().classList.contains("ff-popup"), "dialog element carries ff-popup");
+    assert.ok(dlg().querySelector(".ff-popup-card"), "card carries ff-popup-card");
+    assert.ok(button("Ship now").classList.contains("ff-popup-btn-primary"), "ok button is primary");
+    assert.ok(button("Hold").classList.contains("ff-popup-btn"), "custom button styled");
+    button("Ship now").click();
+    assert.equal(await p, true);
+});
 const closeAll = () => {
     if (dlg()?.open) dlg().close();
 };

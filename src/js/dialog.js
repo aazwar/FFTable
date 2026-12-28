@@ -46,7 +46,7 @@ function openDialog(opts) {
         // one element per call, removed on close: chained dialogs (a confirm
         // whose onOk opens an info popup) each get their own modal layer.
         const el = /** @type {HTMLDialogElement} */ (document.createElement("dialog"));
-        el.className = "fixed inset-0 m-auto w-fit h-fit backdrop:bg-black/50";
+        el.className = "ff-popup fixed inset-0 m-auto w-fit h-fit";
         document.body.append(el);
 
         const buttons =
@@ -68,11 +68,7 @@ function openDialog(opts) {
             .replace("%BUTTONS%", buttons
                 .map(
                     (b, i) => `
-                        <button type="button" data-ff-button="${i}" class="min-w-24 rounded-md border border-neutral-200 px-4 py-2 text-sm ${
-                            b.type === "ok"
-                                ? "bg-ff-accent text-white hover:bg-ff-accent/90"
-                                : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-                        }">${b.title}</button>`,
+                        <button type="button" data-ff-button="${i}" class="ff-popup-btn ${b.type === "ok" ? "ff-popup-btn-primary" : ""} min-w-24 rounded-md px-4 py-2 text-sm">${b.title}</button>`,
                 )
                 .join(""));
 

@@ -15,3 +15,15 @@
     body .ff-printing, body .ff-printing * { visibility: visible !important; }
     body .ff-printing { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 100%; }
 }
+
+/* Popup dialogs (popupDialog/showPopup/popupError) carry their own component
+   styles — utilities extracted from dialog.js depend on the host's Tailwind
+   run applying layered rules; these never do. Mirrors the bundled demo's
+   hand-written dialog look. */
+.ff-popup { border: 0; padding: 0; background: transparent; }
+.ff-popup::backdrop { background: rgb(0 0 0 / 0.5); }
+.ff-popup-card { border-radius: 0.75rem; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1); }
+.ff-popup-btn { border-radius: 0.5rem; border: 1px solid #d4d4d4; background: #fff; color: #404040; font-weight: 600; cursor: pointer; }
+.ff-popup-btn:hover { background: #f5f5f5; }
+.ff-popup-btn-primary { background: var(--color-ff-accent, #2563eb); border-color: var(--color-ff-accent, #2563eb); color: #fff; }
+.ff-popup-btn-primary:hover { filter: brightness(0.92); }
