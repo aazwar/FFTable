@@ -52,6 +52,15 @@
   color: #fff;
 }
 
+/* Inline count pill (group rows): the corner-anchored variant above is for
+   the toolbar funnel button only — an absolutely positioned badge in a table
+   row floats out of its cell and gets covered by the neighbouring background. */
+.ff-badge-inline {
+  position: static;
+  inset-inline-end: auto;
+  top: auto;
+}
+
 /* status pills for cells: raw: true + formatter returns the pill markup.
    Theme via --color-ff-ok / -warn / -danger and their -soft tokens. */
 .ff-badge-ok,

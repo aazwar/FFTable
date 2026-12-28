@@ -1,6 +1,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { readFileSync } from "node:fs";
 import { FFTable } from "../src/js/fftable.js";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -25,6 +26,17 @@ const ROWS = [
     { id: 5, customer: "Beta", order: "SO-5", amount: 500 },
     { id: 6, customer: "Alpha", order: "SO-6", amount: 400 },
 ];
+
+test("the group count badge is the inline pill, not the corner-anchored one", async () => {
+    // the corner-anchored .ff-badge was built for the toolbar funnel button;
+    // in a group row it floats out of its cell and gets covered by the
+    // neighbouring background (clipped under the header on the first row)
+    const tableHtml = (await import("../src/templates/table.html")).default;
+    assert.match(tableHtml, /class="ff-badge ff-badge-inline" x-text="group\.count"/);
+    const presetCss = readFileSync(new URL("../src/css/preset.css", import.meta.url), "utf8");
+    assert.match(presetCss, /\.ff-badge-inline\s*{[^}]*position: static/);
+    await makeGrid({ groupBy: "customer", data: ROWS, deferLoading: true }).fetch(); // still renders fine
+});
 
 function makeGrid(extra = {}) {
     const grid = FFTable({
