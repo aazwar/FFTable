@@ -479,7 +479,18 @@
                                             :data-col="col"
                                             x-on:click="headerClick($event, col)"
                                             class="relative ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
-                                            x-bind:class="[table.density == 'compact' ? 'py-1.5' : 'py-3.5', pinSide(col) ? 'sticky z-30' : '', table.sorting && table.sorting != 'none' && table.sortable[col] ? 'cursor-pointer' : '']"
+                                            x-bind:class="{
+                                                // headers follow their column's alignment: number-typed
+                                                // fields and string field.class (ff-num) flush right —
+                                                // function classes need a row and stay off the header.
+                                                // one object: Alpine stringifies objects nested in arrays
+                                                'py-1.5': table.density == 'compact',
+                                                'py-3.5': table.density != 'compact',
+                                                'sticky z-30': pinSide(col),
+                                                'cursor-pointer': table.sorting && table.sorting != 'none' && table.sortable[col],
+                                                'text-end': !fprop(col).class && fprop(col)?.type == 'number',
+                                                ...(typeof fprop(col).class === 'string' ? alpining(fprop(col).class) : {}),
+                                            }"
                                             x-bind:style="pinStyle(col)"
                                             role="columnheader"
                                             scope="col"
