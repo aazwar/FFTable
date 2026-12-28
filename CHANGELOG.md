@@ -4,7 +4,7 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
-## [Unreleased]
+## [1.0.1] — 2026-12-29
 
 ### Fixed
 - `setAlpine()` now rebinds the mount path together with the component
