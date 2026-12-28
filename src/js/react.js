@@ -17,7 +17,7 @@ import { mount, unmount } from "@aazwar/fftable";
 // callbacks stable (or read latest state through the ref) — a changed callback
 // on unchanged data is not picked up. shortcut: no per-callback diffing, add it
 // if a consumer hits a stale-callback bug.
-export default forwardRef(function FFTable({ settings }, ref) {
+export default forwardRef(function FFTable({ settings, extend }, ref) {
     const elRef = useRef(null);
     const gridRef = useRef(null);
     const key = JSON.stringify(settings ?? {});
@@ -25,7 +25,7 @@ export default forwardRef(function FFTable({ settings }, ref) {
         // React detaches refs (elRef.current = null) before passive cleanups
         // run on unmount — capture the element while it is still attached.
         const el = elRef.current;
-        gridRef.current = mount(el, settings);
+        gridRef.current = mount(el, settings, { extend });
         if (ref && typeof ref === "object") ref.current = gridRef.current;
         else if (typeof ref === "function") ref(gridRef.current);
         return () => {

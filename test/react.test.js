@@ -75,3 +75,20 @@ test("a settings change remounts the grid; callbacks alone do not", async () => 
     assert.ok(ref.current, "the grid survives a closure-only re-render");
     await act(async () => root.unmount());
 });
+
+test("an extend prop rides into mount() — the Pro path", async () => {
+    const ref = { current: null };
+    const root = createRoot(document.body);
+    let seen = 0;
+    await render(
+        root,
+        createElement(FFTable, {
+            ref,
+            extend: (component) => { seen++; return component; },
+            settings: settings([{ id: 1 }]),
+        }),
+    );
+    assert.equal(seen, 1, "the hook ran once, before Alpine saw the component");
+    assert.ok(ref.current, "the extended component is the one the ref holds");
+    await act(async () => root.unmount());
+});

@@ -12,8 +12,9 @@ git tag and the package version, which are always kept equal.
   owns its subtree — React never renders the table body. Props are the whole
   settings object (its callbacks are the events); serializable changes remount
   the grid (`mount()` tears the previous one down — the tested master-change
-  flow); the ref receives the live component for imperative calls. `react` is
-  an optional peer dependency.
+  flow); the ref receives the live component for imperative calls; an `extend`
+  prop rides into `mount()` (the hook `extendFFTable()` takes — Pro on the
+  island). `react` is an optional peer dependency.
 - `mount(el, settings, { extend })` — patch the component before Alpine
   registers it. Wrappers must wrap `init()` (Pro's `extendFFTable` generates
   the form modal and mobile cards in exactly that wrap); patching the returned

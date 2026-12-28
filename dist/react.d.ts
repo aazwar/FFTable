@@ -13,6 +13,12 @@ export interface FFTableProps {
      * `ref.current.params.search = "…"; ref.current.doSearch();`
      */
     ref?: Ref<FFTableComponent>;
+    /**
+     * Rides into `mount()` untouched — the hook `extendFFTable()` from
+     * `@aazwar/fftable-pro` takes, so Pro features work on the island. Must
+     * be stable: it runs once per mount.
+     */
+    extend?: (component: FFTableComponent) => FFTableComponent;
 }
 
 /**
