@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FFTable — custom template (plain HTML, no framework)</title>
+  <!-- Custom-template mechanism, dependency-free variant: the grid markup is
+       an inline <template> at the mount point and REPLACES the shipped one.
+       No framework classes — semantic HTML plus a 20-line page style block.
+       Popup dialogs (confirm/info/error) need no template markup either: the
+       engine appends them to <body> and dist/fftable-base.css styles them
+       (.ff-popup). The form modal (add/edit) is the one dialog piece that
+       lives in the template; it is not wired in this demo. -->
+  <link rel="stylesheet" href="../../dist/fftable-base.css" />
+  <script src="../../dist/fftable.min.js"></script>
+  <script defer src="../../dist/vendor/alpine.min.js"></script>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 0; background: #fafafa; color: #1f2937; }
+    .page { max-width: 56rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+    h1 { font-size: 1.2rem; }
+    p.lead { color: #6b7280; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+    th, td { text-align: left; padding: 0.55rem 0.9rem; border-bottom: 1px solid #e5e7eb; }
+    thead th { background: #f3f4f6; cursor: pointer; user-select: none; }
+    tbody tr:hover { background: #f9fafb; }
+    th svg { width: 0.7rem; height: 0.7rem; margin-inline-start: 0.25rem; }
+    button { font: inherit; cursor: pointer; }
+    .btn { padding: 0.4rem 0.8rem; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; }
+    .search { padding: 0.4rem 0.7rem; border: 1px solid #d1d5db; border-radius: 6px; }
+    .pill { padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .pill.on { background: #dcfce7; color: #15803d; }
+    .pill.off { background: #e5e7eb; color: #4b5563; }
+    .pager a { padding: 0.25rem 0.6rem; border: 1px solid #d1d5db; border-radius: 4px; text-decoration: none; color: inherit; }
+    .pager a.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+    .counts { color: #6b7280; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Custom template — plain HTML, no framework</h1>
+    <p class="lead">
+      The grid markup is an inline <code>&lt;template&gt;</code> at the mount point — semantic HTML,
+      no framework, no FFTable utilities; the only styling is the page's 20-line style block. The
+      engine stays: multi-column sort, debounced search, pagination, formatters, empty state, i18n
+      <code>t()</code>. Dialogs need no template markup — the engine appends confirm/info popups to
+      the page body and <code>fftable-base.css</code> styles them (try the toolbar button).
+      See <code>docs/theming.md</code>, “Your own template”.
+    </p>
+
+    <!-- the mount point: FFTable injects THIS template instead of the shipped one -->
+    <div x-data="demo()">
+      <div data-fftable>
+        <template>
+          <div class="ff-scope"
+               x-on:table-event.window="eventHandler($event.detail)"
+               x-on:value-change.window="valueChange($event.detail)"
+               x-init="afterConstructLater()">
+
+            <!-- toolbar: search + custom engine buttons (dialogs are engine-side) -->
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+              <input
+                  type="search"
+                  class="search"
+                  style="min-width: 14rem"
+                  :placeholder="t('table.search')"
+                  x-model="params.search"
+                  x-on:input.debounce="doSearch()"
+                  x-show="table.searchBox && params.searchable.length"
+                  x-cloak
+                  autocomplete="off"
+              />
+              <div style="display: flex; gap: 0.4rem;">
+                <template x-for="button in toolbarMain" :key="button.title">
+                  <button type="button" class="btn"
+                          x-on:click="button.action(data, $data)"
+                          x-show="!button.show || button.show(selection.length, $data.data)"
+                          x-cloak
+                          x-text="button.title"></button>
+                </template>
+              </div>
+            </div>
+
+            <!-- error state -->
+            <div role="alert" x-show="meta.error && !meta.loading" x-cloak
+                 style="padding: 0.75rem 1rem; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: #b91c1c; margin-bottom: 0.75rem;"
+                 x-text="errorMessage"></div>
+
+            <!-- table -->
+            <table role="grid">
+              <thead>
+                <tr>
+                  <template x-for="(col, index) in cols" :key="col">
+                    <th
+                        :data-col="col"
+                        x-on:click="headerClick($event, col)"
+                        :title="titles[index]"
+                        :aria-sort="table.sorting && table.sorting != 'none' && table.sortable[col] ? ariaSort(col) : undefined"
+                        role="columnheader"
+                    >
+                      <span x-text="sidx(col)"></span>
+                      <span x-text="titles[index]"></span>
+                      <!-- sort icon: engine helper, sized by the page css above -->
+                      <template x-if="table.sorting && table.sorting != 'none' && table.sortable[col]">
+                        <button type="button" style="all: unset"
+                                :aria-label="colLabel(index, col)"
+                                x-ff-html="getSortIcon(col)"></button>
+                      </template>
+                    </th>
+                  </template>
+                </tr>
+              </thead>
+              <!-- one <tbody> per group, straight under the table — the same
+                   shape the shipped template renders -->
+              <template x-for="group in rowGroups" :key="group.key">
+                <tbody>
+                  <template x-for="r in group.rows" :key="r.row.id || r.idx">
+                    <tr
+                        :data-index="r.idx"
+                        x-on:click="handleRowClick($event, r.idx)"
+                        x-on:keydown="handleKeyboardShortcut"
+                        role="row"
+                    >
+                      <template x-for="col in cols" :key="col">
+                        <td>
+                          <template x-if="cellPlain(col)">
+                            <span x-text="valuing(table.formatter[col], r.row[col], col, r.row)"></span>
+                          </template>
+                          <template x-if="cellRaw(col)">
+                            <span x-ff-html="valuing(table.formatter[col], r.row[col], col, r.row)"></span>
+                          </template>
+                        </td>
+                      </template>
+                    </tr>
+                  </template>
+                </tbody>
+              </template>
+              <template x-if="rows.length == 0 && !meta.loading">
+                <tbody>
+                  <tr>
+                    <td style="text-align: center; padding: 1.5rem; color: #6b7280;"
+                        x-bind:colspan="emptyColspan"
+                        x-text="table.noDataMessage || t('table.no_data')"></td>
+                  </tr>
+                </tbody>
+              </template>
+            </table>
+
+            <!-- footer: record count + pager -->
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: space-between; align-items: center; margin-top: 0.75rem;">
+              <span class="counts">
+                <span x-text="t('table.showing')"></span>
+                <span x-text="firstDisplayedRow + '–' + lastDisplayedRow"></span>
+                <span x-text="t('table.of')"></span>
+                <span x-text="totalDisplayedRow"></span>
+              </span>
+              <div class="pager" style="display: flex; gap: 0.25rem;" x-show="state.total > params.size" x-cloak>
+                <a href="#" x-on:click.prevent="goPrevPage()" :aria-label="t('table.previous')">‹</a>
+                <template x-for="(p, i) in paging" :key="i">
+                  <a href="#" x-on:click.prevent="pageClick(p)" x-text="p"
+                     :class="p == currentPage ? 'on' : ''"></a>
+                </template>
+                <a href="#" x-on:click.prevent="goNextPage()" :aria-label="t('table.next')">›</a>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const money = (v) =>
+        new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v ?? 0);
+
+    const DATA = Array.from({ length: 12 }, (_, i) => ({
+        name: `User ${String(i + 1).padStart(2, "0")}`,
+        email: `user${i + 1}@example.com`,
+        amount: (i + 1) * 250,
+        status: i % 4 === 3 ? "inactive" : "active",
+    }));
+
+    function demo() {
+        return FFTable({
+            fields: [
+                { name: "name", title: "Name", searchable: "like" },
+                { name: "email", title: "Email" },
+                { name: "amount", title: "Salary", formatter: money },
+                {
+                    name: "status",
+                    title: "Status",
+                    raw: true,
+                    formatter: (v) =>
+                        v === "active"
+                            ? '<span class="pill on">active</span>'
+                            : '<span class="pill off">inactive</span>',
+                },
+            ],
+            locale: "en",
+            table: {
+                data: DATA,
+                pageSize: 5,
+                sorting: "multiple",
+                sort: [{ col: "name", sort: "asc" }],
+                // custom toolbar buttons: { title, icon?, show(selCount, data), action(data, component) }
+                toolbar: [
+                    {
+                        title: "Delete record…",
+                        // the confirm/info dialogs are engine-side: appended to <body>,
+                        // styled by fftable-base.css — no template markup involved
+                        action: () =>
+                            popupDialog("Delete record", "This is the engine's confirm dialog — no template markup involved. Delete it?", () =>
+                                popupInfo("Deleted (demo)")),
+                    },
+                ],
+            },
+        });
+    }
+  </script>
+</body>
+</html>

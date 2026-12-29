@@ -14,7 +14,8 @@ git tag and the package version, which are always kept equal.
   FFTable renders it instead of the shipped markup, in both entries (script tag and
   `mount(el, settings)`): the engine stays, the markup and its classes are yours. Load
   `fftable-base.css` instead of `fftable.css` for a fully custom grid. Proven by
-  `demo/examples/custom-template.html` (Bootstrap 5 skin) — see theming.md "Your own template".
+  `demo/examples/custom-template.html` (Bootstrap 5 skin) and `demo/examples/plain-template.html`
+  (no framework, engine dialogs included) — see theming.md "Your own template".
 
 ### Changed
 - **The compiled stylesheet no longer resets the host page.** Preflight is scoped to the grid

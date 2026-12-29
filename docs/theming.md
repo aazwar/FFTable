@@ -156,8 +156,12 @@ styles the markup. The engine's own dialogs and helper markup (sort icons, `ff-p
 read the `--color-ff-*` tokens; a page-level CSS rule or two covers engine-generated markup
 that names Tailwind classes you don't ship (see the demo's `th svg` sizing).
 
-`demo/examples/custom-template.html` is a complete Bootstrap 5 skin — search, multi-sort,
-pagination, currency and badge formatters, empty state — and the recipe to copy.
+`demo/examples/custom-template.html` is a complete Bootstrap 5 skin and
+`demo/examples/plain-template.html` is the dependency-free variant (semantic HTML, a 20-line
+style block) — both the recipe to copy. Popup dialogs (confirm, info, error) need no template
+markup in either: the engine appends them to the page body and `fftable-base.css` styles them.
+The form modal (add/edit) is the one dialog piece that lives in the template — its hooks are
+`form.modalId`, `#modal-body` and the `[name="form_*"]` inputs.
 
 ## Dark mode
 
