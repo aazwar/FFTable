@@ -23,7 +23,7 @@ git tag and the package version, which are always kept equal.
   so the grid stays styled next to unlayered host resets (Bootstrap's reboot stripped the grid's cell
   padding/borders before). If you relied on the shipped sheet resetting your whole page, bring your
   own reset — that was never the grid's job. (`demo/plain.html`, `demo/bootstrap.html`, gate
-  [test/css-scope.test.js](test/css-scope.test.js); plan `docs/plans/css-isolation.md`.)
+  [test/css-scope.test.js](test/css-scope.test.js).)
 
 ## [1.2.0] — 2026-12-29
 

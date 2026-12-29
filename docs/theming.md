@@ -160,8 +160,11 @@ that names Tailwind classes you don't ship (see the demo's `th svg` sizing).
 `demo/examples/plain-template.html` is the dependency-free variant (semantic HTML, a 20-line
 style block) — both the recipe to copy. Popup dialogs (confirm, info, error) need no template
 markup in either: the engine appends them to the page body and `fftable-base.css` styles them.
-The form modal (add/edit) is the one dialog piece that lives in the template — its hooks are
-`form.modalId`, `#modal-body` and the `[name="form_*"]` inputs.
+The form modal (add/edit) is the one dialog piece that lives in the template: a `<dialog>` bound to
+`:id="form.modalId"` whose field inputs the page renders itself (`name="form_<field>"`,
+`x-model="data.<field>"`, errors read from `errors.<name>` — the engine syncs values and validation
+through those inputs; `#modal-body` is the focus anchor). Without a consumer dialog, Pro generates
+one — and never duplicates one that exists, inert template content included.
 
 Both entries honor the inline template — the script-tag path and `mount(el, settings)` alike:
 the `<template>` just sits inside the element you mount. One caveat on the CSP-safe build
