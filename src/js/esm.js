@@ -12,6 +12,7 @@
 import { Alpine as bundledAlpine } from "alpinejs";
 import tableHtml from "../templates/table.html";
 import { FFTable, setAlpine as setComponentAlpine, registerFFDirectives } from "./fftable.js";
+import { injectTemplate } from "./util.js";
 // canonical option-list parser ("Label#value|…" / "a|b" / arrays) — shared by
 // the grid auto-formatter and Pro's form generator
 export { ffOptions } from "./util.js";
@@ -91,9 +92,8 @@ export function mount(el, settings, { extend = (component) => component } = {}) 
     // scans for it, so the mounted element self-identifies the same way
     el.setAttribute("data-fftable", "");
     el.setAttribute("x-data", name);
-    el.innerHTML = tableHtml;
-    // the template's scroll container takes over the placeholder id via x-bind
-    if (el.id) el.removeAttribute("id");
+    // an inline <template> in the placeholder replaces the shipped markup
+    injectTemplate(el, tableHtml);
   });
   // Alpine starts once for the whole page (start() initializes what exists
   // then); every later mount initializes its own subtree — never a restart,

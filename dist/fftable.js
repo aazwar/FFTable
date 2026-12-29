@@ -2033,6 +2033,11 @@ function saveAs(blob, filename) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1e3);
 }
+function injectTemplate(el, fallbackHtml) {
+  const tpl = el.querySelector(":scope > template");
+  el.innerHTML = tpl ? tpl.innerHTML : fallbackHtml;
+  if (el.id) el.removeAttribute("id");
+}
 
 // src/js/exporting.js
 function toCsv(titles, cols, rows) {
@@ -4855,8 +4860,7 @@ function mount(el, settings, { extend = (component) => component } = {}) {
   Alpine.mutateDom(() => {
     el.setAttribute("data-fftable", "");
     el.setAttribute("x-data", name);
-    el.innerHTML = table_default;
-    if (el.id) el.removeAttribute("id");
+    injectTemplate(el, table_default);
   });
   if (!started && !alpineIsRunning()) {
     if (Alpine !== bundledAlpine) {

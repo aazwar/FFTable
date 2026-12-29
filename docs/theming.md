@@ -102,6 +102,63 @@ and skip `fftable.css` entirely — the grid then follows your theme, your dark 
 (see `demo/tailwind-merge.html`). Either way the grid's markup classes are identical in the standard
 and CSP-safe builds, so one recipe covers both.
 
+## Your own template
+
+Replace the grid's markup entirely: put your own template inside the mount point and FFTable
+renders it instead of the shipped one. You keep the engine — sorting, paging, search, i18n,
+dialogs, export — and write markup in whatever your page already uses:
+
+```html
+<div data-fftable>
+    <template>
+        <!-- your markup, bound to the component API -->
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <template x-for="(col, index) in cols" :key="col">
+                        <th :data-col="col" x-on:click="headerClick($event, col)">
+                            <span x-text="titles[index]"></span>
+                            <span x-ff-html="getSortIcon(col)"></span>
+                        </th>
+                    </template>
+                </tr>
+            </thead>
+            <template x-for="group in rowGroups" :key="group.key">
+                <tbody>
+                    <template x-for="r in group.rows" :key="r.row.id || r.idx">
+                        <tr :data-index="r.idx">
+                            <template x-for="col in cols" :key="col">
+                                <td x-text="valuing(table.formatter[col], r.row[col], col, r.row)"></td>
+                            </template>
+                        </tr>
+                    </template>
+                </tbody>
+            </template>
+        </table>
+    </template>
+</div>
+```
+
+The contract is the component API, not the shipped markup. The pieces the engine reaches for
+when the matching feature is on: the root events (`x-on:table-event.window="eventHandler($event.detail)"`,
+`x-on:value-change.window="valueChange($event.detail)"`, `x-init="afterConstructLater()"`), the scroll
+container (`x-bind:id="table.containerId"`), sortable headers (`:data-col`, `headerClick()`), rows
+(`rowGroups`/`rows`, `:data-index`, `valuing()`, `cellPlain()`/`cellRaw()` for raw-HTML fields),
+the pager (`paging`, `currentPage`, `pageClick()`, `goPrevPage()`/`goNextPage()`), the record
+counts (`firstDisplayedRow`/`lastDisplayedRow`/`totalDisplayedRow`), `t()` for strings, and — for
+full CRUD — the form modal (`form.modalId`, `[name="form_*"]` inputs), the file input
+(`x-ref="fileUpload"`) and a `.printable` wrapper. Anything you leave out simply stays
+unrendered; the engine degrades to the features your template wires.
+
+With a fully custom template, load `fftable-base.css` (tokens, popup/print rules, `[x-cloak]`)
+instead of `fftable.css` — you don't want the grid's utilities, and your framework already
+styles the markup. The engine's own dialogs and helper markup (sort icons, `ff-popup`) still
+read the `--color-ff-*` tokens; a page-level CSS rule or two covers engine-generated markup
+that names Tailwind classes you don't ship (see the demo's `th svg` sizing).
+
+`demo/examples/custom-template.html` is a complete Bootstrap 5 skin — search, multi-sort,
+pagination, currency and badge formatters, empty state — and the recipe to copy.
+
 ## Dark mode
 
 The defaults are light-only, on purpose: a half-dark table reads worse than a light one. If your app has dark mode, override the tokens inside your own dark selector:

@@ -3,7 +3,7 @@
 // window scope. ESM consumers import from fftable.js directly instead.
 import { FFTable, registerFFDirectives } from "./fftable.js";
 import { messages } from "./i18n.js";
-import { alpining, functioning, valuing } from "./util.js";
+import { alpining, functioning, valuing, injectTemplate } from "./util.js";
 import { popupDialog, popupError, popupInfo, popupWarning, showPopup } from "./dialog.js";
 import tableHtml from "../templates/table.html";
 
@@ -36,13 +36,8 @@ window.showPopup = showPopup;
 // this injection.
 function injectTemplates() {
     for (const el of document.querySelectorAll("[data-fftable]")) {
-        el.innerHTML = tableHtml;
-        // the template's scroll container takes over the placeholder's id via
-        // x-bind — strip it here so the document never carries it twice
-        // (querySelector('#id') must reach the live grid, not the shell).
-        if (el.id) {
-            el.removeAttribute("id");
-        }
+        // an inline <template> in the placeholder replaces the shipped markup
+        injectTemplate(el, tableHtml);
     }
 }
 if (document.readyState === "loading") {

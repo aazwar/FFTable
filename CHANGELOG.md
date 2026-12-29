@@ -10,6 +10,11 @@ git tag and the package version, which are always kept equal.
 - `dist/fftable-base.css` — tokens, popup/print rules and `[x-cloak]` without utilities or reset,
   for pages that generate the grid's utilities with their own Tailwind build (`@source` scanning
   `dist/fftable.js`); exported as `./dist/fftable-base.css`. Proven by `demo/tailwind-merge.html`.
+- **Custom templates** — put an inline `<template>` inside the `[data-fftable]` mount point and
+  FFTable renders it instead of the shipped markup, in both entries (script tag and
+  `mount(el, settings)`): the engine stays, the markup and its classes are yours. Load
+  `fftable-base.css` instead of `fftable.css` for a fully custom grid. Proven by
+  `demo/examples/custom-template.html` (Bootstrap 5 skin) — see theming.md "Your own template".
 
 ### Changed
 - **The compiled stylesheet no longer resets the host page.** Preflight is scoped to the grid

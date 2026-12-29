@@ -122,3 +122,19 @@ export function saveAs(blob, filename) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+/**
+ * Fill a `[data-fftable]` placeholder with the grid template. An inline
+ * `<template>` inside the placeholder wins — the page's own markup, bound to
+ * the same component API — otherwise the shipped template fills it. Shared by
+ * both entry points (script tag + `mount()`), including the id handoff.
+ * @param {HTMLElement} el
+ * @param {string} fallbackHtml
+ */
+export function injectTemplate(el, fallbackHtml) {
+    const tpl = el.querySelector(":scope > template");
+    el.innerHTML = tpl ? tpl.innerHTML : fallbackHtml;
+    // the template's scroll container takes over the placeholder's id via
+    // x-bind — strip it here so the document never carries it twice
+    // (querySelector('#id') must reach the live grid, not the shell).
+    if (el.id) el.removeAttribute("id");
+}

@@ -41,6 +41,8 @@ Or grab `fftable.css`, `fftable.min.js` and `vendor/alpine.min.js` from the [lat
 
 > The grid's reset is scoped to the grid itself — it never restyles your page. For Bootstrap or your
 > own Tailwind build (tokens-only `fftable-base.css` + `@source` scanning), see [docs/theming.md](docs/theming.md).
+> Want the grid's markup in your framework's classes? Put your own `<template>` inside the mount
+> point — the engine stays, the markup is yours ([docs/theming.md](docs/theming.md), "Your own template").
 
 ```html
 <!doctype html>
