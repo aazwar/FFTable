@@ -39,6 +39,9 @@ npm install @aazwar/fftable
 
 Or grab `fftable.css`, `fftable.min.js` and `vendor/alpine.min.js` from the [latest release](../../releases), then:
 
+> The grid's reset is scoped to the grid itself — it never restyles your page. For Bootstrap or your
+> own Tailwind build (tokens-only `fftable-base.css` + `@source` scanning), see [docs/theming.md](docs/theming.md).
+
 ```html
 <!doctype html>
 <html>

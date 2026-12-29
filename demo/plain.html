@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>FFTable — plain host page (isolation proof)</title>
+    <!-- Isolation probe (docs/plans/css-isolation.md): a host page WITHOUT any
+         CSS reset. If preflight leaked from fftable.css, h1/ul/p/button below
+         would be flattened (browser defaults overridden by *{margin:0} etc.).
+         Probes are evaluated by the css-isolation verification run. -->
+    <link rel="stylesheet" href="../dist/fftable.css" />
+    <script src="../dist/fftable.min.js"></script>
+    <script defer src="../dist/vendor/alpine.min.js"></script>
+    <style>
+        .page { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <h1>Plain host page — this heading keeps browser defaults</h1>
+        <ul id="probe-ul">
+            <li>list item one</li>
+            <li>list item two</li>
+        </ul>
+        <p id="probe-p">Paragraph with default margins.</p>
+        <button id="probe-btn" type="button">Plain button</button>
+        <div x-data="demo()">
+            <div data-fftable></div>
+        </div>
+    </div>
+
+    <script>
+        const DATA = Array.from({ length: 5 }, (_, i) => ({
+            name: `Pengguna ${String(i + 1).padStart(2, "0")}`,
+            email: `user${i + 1}@example.com`,
+            amount: (i + 1) * 25000,
+            date: `2026-${String((i % 12) + 1).padStart(2, "0")}-15`,
+        }));
+
+        function demo() {
+            return FFTable({
+                fields: [
+                    { name: "name", title: "Nama", searchable: "like", filter: "LIKE" },
+                    { name: "email", title: "Email" },
+                    { name: "amount", title: "Jumlah", filter: { op: "BETWEEN" } },
+                    { name: "date", title: "Tanggal" },
+                ],
+                locale: "id",
+                table: { data: DATA, pageSize: 5 },
+            });
+        }
+    </script>
+</body>
+</html>

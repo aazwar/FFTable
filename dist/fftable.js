@@ -313,7 +313,7 @@ import { Alpine as bundledAlpine } from "alpinejs";
 
 // src/templates/table.html
 var table_default = `<div
-    class="w-full py-4"
+    class="w-full py-4 ff-scope"
     x-bind:class="{
     'max-w-(--breakpoint-lg)': table.width == 'lg',
     'max-w-(--breakpoint-md)': table.width == 'md',
@@ -2185,7 +2185,7 @@ function openDialog(opts) {
       /** @type {HTMLDialogElement} */
       document.createElement("dialog")
     );
-    el.className = "ff-popup fixed inset-0 m-auto w-fit h-fit";
+    el.className = "ff-popup ff-scope fixed inset-0 m-auto w-fit h-fit";
     document.body.append(el);
     const buttons = opts.buttons ?? [
       { title: opts.okTitle ?? "Ok", type: "ok", onclick: opts.onOk },

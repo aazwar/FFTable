@@ -1,6 +1,78 @@
 import { build } from "esbuild";
 import { execSync } from "node:child_process";
-import { cpSync, mkdirSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+
+/** Slice a top-level `@layer name{...}` block out of minified CSS. */
+function layerBlock(css, name) {
+    const open = `@layer ${name}{`;
+    const at = css.indexOf(open);
+    if (at < 0) throw new Error(`@layer ${name} not found in compiled css`);
+    let depth = 0, i = at + open.length - 1;
+    for (; i < css.length; i++) {
+        if (css[i] === "{") depth++;
+        else if (css[i] === "}") { depth--; if (depth === 0) break; }
+    }
+    return { inner: css.slice(at + open.length, i), start: at, end: i + 1 };
+}
+
+// Preflight selectors get scoped to the grid root so the shipped stylesheet
+// stops resetting the host page; the grid keeps its own reset inside .ff-scope.
+// Handles flat rules and block at-rules (v4 preflight carries @supports).
+function scopeRules(inner) {
+    let out = "", i = 0;
+    while (i < inner.length) {
+        if (inner[i] === "@") {
+            const brace = inner.indexOf("{", i);
+            let depth = 1, j = brace + 1;
+            for (; j < inner.length; j++) {
+                if (inner[j] === "{") depth++;
+                else if (inner[j] === "}") { depth--; if (depth === 0) break; }
+            }
+            out += inner.slice(i, brace + 1) + scopeRules(inner.slice(brace + 1, j)) + "}";
+            i = j + 1;
+        } else {
+            const brace = inner.indexOf("{", i);
+            const close = inner.indexOf("}", brace);
+            const sel = inner.slice(i, brace);
+            const scoped = sel.trim() === "html,:host"
+                ? ":where(.ff-scope)"
+                : sel.split(",").map((s) => `:where(.ff-scope) ${s.trim()}`).join(",");
+            out += scoped + inner.slice(brace, close + 1);
+            i = close + 1;
+        }
+    }
+    return out;
+}
+function scopeBase(inner) {
+    if (/@(media|keyframes)/.test(inner)) throw new Error("unexpected at-rule inside base layer");
+    return scopeRules(inner);
+}
+
+/** Scope preflight, unlayer utilities (they must beat unlayered host resets
+    like Bootstrap's reboot regardless of specificity), emit fftable-base.css
+    (tokens + component rules, no reset/utilities) for merged-Tailwind pages. */
+function isolateCss(css) {
+    const props = layerBlock(css, "properties");
+    const theme = layerBlock(css, "theme");
+    const base = layerBlock(css, "base");
+    const utils = layerBlock(css, "utilities");
+    const head = css.slice(0, props.start);
+    const tail = css.slice(utils.end);
+    if (/@layer/.test(utils.inner) || /@layer/.test(tail)) throw new Error("unexpected nested layer");
+    const cssOut = head
+        + css.slice(props.start, theme.start)
+        + css.slice(theme.start, base.start)
+        + `@layer base{${scopeBase(base.inner)}}`
+        + utils.inner
+        + tail;
+    const baseCss = head
+        + "/* Tokens + component rules only: no preflight, no utilities. For pages\n"
+        + "   that generate the grid's utilities with their own Tailwind build\n"
+        + "   (@source scanning dist/fftable.js) — theming.md \"Tailwind parent\". */\n"
+        + theme.inner
+        + tail;
+    return { css: cssOut, baseCss };
+}
 
 mkdirSync("dist/vendor", { recursive: true });
 
@@ -50,6 +122,21 @@ execSync(
     { stdio: "inherit" },
 );
 
+// CSS isolation: keep the grid's reset inside .ff-scope, let utilities win
+// against unlayered host resets. Emits dist/fftable-base.css alongside.
+{
+    const { css, baseCss } = isolateCss(readFileSync("dist/fftable.css", "utf8"));
+    writeFileSync("dist/fftable.css", css);
+    writeFileSync("dist/fftable-base.css", baseCss);
+}
+
+// Merged-Tailwind proof: a page whose OWN Tailwind build generates the grid's
+// utilities by scanning dist/fftable.js (npm-consumer path — no sources).
+execSync(
+    "pnpm exec tailwindcss -i demo/tailwind-dist.css -o demo/tailwind-dist-built.css --minify",
+    { stdio: "inherit" },
+);
+
 // Demo proof of the OTHER path: a consumer with their own Tailwind build
 // (emerald retheme via token overrides) — see demo/tailwind.css.
 execSync(
@@ -62,4 +149,4 @@ execSync(
 cpSync("node_modules/alpinejs/dist/cdn.min.js", "dist/vendor/alpine.min.js");
 cpSync("node_modules/@alpinejs/csp/dist/cdn.min.js", "dist/vendor/alpine-csp.min.js");
 
-console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/react.js, dist/fftable.d.ts, dist/react.d.ts, dist/fftable.css, dist/vendor/alpine.min.js, dist/vendor/alpine-csp.min.js");
+console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/react.js, dist/fftable.d.ts, dist/react.d.ts, dist/fftable.css, dist/fftable-base.css, dist/vendor/alpine.min.js, dist/vendor/alpine-csp.min.js");

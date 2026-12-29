@@ -4,6 +4,21 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
+## [Unreleased]
+
+### Added
+- `dist/fftable-base.css` — tokens, popup/print rules and `[x-cloak]` without utilities or reset,
+  for pages that generate the grid's utilities with their own Tailwind build (`@source` scanning
+  `dist/fftable.js`); exported as `./dist/fftable-base.css`. Proven by `demo/tailwind-merge.html`.
+
+### Changed
+- **The compiled stylesheet no longer resets the host page.** Preflight is scoped to the grid
+  (`:where(.ff-scope)`, carried by the grid root and body-level dialogs) and utilities are unlayered,
+  so the grid stays styled next to unlayered host resets (Bootstrap's reboot stripped the grid's cell
+  padding/borders before). If you relied on the shipped sheet resetting your whole page, bring your
+  own reset — that was never the grid's job. (`demo/plain.html`, `demo/bootstrap.html`, gate
+  [test/css-scope.test.js](test/css-scope.test.js); plan `docs/plans/css-isolation.md`.)
+
 ## [1.2.0] — 2026-12-29
 
 ### Added

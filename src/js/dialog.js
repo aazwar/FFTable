@@ -46,7 +46,9 @@ function openDialog(opts) {
         // one element per call, removed on close: chained dialogs (a confirm
         // whose onOk opens an info popup) each get their own modal layer.
         const el = /** @type {HTMLDialogElement} */ (document.createElement("dialog"));
-        el.className = "ff-popup fixed inset-0 m-auto w-fit h-fit";
+        // appended to document.body (outside any grid root): carry .ff-scope
+        // so the scoped reset still styles inputs/buttons inside the dialog
+        el.className = "ff-popup ff-scope fixed inset-0 m-auto w-fit h-fit";
         document.body.append(el);
 
         const buttons =
