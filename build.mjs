@@ -15,6 +15,25 @@ function layerBlock(css, name) {
     return { inner: css.slice(at + open.length, i), start: at, end: i + 1 };
 }
 
+/** Split a selector on top-level commas only — preflight nests commas inside
+    functional pseudos (select:is([multiple],[size])); a naive split mangles
+    such selectors, and one invalid selector silently drops the whole rule. */
+function splitTop(sel) {
+    const parts = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i < sel.length; i++) {
+        const c = sel[i];
+        if (c === "(" || c === "[") depth++;
+        else if (c === ")" || c === "]") depth--;
+        else if (c === "," && depth === 0) {
+            parts.push(sel.slice(start, i));
+            start = i + 1;
+        }
+    }
+    parts.push(sel.slice(start));
+    return parts;
+}
+
 // Preflight selectors get scoped to the grid root so the shipped stylesheet
 // stops resetting the host page; the grid keeps its own reset inside .ff-scope.
 // Handles flat rules and block at-rules (v4 preflight carries @supports).
@@ -36,7 +55,7 @@ function scopeRules(inner) {
             const sel = inner.slice(i, brace);
             const scoped = sel.trim() === "html,:host"
                 ? ":where(.ff-scope)"
-                : sel.split(",").map((s) => `:where(.ff-scope) ${s.trim()}`).join(",");
+                : splitTop(sel).map((s) => `:where(.ff-scope) ${s.trim()}`).join(",");
             out += scoped + inner.slice(brace, close + 1);
             i = close + 1;
         }

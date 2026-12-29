@@ -21,6 +21,16 @@ test("dist css: preflight is scoped to .ff-scope", () => {
         else if (css[end] === "}") { depth--; if (depth === 0) break; }
     }
     const base = css.slice(at, end + 1);
+    // Tripwire: the scope prefix may only be a top-level selector prefix, never
+    // inside parens (naive comma-split regression, review 2026-12-29).
+    let pdepth = 0;
+    for (let i = 0; i < base.length; i++) {
+        if (base[i] === "(") pdepth++;
+        else if (base[i] === ")") pdepth = Math.max(0, pdepth - 1);
+        else if (pdepth > 0 && base.startsWith(":where(.ff-scope)", i)) {
+            assert.fail(`scope prefix leaked inside parens at offset ${i}`);
+        }
+    }
     const rules = base.slice(open.length, -1).split(/(?<=\})/).filter((r) => r.includes("{"));
     assert.ok(rules.length > 10, `preflight rules present (${rules.length})`);
     for (const rule of rules) {
