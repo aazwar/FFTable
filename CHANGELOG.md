@@ -4,7 +4,7 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
-## [Unreleased]
+## [1.3.0] — 2026-12-29
 
 ### Added
 - `dist/fftable-base.css` — tokens, popup/print rules and `[x-cloak]` without utilities or reset,
