@@ -28,9 +28,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/dayjs/dayjs.min.js
+// node_modules/.pnpm/dayjs@1.11.23/node_modules/dayjs/dayjs.min.js
 var require_dayjs_min = __commonJS({
-  "node_modules/dayjs/dayjs.min.js"(exports, module) {
+  "node_modules/.pnpm/dayjs@1.11.23/node_modules/dayjs/dayjs.min.js"(exports, module) {
     !(function(t, e) {
       "object" == typeof exports && "undefined" != typeof module ? module.exports = e() : "function" == typeof define && define.amd ? define(e) : (t = "undefined" != typeof globalThis ? globalThis : t || self).dayjs = e();
     })(exports, (function() {
@@ -323,20 +323,20 @@ var table_default = `<div
    }"
     x-on:table-event.window="eventHandler($event.detail)"
     x-on:value-change.window="valueChange($event.detail)"
-    x-init="$nextTick(() => { afterConstruct() });"
+    x-init="afterConstructLater()"
 >
     <!-- Filter panel: collapsible, above the table card -->
 <template x-if="params.filter.length">
     <div
         class="relative mb-4 rounded-lg border border-ff-border bg-white p-4 shadow-sm"
-        x-bind:class="table.filter?.width || 'xl:w-2/3'"
+        x-bind:class="filterPanelClass"
         x-show="table.showFilter"
         x-cloak
         x-transition:enter="transition ease-out duration-200"
         x-transition:enter-start="opacity-0 -translate-y-2"
         x-transition:enter-end="opacity-100 translate-y-0"
     >
-        <form class="grid w-full gap-3" x-bind:class="{ 'md:grid-cols-2': table.filter?.cols == 2 }" x-on:submit.prevent="goFirstPage()">
+        <form class="grid w-full gap-3" x-bind:class="{ 'md:grid-cols-2': filterTwoCols }" x-on:submit.prevent="goFirstPage()">
             <template x-for="(field, index) in params.filter" :key="index">
                 <div class="flex flex-col gap-2 py-1 sm:flex-row sm:items-center">
                     <label
@@ -356,7 +356,7 @@ var table_default = `<div
                                             :checked="facetState(field.name).includes(opt.value)"
                                             x-on:change="toggleFacet(field.name, opt.value)"
                                         />
-                                        <span x-text="opt.value === '' ? t('table.facet_blank') : (opt.label ?? opt.value)"></span>
+                                        <span x-text="facetLabel(opt)"></span>
                                         <span class="ff-badge" x-text="opt.count"></span>
                                     </label>
                                 </template>
@@ -370,9 +370,9 @@ var table_default = `<div
                             </div>
                         </template>
                         <!-- Text/Number/Date inputs -->
-                        <template x-if="!field.facet && field.op != 'BETWEEN' && ['number', 'date', 'datetime-local', 'email', 'month', 'password', 'tel', 'time', 'text', 'url', 'week'].includes(fprop(field.name)?.type || 'text')">
+                        <template x-if="isTextInputField(field)">
                             <input
-                                :type="fprop(field.name)?.type || 'text'"
+                                :type="filterInputType(field)"
                                 :id="'filter_' + field.name"
                                 x-model="params.filter[index].value"
                                 class="w-full rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring"
@@ -384,9 +384,9 @@ var table_default = `<div
                         <!-- BETWEEN inputs -->
                         <template x-if="field.op == 'BETWEEN'">
                             <div class="flex items-center gap-2">
-                                <template x-if="['number', 'date', 'datetime-local', 'email', 'month', 'password', 'tel', 'time', 'text', 'url', 'week'].includes(fprop(field.name)?.type || 'text')">
+                                <template x-if="isTextInputType(field)">
                                     <input
-                                        :type="fprop(field.name)?.type || 'text'"
+                                        :type="filterInputType(field)"
                                         :id="'filter_' + field.name"
                                         x-model="params.filter[index].value"
                                         class="min-w-0 flex-1 rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring"
@@ -396,9 +396,9 @@ var table_default = `<div
                                     />
                                 </template>
                                 <span class="px-1 text-neutral-400">\u2013</span>
-                                <template x-if="['number', 'date', 'datetime-local', 'email', 'month', 'password', 'tel', 'time', 'text', 'url', 'week'].includes(fprop(field.name)?.type || 'text')">
+                                <template x-if="isTextInputType(field)">
                                     <input
-                                        :type="fprop(field.name)?.type || 'text'"
+                                        :type="filterInputType(field)"
                                         :id="'filter_' + field.name + '2'"
                                         x-model="params.filter[index].value2"
                                         class="min-w-0 flex-1 rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-ff-ring"
@@ -410,7 +410,7 @@ var table_default = `<div
                             </div>
                         </template>
                         <!-- Select (select/radio/checkbox field types) -->
-                        <template x-if="!field.facet && fprop(field.name)?.type?.match(/select|radio|checkboxes/)">
+                        <template x-if="isSelectFilter(field)">
                             <select
                                 :id="'filter_' + field.name"
                                 x-model="params.filter[index].value"
@@ -425,13 +425,13 @@ var table_default = `<div
                             </select>
                         </template>
                         <!-- Boolean filter -->
-                        <template x-if="!field.facet && fprop(field.name)?.type?.match(/checkbox/)">
+                        <template x-if="isBooleanFilter(field)">
                             <input
                                 type="checkbox"
                                 :id="'filter_' + field.name"
-                                :checked="Boolean(params.filter[index].value)"
+                                :checked="!!params.filter[index].value"
                                 class="size-4 rounded border-ff-border"
-                                x-on:change="params.filter[index].value = +!params.filter[index].value; goFirstPage()"
+                                x-on:change="toggleBooleanFilter(index)"
                             />
                         </template>
                     </div>
@@ -441,7 +441,7 @@ var table_default = `<div
                 <button
                     type="submit"
                     class="inline-flex items-center gap-1.5 rounded-md bg-ff-accent px-3 py-1.5 text-sm text-white hover:bg-ff-accent/90 disabled:cursor-not-allowed disabled:opacity-50"
-                    :disabled="meta.loading || !params.filter.some(f => f.value || f.value2)"
+                    :disabled="meta.loading || !filterHasValue"
                 >
                     <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707l-7 7V21a1 1 0 01-2 0v-7.293l-7-7A1 1 0 013 6V4z" />
@@ -451,7 +451,7 @@ var table_default = `<div
                 <button
                     type="button"
                     class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-3 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover disabled:cursor-not-allowed disabled:opacity-50"
-                    x-on:click="clearFilter(); document.getElementById('filter_' + params.filter[0].col)?.focus()"
+                    x-on:click="clearFilterFocus()"
                     :disabled="meta.loading"
                 >
                     <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -487,7 +487,7 @@ var table_default = `<div
             x-cloak
         >
             <div class="flex flex-wrap items-center gap-2">
-                <template x-for="button in table.toolbar?.filter(e => e.first_position)">
+                <template x-for="button in toolbarFirst">
                     <button
                         type="button"
                         x-on:click="button.action(data, $data)"
@@ -495,13 +495,13 @@ var table_default = `<div
                         x-cloak
                         class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
                     >
-                        <span class="size-4 text-neutral-500" x-html="button.icon"></span>
+                        <span class="size-4 text-neutral-500" x-ff-html="button.icon"></span>
                         <span x-text="button.title"></span>
                     </button>
                 </template>
                 <button
                     type="button"
-                    x-on:click="table.actions.add?.() ?? addForm()"
+                    x-on:click="toolbarAdd()"
                     x-show="table.addable"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md bg-ff-accent px-2.5 py-1.5 text-sm text-white hover:bg-ff-accent/90"
@@ -516,7 +516,7 @@ var table_default = `<div
                 </button>
                 <button
                     type="button"
-                    x-on:click="table.actions.edit?.(data) ?? editForm()"
+                    x-on:click="toolbarEdit()"
                     x-show="table.editable && selection.length == 1"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
@@ -529,7 +529,7 @@ var table_default = `<div
                 </button>
                 <button
                     type="button"
-                    x-on:click="table.actions.del?.(data) ?? deleteDialog()"
+                    x-on:click="toolbarDel()"
                     x-show="table.deletable && selection.length == 1"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
@@ -544,7 +544,7 @@ var table_default = `<div
                 </button>
                 <button
                     type="button"
-                    x-on:click="table.actions.print?.(rows) ?? (markPrinting($event), window.print())"
+                    x-on:click="toolbarPrint($event)"
                     x-show="table.printable"
                     x-cloak
                     class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
@@ -557,47 +557,47 @@ var table_default = `<div
                     <span x-text="t('table.print_btn')"></span>
                 </button>
                 <!-- Export dropdown -->
-                <div class="relative" x-data="{ exportOpen: false }" x-show="table.exportable" x-cloak>
+                <div class="relative" x-show="table.exportable" x-cloak>
                     <button
                         type="button"
-                        x-on:click="exportOpen = !exportOpen"
+                        x-on:click="toggleExportMenu()"
                         class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
-                        :class="exportOpen ? 'bg-ff-row-hover' : ''"
+                        :class="meta.exportOpen ? 'bg-ff-row-hover' : ''"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" class="size-4 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                         </svg>
                         <span x-text="t('table.export_btn')"></span>
-                        <svg class="size-3 transition-transform duration-200" :class="exportOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="size-3 transition-transform duration-200" :class="meta.exportOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                         </svg>
                     </button>
                     <div
-                        x-show="exportOpen"
-                        x-on:click.away="exportOpen = false"
+                        x-show="meta.exportOpen"
+                        x-on:click.away="meta.exportOpen = false"
                         x-cloak
                         class="absolute start-0 z-50 mt-2 w-48 origin-top-left rounded-md bg-white shadow-lg ring-1 ring-black/5"
                     >
                         <div class="py-1">
-                            <button x-on:click="table.actions.csv?.(rows) ?? saveCsv(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                            <button x-on:click="exportCsv()" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                 <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                                 </svg>
                                 <span x-text="t('table.export_csv')"></span>
                             </button>
-                            <button x-show="selection.length" x-on:click="table.actions.copySelected?.(getSelectedData()) ?? copySelected(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                            <button x-show="selection.length" x-on:click="exportCopySelected()" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                 <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V5a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2h-2M5 9h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2v-8a2 2 0 012-2z"></path>
                                 </svg>
                                 <span x-text="t('table.copy_selected')"></span>
                             </button>
-                            <button x-on:click="table.actions.excel?.(rows) ?? saveExcel(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                            <button x-on:click="exportExcel()" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                 <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                                 </svg>
                                 <span x-text="t('table.export_excel')"></span>
                             </button>
-                            <button x-on:click="table.actions.json?.(rows) ?? saveJson(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                            <button x-on:click="exportJson()" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                 <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
                                 </svg>
@@ -607,7 +607,7 @@ var table_default = `<div
                                 <div class="my-1 border-t border-ff-border"></div>
                             </template>
                             <template x-if="selection.length > 0">
-                                <button x-on:click="table.actions.csvSelected?.(getSelectedData()) ?? saveCsvSelected(); exportOpen = false" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
+                                <button x-on:click="exportCsvSelected()" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover">
                                     <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
                                     </svg>
@@ -618,23 +618,23 @@ var table_default = `<div
                     </div>
                 </div>
                 <!-- Column show/hide menu -->
-                <div class="relative" x-data="{ colsOpen: false }" x-show="table.columnsMenu" x-cloak>
+                <div class="relative" x-show="table.columnsMenu" x-cloak>
                     <button
                         type="button"
-                        x-on:click="colsOpen = !colsOpen"
+                        x-on:click="toggleColsMenu()"
                         class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
                     >
                         <svg class="size-4 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 5h4v14H4zM10 5h4v14h-4zM16 5h4v14h-4z" />
                         </svg>
                         <span x-text="t('table.columns')"></span>
-                        <svg class="size-3 transition-transform duration-200" :class="colsOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg class="size-3 transition-transform duration-200" :class="meta.colsOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                         </svg>
                     </button>
                     <div
-                        x-show="colsOpen"
-                        x-on:click.away="colsOpen = false"
+                        x-show="meta.colsOpen"
+                        x-on:click.away="meta.colsOpen = false"
                         x-cloak
                         class="absolute start-0 z-50 mt-2 w-56 origin-top-left rounded-md bg-white shadow-lg ring-1 ring-black/5"
                     >
@@ -668,7 +668,7 @@ var table_default = `<div
                             <div class="my-1 border-t border-ff-border"></div>
                             <button
                                 type="button"
-                                x-on:click="showAllColumns(); colsOpen = false"
+                                x-on:click="showAllColumns()"
                                 class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-ff-row hover:bg-ff-row-hover"
                             >
                                 <span x-text="t('table.show_all')"></span>
@@ -676,7 +676,7 @@ var table_default = `<div
                         </div>
                     </div>
                 </div>
-                <template x-for="button in table.toolbar.filter(e => !e.first_position)">
+                <template x-for="button in toolbarMain">
                     <button
                         type="button"
                         x-on:click="button.action(data, $data)"
@@ -684,7 +684,7 @@ var table_default = `<div
                         x-cloak
                         class="inline-flex items-center gap-1.5 rounded-md border border-ff-border bg-white px-2.5 py-1.5 text-sm text-ff-row hover:bg-ff-row-hover"
                     >
-                        <span class="size-4 text-neutral-500" x-html="button.icon"></span>
+                        <span class="size-4 text-neutral-500" x-ff-html="button.icon"></span>
                         <span x-text="button.title"></span>
                     </button>
                 </template>
@@ -735,9 +735,9 @@ var table_default = `<div
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
                     </svg>
                     <span
-                                                        x-show="params.filter.some(e => e.value || e.value2 || e.blank) || facetActiveCount()"
+                                                        x-show="filterBadgeOn"
                                                         class="ff-badge"
-                                                        x-text="params.filter.filter(e => e.value || e.value2 || e.blank).length + facetActiveCount()"
+                                                        x-text="filterBadgeCount"
                     ></span>
                 </button>
             </div>
@@ -754,21 +754,21 @@ var table_default = `<div
                         class="w-full min-w-full border-separate overscroll-none border-spacing-0 text-ff-row"
                         role="grid"
                         :aria-rowcount="state.total"
-                        x-bind:class="Object.keys(colWidths).length ? 'table-fixed' : ''"
+                        x-bind:class="tableFixedClass"
                     >
                         <colgroup>
-                            <template x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox">
-                                <col x-bind:style="colWidths.__selection ? \`width: \${colWidths.__selection}px\` : undefined" />
+                            <template x-if="selectionCheckboxOn">
+                                <col x-bind:style="colGroupStyle('__selection')" />
                             </template>
                             <template x-for="col in cols" :key="col">
-                                <col x-bind:style="colWidths[col] ? \`width: \${colWidths[col]}px\` : undefined" />
+                                <col x-bind:style="colGroupStyle(col)" />
                             </template>
                         </colgroup>
                         <thead class="sticky top-0 z-20">
                             <template x-if="!table.customHeader">
                                 <tr role="row">
                                     <template
-                                        x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                        x-if="selectionCheckboxOn"
                                     >
                                         <th
                                             data-col="__selection"
@@ -793,18 +793,7 @@ var table_default = `<div
                                             :data-col="col"
                                             x-on:click="headerClick($event, col)"
                                             class="relative ps-4 pe-3 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
-                                            x-bind:class="{
-                                                // headers follow their column's alignment: number-typed
-                                                // fields and string field.class (ff-num) flush right \u2014
-                                                // function classes need a row and stay off the header.
-                                                // one object: Alpine stringifies objects nested in arrays
-                                                'py-1.5': table.density == 'compact',
-                                                'py-3.5': table.density != 'compact',
-                                                'sticky z-30': pinSide(col),
-                                                'cursor-pointer': table.sorting && table.sorting != 'none' && table.sortable[col],
-                                                'text-end': !fprop(col).class && fprop(col)?.type == 'number',
-                                                ...(typeof fprop(col).class === 'string' ? alpining(fprop(col).class) : {}),
-                                            }"
+                                            x-bind:class="headerCellClass(col)"
                                             x-bind:style="pinStyle(col)"
                                             role="columnheader"
                                             scope="col"
@@ -819,8 +808,8 @@ var table_default = `<div
                                                 >
                                                     <button
                                                         class="w-3 h-3 ms-1 print:hidden focus:outline-hidden focus:ring-2 focus:ring-ff-ring"
-                                                        :aria-label="titles[index] ?? col"
-                                                        x-html="getSortIcon(col)"
+                                                        :aria-label="colLabel(index, col)"
+                                                        x-ff-html="getSortIcon(col)"
                                                     ></button>
                                                 </template>
                                             </div>
@@ -832,10 +821,10 @@ var table_default = `<div
                                                 tabindex="0"
                                                 role="slider"
                                                 aria-orientation="vertical"
-                                                :aria-label="titles[index] ?? col"
+                                                :aria-label="colLabel(index, col)"
                                                 aria-valuemin="40"
                                                 aria-valuemax="800"
-                                                :aria-valuenow="colWidths[col] != null ? Math.round(colWidths[col]) : Math.round($el.closest('th')?.offsetWidth ?? 40)"
+                                                :aria-valuenow="resizeAriaValue($el, col)"
                                                 class="absolute inset-y-0 end-0 w-1.5 cursor-col-resize hover:bg-ff-ring/30 print:hidden"
                                             ></div>
                                         </th>
@@ -848,17 +837,13 @@ var table_default = `<div
                                         <template x-for="col in row">
                                             <th
                                                 class="px-4 text-sm font-semibold text-start border-b border-ff-border bg-ff-header text-ff-header-text lg:text-base"
-                                                :class="{
-                                                    'py-1.5' : table.density == 'compact',
-                                                    'py-3.5': table.density != 'compact',
-                                                    ...alpining(functioning(col.class)(row[col]))
-                                                }"
-                                                x-init="col.attr && Object.keys(col.attr).forEach(e => $el.setAttribute(e, col.attr[e]))"
+                                                :class="customHeaderCellClass(col, row)"
+                                                x-init="applyHeaderAttrs($el, col)"
                                                 role="columnheader"
                                                 scope="col"
                                             >
                                                 <div class="flex items-center justify-center">
-                                                    <span x-html="col.title" class="whitespace-nowrap"></span>
+                                                    <span x-ff-html="col.title" class="whitespace-nowrap"></span>
                                                 </div>
                                             </th>
                                         </template>
@@ -875,7 +860,7 @@ var table_default = `<div
                                 <template x-for="n in (table.density == 'compact' ? 8 : 5)" :key="n">
                                     <tr role="row" aria-hidden="true" class="animate-pulse">
                                         <template
-                                            x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                            x-if="selectionCheckboxOn"
                                         >
                                             <td
                                                 role="cell"
@@ -898,7 +883,7 @@ var table_default = `<div
                                                     'h-3': table.density == 'compact',
                                                     'h-4': table.density != 'compact'
                                                 }"
-                                                    x-bind:style="\`width: \${(index * 17) % 41 + 60}%\`"
+                                                    x-bind:style="skeletonStyle(index)"
                                                     class="rounded bg-ff-subtle"
                                                 ></div>
                                             </td>
@@ -915,7 +900,7 @@ var table_default = `<div
                                     <template x-if="table.groupBy && !table.parentKey">
                                         <tr class="bg-ff-header/60" role="row">
                                             <template
-                                                x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                                x-if="selectionCheckboxOn"
                                             >
                                                 <td
                                                     x-bind:class="{ 'sticky z-10 bg-white': hasLeftPin }"
@@ -926,17 +911,13 @@ var table_default = `<div
                                             </template>
                                             <template x-for="col in cols" :key="col">
                                                 <td
-                                                    x-bind:class="{
-                                                        'sticky z-10 bg-white': pinSide(col),
-                                                        'font-semibold': col === table.groupBy,
-                                                        'text-end': fprop(col)?.type == 'number'
-                                                    }"
+                                                    x-bind:class="groupCellClass(col)"
                                                     x-bind:style="pinStyle(col)"
                                                     class="px-3 py-1.5 text-sm border-b border-ff-border"
                                                     role="cell"
                                                 >
                                                     <template x-if="col === table.groupBy">
-                                                        <button type="button" class="inline-flex items-center gap-1.5 hover:text-ff-row" :aria-expanded="String(!group.collapsed)" :aria-label="t('table.toggle_group')" x-on:click="toggleGroup(group.key)">
+                                                        <button type="button" class="inline-flex items-center gap-1.5 hover:text-ff-row" :aria-expanded="groupAriaExpanded(group)" :aria-label="t('table.toggle_group')" x-on:click="toggleGroup(group.key)">
                                                             <svg class="size-3 transition-transform" x-bind:class="group.collapsed ? '' : 'rotate-90'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                                                             </svg>
@@ -960,12 +941,12 @@ var table_default = `<div
                                             x-on:click="handleRowClick($event, r.idx)"
                                             x-on:keydown="handleKeyboardShortcut"
                                             :tabindex="state.cursorIndex === r.idx ? 0 : -1"
-                                            :aria-selected="table.selection ? !!state.rowState[r.idx]?.selected : undefined"
+                                            :aria-selected="rowAriaSelected(r)"
                                             class="group relative transition-colors duration-150 border-b focus:outline-hidden focus:ring-2 focus:ring-ff-ring focus:ring-inset hover:bg-ff-subtle"
                                             role="row"
                                         >
                                             <template
-                                                x-if="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                                x-if="selectionCheckboxOn"
                                             >
                                                 <td
                                                     x-bind:class="{ 'py-2': table.density == 'compact', 'py-4': table.density != 'compact', 'sticky z-10 bg-white': hasLeftPin }"
@@ -985,20 +966,13 @@ var table_default = `<div
                                             </template>
                                             <template x-for="(col, cidx) in cols">
                                                 <td
-                                                    x-bind:class="{
-                                                    'py-2': table.density == 'compact',
-                                                    'py-4': table.density != 'compact',
-                                                    'text-end': !fprop(col).class && fprop(col)?.type == 'number',
-                                                    'sticky z-10 bg-white group-hover:bg-ff-subtle': pinSide(col),
-                                                    'flex items-center gap-1': table.parentKey && cidx === 0,
-                                                    ...alpining(functioning(table.cellClass)(r.idx, cidx, r.row, col), functioning(fprop(col).class)(col[r.row]))
-                                                }"
+                                                x-bind:class="dataCellClass(r, col, cidx)"
                                                     valign="top"
                                                     x-bind:style="pinStyle(col)"
                                                     class="max-w-xs px-3 text-sm truncate border-b border-ff-border lg:text-base"
                                                     role="cell"
-                                                    :title="r.row[col] && (typeof r.row[col] === 'string' || typeof r.row[col] === 'number') && r.row[col].toString().length > 20 ? r.row[col] : null"
-                                                x-on:dblclick="startInlineEdit?.(r.idx, col, r.row)"
+                                                    :title="cellTooltip(r, col)"
+                                                x-on:dblclick="inlineEditStart(r, col)"
                                                 >
                                                     <!-- tree indent + expand chevron on the first column; the tree
                                                          entry rides the group loop as a singleton, so group.depth is the node depth -->
@@ -1006,7 +980,7 @@ var table_default = `<div
                                                         <span class="inline-block shrink-0" x-bind:style="'width:' + (group.depth * 16) + 'px'"></span>
                                                     </template>
                                                     <template x-if="table.parentKey && cidx === 0 && isBranch(r.row)">
-                                                        <button type="button" class="shrink-0 rounded hover:bg-ff-row-hover focus:outline-hidden focus:ring-2 focus:ring-ff-ring" :aria-expanded="String(nodeExpanded(r.row))" :aria-label="t('table.toggle_node')" x-on:click.stop="toggleNode(r.row[form.pk])">
+                                                        <button type="button" class="shrink-0 rounded hover:bg-ff-row-hover focus:outline-hidden focus:ring-2 focus:ring-ff-ring" :aria-expanded="nodeAriaExpanded(r.row)" :aria-label="t('table.toggle_node')" x-on:click.stop="toggleNode(r.row[form.pk])">
                                                             <svg class="size-3 transition-transform" x-bind:class="nodeExpanded(r.row) ? 'rotate-90' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                                                             </svg>
@@ -1014,19 +988,19 @@ var table_default = `<div
                                                     </template>
                                                     <template x-if="state.editingCell && state.editingCell.key === r.idx + ':' + col">
                                                         <div class="w-full">
-                                                            <template x-if="fprop(col)?.type === 'textarea'">
-                                                                <textarea data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, r.idx, col, r.row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, r.idx, col, r.row)"></textarea>
+                                                            <template x-if="isTextareaField(col)">
+                                                                <textarea data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-model="state.editingCell.value" x-on:keydown.enter.stop="inlineEditCommit($event, r, col)" x-on:keydown.escape.stop="inlineEditCancel()" x-on:blur="inlineEditCommit($event, r, col)"></textarea>
                                                             </template>
-                                                            <template x-if="fprop(col)?.type !== 'textarea'">
-                                                                <input data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-bind:type="['number', 'email', 'date'].includes(fprop(col)?.type) ? fprop(col).type : 'text'" x-model="state.editingCell.value" x-on:keydown.enter.stop="commitInlineEdit?.($event.target, r.idx, col, r.row)" x-on:keydown.escape.stop="cancelInlineEdit?.()" x-on:blur="commitInlineEdit?.($event.target, r.idx, col, r.row)" />
+                                                            <template x-if="!isTextareaField(col)">
+                                                                <input data-inline-input class="w-full px-2 py-1 text-sm border rounded-md border-ff-border" x-bind:type="inlineInputType(col)" x-model="state.editingCell.value" x-on:keydown.enter.stop="inlineEditCommit($event, r, col)" x-on:keydown.escape.stop="inlineEditCancel()" x-on:blur="inlineEditCommit($event, r, col)" />
                                                             </template>
                                                         </div>
                                                     </template>
-                                                    <template x-if="!(state.editingCell && state.editingCell.key === r.idx + ':' + col) && !fprop(col)?.raw">
+                                                    <template x-if="editingOff(r, col) && cellPlain(col)">
                                                         <div x-text="valuing(table.formatter[col], r.row[col], col, r.row)"></div>
                                                     </template>
-                                                    <template x-if="!(state.editingCell && state.editingCell.key === r.idx + ':' + col) && fprop(col)?.raw">
-                                                        <div x-html="valuing(table.formatter[col], r.row[col], col, r.row)"></div>
+                                                    <template x-if="editingOff(r, col) && cellRaw(col)">
+                                                        <div x-ff-html="valuing(table.formatter[col], r.row[col], col, r.row)"></div>
                                                     </template>
                                                 </td>
                                             </template>
@@ -1040,7 +1014,7 @@ var table_default = `<div
                                     <td
                                         x-bind:class="{ 'py-8': table.density == 'compact', 'py-12': table.density != 'compact' }"
                                         class="px-3 text-sm border-b border-ff-border lg:text-base text-center"
-                                        x-bind:colspan="cols.length + (table.selection?.match(/single|multiple/) && table.selectionCheckbox ? 1 : 0)"
+                                        x-bind:colspan="emptyColspan"
                                         role="cell"
                                     >
                                         <div class="flex flex-col items-center justify-center gap-3">
@@ -1077,25 +1051,21 @@ var table_default = `<div
                                 <template x-for="row in table.footerData">
                                     <tr role="row">
                                         <td
-                                            x-show="table.selection?.match(/single|multiple/) && table.selectionCheckbox"
+                                            x-show="selectionCheckboxOn"
                                             class="px-3 text-sm border-b border-ff-border lg:text-base"
                                             role="cell"
                                         ></td>
                                         <template x-for="fcol in cols">
                                             <td
-                                                x-bind:class="{
-                                                'py-2': table.density == 'compact',
-                                                'py-4': table.density != 'compact',
-                                                ...alpining(functioning(footerCell(row, fcol).class)(footerCell(row, fcol).value))
-                                            }"
+                                                x-bind:class="footerCellClass(row, fcol)"
                                                 class="px-3 text-sm border-b border-ff-border lg:text-base"
                                                 role="cell"
                                             >
-                                                <template x-if="!footerCell(row, fcol)?.raw">
+                                                <template x-if="footerPlain(row, fcol)">
                                                     <div x-text="valuing(footerCell(row, fcol).formatter, footerCell(row, fcol).value)"></div>
                                                 </template>
-                                                <template x-if="footerCell(row, fcol)?.raw">
-                                                    <div x-html="valuing(footerCell(row, fcol).formatter, footerCell(row, fcol).value)"></div>
+                                                <template x-if="footerRaw(row, fcol)">
+                                                    <div x-ff-html="valuing(footerCell(row, fcol).formatter, footerCell(row, fcol).value)"></div>
                                                 </template>
                                             </td>
                                         </template>
@@ -1135,7 +1105,7 @@ var table_default = `<div
                         ></h3>
                         <p
                             class="text-sm text-ff-muted mb-4"
-                            x-text="meta.error?.message || t('table.error_generic')"
+                            x-text="errorMessage"
                         ></p>
                         <div class="flex gap-2 justify-center">
                             <button
@@ -1159,7 +1129,7 @@ var table_default = `<div
     <div class="flex flex-col gap-4 pt-4 print:hidden">
         <!-- Pending transactions bar (\xA74.2): staged ops await commit or discard -->
         <template x-if="state.pendingOps.length">
-            <div class="flex items-center justify-between rounded-lg border border-ff-border bg-ff-accent-soft px-4 py-2 text-sm" role="status" :aria-label="t('table.pending_changes')">
+            <div class="flex items-center justify-between rounded-lg border border-ff-border bg-ff-accent-soft px-4 py-2 text-sm print:hidden" role="status" :aria-label="t('table.pending_changes')">
                 <span class="flex items-center gap-2 text-ff-row">
                     <span class="ff-badge" x-text="state.pendingOps.length"></span>
                     <span x-text="t('table.pending_changes')"></span>
@@ -1171,8 +1141,8 @@ var table_default = `<div
                 </span>
             </div>
         </template>
-        <!-- Record count and loading indicator - always visible -->
-        <div class="flex items-center justify-between text-ff-muted">
+        <!-- Record count and loading indicator - always visible on screen -->
+        <div class="flex items-center justify-between text-ff-muted print:hidden">
             <div class="flex items-center gap-2">
                 <span class="text-sm font-normal">
                     <template x-if="table.progressiveLoad">
@@ -1214,7 +1184,7 @@ var table_default = `<div
         <!-- Pagination controls - only visible when progressive load is disabled -->
         <div
             x-show="!table.progressiveLoad && table.paging !== false"
-            class="flex items-center justify-between"
+            class="flex items-center justify-between print:hidden"
             role="group"
             aria-label="Table navigation"
         >
@@ -1247,7 +1217,7 @@ var table_default = `<div
                 <template x-for="(p, i) in paging" :key="i">
                     <li>
                         <a
-                            x-on:click="Number.isInteger(p) && currentPage != p && goToPage(p)"
+                            x-on:click="pageClick(p)"
                             :class="paging[i] == currentPage ? 'z-10 text-ff-accent bg-ff-accent-soft border-ff-border hover:bg-ff-row-hover ' : 'bg-white border-ff-border hover:bg-ff-row-hover '"
                             class="px-3 py-2 leading-tight border"
                             x-text="p"
@@ -2303,6 +2273,28 @@ function setAlpine(alpine2) {
 }
 var alpine = () => alpineRef ?? /** @type {any} */
 globalThis.Alpine;
+function registerFFDirectives(alpine2) {
+  if (!alpine2 || alpine2._fftableDirectives || typeof alpine2.directive !== "function") return;
+  alpine2._fftableDirectives = true;
+  alpine2.directive("ff-html", (el, { expression }, { effect, evaluateLater }) => {
+    const evaluate = evaluateLater(expression);
+    effect(
+      () => {
+        evaluate((value) => {
+          if (el.innerHTML === value) return;
+          alpine2.mutateDom(() => {
+            Array.from(el.children).forEach((child) => alpine2.destroyTree(child));
+            el.innerHTML = value != null ? value : "";
+            el._x_ignoreSelf = true;
+            alpine2.initTree(el);
+            delete el._x_ignoreSelf;
+          });
+        });
+      },
+      { priority: "structural" }
+    );
+  });
+}
 function FFTable(settings) {
   gridsOnPage += 1;
   const number = new Intl.NumberFormat(
@@ -2318,7 +2310,11 @@ function FFTable(settings) {
     meta: {
       loading: false,
       saving: false,
-      progressiveLoading: false
+      progressiveLoading: false,
+      exportOpen: false,
+      // export dropdown visibility (CSP template can't inline x-data)
+      colsOpen: false
+      // column show/hide menu visibility (same)
     },
     state: {
       total: 0,
@@ -2827,6 +2823,242 @@ function FFTable(settings) {
     alpining,
     ffOptions,
     // the filter panel lists a select field's options through it
+    // ---- CSP-safe template helpers --------------------------------------
+    // One template serves the standard AND the CSP Alpine build (no fork):
+    // the CSP parser rejects optional chaining, `??`, arrows, template
+    // literals, regex literals, multi-statement handlers and global
+    // references (Math/Object/String/window/document). Every such expression
+    // moved here from the template; each mirrors the exact semantics it
+    // replaced, including the aria attribute nuances (String() keeps
+    // "false" present, bare booleans let Alpine drop the attribute).
+    afterConstructLater() {
+      this.$nextTick(() => this.afterConstruct());
+    },
+    get filterPanelClass() {
+      return this.table.filter?.width || "xl:w-2/3";
+    },
+    get filterTwoCols() {
+      return this.table.filter?.cols == 2;
+    },
+    facetLabel(opt) {
+      return opt.value === "" ? this.t("table.facet_blank") : opt.label ?? opt.value;
+    },
+    // the bare type check — BETWEEN's from/to inputs use it (they live inside
+    // an op == 'BETWEEN' branch, so the op guard below must not apply there)
+    isTextInputType(field) {
+      return ["number", "date", "datetime-local", "email", "month", "password", "tel", "time", "text", "url", "week"].includes(
+        this.fprop(field.name)?.type || "text"
+      );
+    },
+    isTextInputField(field) {
+      return !field.facet && field.op != "BETWEEN" && this.isTextInputType(field);
+    },
+    filterInputType(field) {
+      return this.fprop(field.name)?.type || "text";
+    },
+    isSelectFilter(field) {
+      return !field.facet && /select|radio|checkboxes/.test(this.fprop(field.name)?.type ?? "");
+    },
+    isBooleanFilter(field) {
+      return !field.facet && /checkbox/.test(this.fprop(field.name)?.type ?? "");
+    },
+    toggleBooleanFilter(index) {
+      this.params.filter[index].value = +!this.params.filter[index].value;
+      this.goFirstPage();
+    },
+    get filterHasValue() {
+      return this.params.filter.some((f) => f.value || f.value2);
+    },
+    clearFilterFocus() {
+      this.clearFilter();
+      document.getElementById("filter_" + this.params.filter[0].col)?.focus();
+    },
+    get toolbarFirst() {
+      return (this.table.toolbar ?? []).filter((e) => e.first_position);
+    },
+    get toolbarMain() {
+      return (this.table.toolbar ?? []).filter((e) => !e.first_position);
+    },
+    toolbarAdd() {
+      if (this.table.actions?.add) this.table.actions.add();
+      else this.addForm();
+    },
+    toolbarEdit() {
+      if (this.table.actions?.edit) this.table.actions.edit(this.data);
+      else this.editForm();
+    },
+    toolbarDel() {
+      if (this.table.actions?.del) this.table.actions.del(this.data);
+      else this.deleteDialog();
+    },
+    toolbarPrint($event) {
+      if (this.table.actions?.print) this.table.actions.print(this.rows);
+      else {
+        this.markPrinting($event);
+        window.print();
+      }
+    },
+    toggleExportMenu() {
+      this.meta.exportOpen = !this.meta.exportOpen;
+    },
+    toggleColsMenu() {
+      this.meta.colsOpen = !this.meta.colsOpen;
+    },
+    exportCsv() {
+      if (this.table.actions?.csv) this.table.actions.csv(this.rows);
+      else this.saveCsv();
+      this.meta.exportOpen = false;
+    },
+    exportCopySelected() {
+      if (this.table.actions?.copySelected) this.table.actions.copySelected(this.getSelectedData());
+      else this.copySelected();
+      this.meta.exportOpen = false;
+    },
+    exportExcel() {
+      if (this.table.actions?.excel) this.table.actions.excel(this.rows);
+      else this.saveExcel();
+      this.meta.exportOpen = false;
+    },
+    exportJson() {
+      if (this.table.actions?.json) this.table.actions.json(this.rows);
+      else this.saveJson();
+      this.meta.exportOpen = false;
+    },
+    exportCsvSelected() {
+      if (this.table.actions?.csvSelected) this.table.actions.csvSelected(this.getSelectedData());
+      else this.saveCsvSelected();
+      this.meta.exportOpen = false;
+    },
+    get filterBadgeOn() {
+      return this.params.filter.some((f) => f.value || f.value2 || f.blank) || this.facetActiveCount();
+    },
+    get filterBadgeCount() {
+      return this.params.filter.filter((f) => f.value || f.value2 || f.blank).length + this.facetActiveCount();
+    },
+    get selectionCheckboxOn() {
+      return /single|multiple/.test(this.table.selection ?? "") && this.table.selectionCheckbox;
+    },
+    get tableFixedClass() {
+      return Object.keys(this.colWidths).length ? "table-fixed" : "";
+    },
+    colGroupStyle(key) {
+      const w = this.colWidths[key];
+      return w ? `width: ${w}px` : void 0;
+    },
+    // headers follow their column's alignment: number-typed fields and
+    // string field.class (ff-num) flush right — function classes need a row
+    // and stay off the header
+    headerCellClass(col) {
+      return {
+        "py-1.5": this.table.density == "compact",
+        "py-3.5": this.table.density != "compact",
+        "sticky z-30": this.pinSide(col),
+        "cursor-pointer": this.table.sorting && this.table.sorting != "none" && this.table.sortable[col],
+        "text-end": !this.fprop(col).class && this.fprop(col)?.type == "number",
+        ...typeof this.fprop(col).class === "string" ? this.alpining(this.fprop(col).class) : {}
+      };
+    },
+    colLabel(index, col) {
+      return this.titles[index] ?? col;
+    },
+    resizeAriaValue($el, col) {
+      const w = this.colWidths[col];
+      return Math.round(w != null ? w : $el.closest("th")?.offsetWidth ?? 40);
+    },
+    applyHeaderAttrs($el, col) {
+      if (col.attr) Object.keys(col.attr).forEach((e) => $el.setAttribute(e, col.attr[e]));
+    },
+    skeletonStyle(index) {
+      return `width: ${index * 17 % 41 + 60}%`;
+    },
+    groupCellClass(col) {
+      return {
+        "sticky z-10 bg-white": this.pinSide(col),
+        "font-semibold": col === this.table.groupBy,
+        "text-end": this.fprop(col)?.type == "number"
+      };
+    },
+    groupAriaExpanded(group) {
+      return String(!group.collapsed);
+    },
+    nodeAriaExpanded(row) {
+      return String(this.nodeExpanded(row));
+    },
+    rowAriaSelected(r) {
+      return this.table.selection ? !!this.state.rowState[r.idx]?.selected : void 0;
+    },
+    dataCellClass(r, col, cidx) {
+      return {
+        "py-2": this.table.density == "compact",
+        "py-4": this.table.density != "compact",
+        "text-end": !this.fprop(col).class && this.fprop(col)?.type == "number",
+        "sticky z-10 bg-white group-hover:bg-ff-subtle": this.pinSide(col),
+        "flex items-center gap-1": this.table.parentKey && cidx === 0,
+        ...this.alpining(
+          this.functioning(this.table.cellClass)(r.idx, cidx, r.row, col),
+          this.functioning(this.fprop(col).class)(col[r.row])
+        )
+      };
+    },
+    cellTooltip(r, col) {
+      const v = r.row[col];
+      return v && (typeof v === "string" || typeof v === "number") && v.toString().length > 20 ? v : null;
+    },
+    inlineEditStart(r, col) {
+      this.startInlineEdit?.(r.idx, col, r.row);
+    },
+    inlineEditCommit($event, r, col) {
+      this.commitInlineEdit?.($event.target, r.idx, col, r.row);
+    },
+    inlineEditCancel() {
+      this.cancelInlineEdit?.();
+    },
+    isTextareaField(col) {
+      return this.fprop(col)?.type === "textarea";
+    },
+    inlineInputType(col) {
+      return ["number", "email", "date"].includes(this.fprop(col)?.type) ? this.fprop(col).type : "text";
+    },
+    editingOff(r, col) {
+      return !(this.state.editingCell && this.state.editingCell.key === r.idx + ":" + col);
+    },
+    cellPlain(col) {
+      return !this.fprop(col)?.raw;
+    },
+    cellRaw(col) {
+      return !!this.fprop(col)?.raw;
+    },
+    get emptyColspan() {
+      return this.cols.length + (this.selectionCheckboxOn ? 1 : 0);
+    },
+    footerPlain(row, fcol) {
+      return !this.footerCell(row, fcol)?.raw;
+    },
+    footerRaw(row, fcol) {
+      return !!this.footerCell(row, fcol)?.raw;
+    },
+    footerCellClass(row, fcol) {
+      return {
+        "py-2": this.table.density == "compact",
+        "py-4": this.table.density != "compact",
+        ...this.alpining(
+          this.functioning(this.footerCell(row, fcol).class)(this.footerCell(row, fcol).value)
+        )
+      };
+    },
+    customHeaderCellClass(col, row) {
+      return {
+        "py-1.5": this.table.density == "compact",
+        "py-3.5": this.table.density != "compact",
+        ...this.alpining(this.functioning(col.class)(row[col]))
+      };
+    },
+    get errorMessage() {
+      return this.meta.error?.message || this.t("table.error_generic");
+    },
+    pageClick(p) {
+      if (Number.isInteger(p) && this.currentPage != p) this.goToPage(p);
+    },
     /**
      * Translate an i18n key with this table's locale (settings.locale).
      * @param {string} key
@@ -3065,6 +3297,7 @@ function FFTable(settings) {
       this.saveLayout();
     },
     showAllColumns() {
+      this.meta.colsOpen = false;
       this.fields.forEach((e) => {
         if (!e.hidden) e.visible = true;
       });
@@ -4602,8 +4835,10 @@ var Alpine = bundledAlpine;
 function setAlpine2(alpine2) {
   Alpine = alpine2;
   setAlpine(alpine2);
+  registerFFDirectives(alpine2);
 }
 setAlpine(Alpine);
+registerFFDirectives(Alpine);
 var injectedNotStartedWarned = false;
 var mountSeq = 0;
 var started = false;

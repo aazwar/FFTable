@@ -27,6 +27,7 @@ Most grid libraries build their DOM in JavaScript, which makes the markup hard t
 - **Localizable** — English, Indonesian, Arabic, Japanese and German built in; one dictionary to add more
 - **Typed** — hand-maintained `d.ts` covering the whole `FFTable({...})` settings surface, the popups and the i18n dictionary
 - **Theming** — twelve `--ff-*` CSS variables; the default look is the official Tailwind CSS table example
+- **CSP-safe** — the grid runs under a strict `script-src` without `'unsafe-eval'`; the suite is tested against both Alpine builds
 
 ![Filter panel and export dropdown](docs/img/filter.png)
 
@@ -91,6 +92,36 @@ unmount(document.querySelector("#users"));
 
 See [demo/examples/esm-mount.html](demo/examples/esm-mount.html) for a
 runnable page (import-map based, no bundler needed to try it).
+
+## CSP compliance
+
+A [Content-Security-Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy)
+is a browser-enforced header that limits what a page may load and execute.
+Strict setups (enterprise intranets, fintech, healthcare) ship a `script-src`
+without `'unsafe-eval'` — which blocks standard Alpine, because it evaluates
+markup expressions through `new Function`. FFTable stays compliant there:
+
+**one HTML template, two Alpine builds.** Load `vendor/alpine-csp.min.js`
+instead of `alpine.min.js` and register the grid through `Alpine.data` inside
+`alpine:init`:
+
+```html
+<script src="fftable.min.js"></script>
+<script defer src="vendor/alpine-csp.min.js"></script>
+<script>
+  document.addEventListener("alpine:init", () => {
+    Alpine.data("users", () => FFTable({ /* same settings */ }));
+  });
+</script>
+<div x-data="users()"><div data-fftable></div></div>
+```
+
+Bundler apps inject the CSP build through `setAlpine()` and start it. The test
+suite runs against both builds (`npm run test:csp`), so a CSP-unsafe
+expression cannot land in the template. Details, page-author rules (your own
+Alpine expressions must be parser-friendly too) and a runnable proof page are
+in [docs/integrations.md](docs/integrations.md#csp-content-security-policy--no-unsafe-eval)
+— try it with `node demo/serve.mjs` → [demo/csp.html](demo/csp.html).
 
 ## A closer look
 

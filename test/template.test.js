@@ -16,10 +16,12 @@ test("grid template carries no server-framework residue", () => {
 
 test("toolbar and filter markup is wired to component state", () => {
     assert.ok(table.includes('x-show="table.showToolbar"'));
-    assert.ok(table.includes("saveCsv()"));
-    assert.ok(table.includes("saveExcel()"));
-    assert.ok(table.includes("saveJson()"));
-    assert.ok(table.includes("saveCsvSelected()"));
+    // export menu items dispatch through the CSP-safe component methods,
+    // which honor table.actions.* overrides and close the dropdown
+    assert.ok(table.includes('x-on:click="exportCsv()"'));
+    assert.ok(table.includes('x-on:click="exportExcel()"'));
+    assert.ok(table.includes('x-on:click="exportJson()"'));
+    assert.ok(table.includes('x-on:click="exportCsvSelected()"'));
     assert.ok(table.includes('x-on:input.debounce="doSearch()"'));
     assert.ok(table.includes('x-show="table.showFilter"'));
     assert.ok(table.includes('x-for="(field, index) in params.filter"'));
@@ -59,13 +61,16 @@ test("tr delegates its class to the rowClasses() component method", () => {
 });
 
 test("inline edit seam: dblclick hook + editor gated on state.editingCell", () => {
-    // the td delegates to an optional startInlineEdit hook (Pro provides it;
-    // core-only installs render dead markup that never matches)
-    assert.ok(table.includes('x-on:dblclick="startInlineEdit?.(r.idx, col, r.row)"'));
-    assert.ok(table.includes("state.editingCell && state.editingCell.key === r.idx + ':' + col"));
-    // editor inputs commit/cancel through optional hooks too
-    assert.ok(table.includes("commitInlineEdit?.($event.target"));
-    assert.ok(table.includes("cancelInlineEdit?.()"));
+    // the td delegates to optional inline-edit hooks (Pro provides them;
+    // core-only installs render dead markup that never matches) through the
+    // CSP-safe component methods; the editing gate lives in editingOff()
+    const src = readFileSync(new URL("../src/js/fftable.js", import.meta.url), "utf8");
+    assert.ok(table.includes('x-on:dblclick="inlineEditStart(r, col)"'));
+    assert.ok(src.includes("this.state.editingCell && this.state.editingCell.key === r.idx + \":\" + col"));
+    assert.ok(src.includes("this.startInlineEdit?.("));
+    // editor inputs commit/cancel through the optional hooks too
+    assert.ok(src.includes("this.commitInlineEdit?.("));
+    assert.ok(src.includes("this.cancelInlineEdit?.()"));
 });
 
 test("every method the template calls exists on the component", async () => {

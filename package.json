@@ -44,6 +44,7 @@
   "author": "Azrul Azwar",
   "scripts": {
     "test": "node --import ./test/register-html.mjs --test \"test/*.test.js\"",
+    "test:csp": "FF_ALPINE=csp node --import ./test/register-html.mjs --test test/csp.test.js test/neutral.test.js test/react.test.js",
     "check": "tsc --noEmit",
     "build": "node build.mjs"
   },
@@ -51,6 +52,7 @@
     "node": ">=18"
   },
   "devDependencies": {
+    "@alpinejs/csp": "3.17.6",
     "@tailwindcss/cli": "^4.3.5",
     "alpinejs": "^3.17.6",
     "esbuild": "^0.28.2",

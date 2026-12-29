@@ -4,6 +4,39 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
+## [Unreleased]
+
+### Added
+- **CSP-safe variant — the grid runs under a `script-src` without
+  `'unsafe-eval'`.** One template, two builds: every template expression now
+  uses the method-call form the [`@alpinejs/csp`](https://www.npmjs.com/package/@alpinejs/csp)
+  parser accepts, raw-HTML renderings (toolbar/sort icons, formatter/raw
+  cells) use the new `x-ff-html` directive (Alpine's CSP build hard-disables
+  `x-html`), and the export/columns dropdown state rides the component. The
+  test suite runs against both builds (`npm run test:csp`, also part of the
+  publish pipeline), and a static gate keeps every template expression
+  CSP-parseable ([test/csp.test.js](test/csp.test.js)). Script-tag pages load
+  `dist/vendor/alpine-csp.min.js` and register the grid via `Alpine.data`
+  inside `alpine:init`; bundler apps `setAlpine()` the CSP build and start it.
+  Proven end to end in a real browser under a strict CSP header:
+  [demo/csp.html](demo/csp.html) via `node demo/serve.mjs`.
+  ([docs](docs/integrations.md#csp-content-security-policy--no-unsafe-eval))
+
+### Changed
+- Template expressions were consolidated into ~40 small component methods
+  (the CSP build's parser rejects optional chaining, `??`, arrows, template
+  literals, regex literals, multi-statement handlers and global references).
+  Behavior is unchanged on the standard build and the public API is untouched,
+  hence the minor bump. The HTML template is an internal build detail — there
+  is no supported template-override hook — but a fork or mirror of `table.html`
+  must adopt the same method-call form or it will not run on the CSP build.
+
+### Fixed
+- Printing kept the record-count bar ("Menampilkan x–y dari z") and the pager
+  group on the sheet — `print:hidden` now covers both containers (the page
+  list already hid itself), so a printed grid is the table alone, on both
+  builds.
+
 ## [1.1.1] — 2026-12-29
 
 ### Fixed

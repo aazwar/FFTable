@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8" />
+    <title>FFTable demo — CSP-safe (tanpa unsafe-eval)</title>
+    <link rel="stylesheet" href="../dist/fftable.css" />
+    <script src="../dist/fftable.min.js"></script>
+    <!-- the CSP Alpine build: evaluasi ekspresi tanpa eval/new Function -->
+    <script defer src="../dist/vendor/alpine-csp.min.js"></script>
+    <style>
+        body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f9fafb; }
+        .page { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+        dialog.ff-custom { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content;
+            border: 0; border-radius: .75rem; padding: 0; background: #fff; color: #404040;
+            box-shadow: 0 20px 25px -5px rgb(0 0 0 / .1), 0 8px 10px -6px rgb(0 0 0 / .1); }
+        dialog.ff-custom::backdrop { background: rgb(0 0 0 / .4); }
+        .ff-custom header { font-size: 1.05rem; font-weight: 600; color: #171717; padding: 1rem 1.5rem; border-bottom: 1px solid #e5e5e5; }
+        .ff-custom .body { padding: 1.25rem 1.5rem; display: grid; gap: .9rem; }
+        .ff-custom label { display: grid; gap: .3rem; font-size: .8rem; color: #525252; }
+        .ff-custom label b { color: #dc2626; }
+        .ff-custom input { border: 1px solid #d4d4d4; border-radius: .5rem; padding: .45rem .7rem; font: inherit; }
+        .ff-custom .err { color: #dc2626; font-size: .75rem; }
+        .ff-custom footer { display: flex; justify-content: flex-end; gap: .5rem; padding: 1rem 1.5rem; border-top: 1px solid #e5e5e5; }
+        .ff-custom button { border-radius: .5rem; padding: .45rem .9rem; font: inherit; font-weight: 600; cursor: pointer; border: 1px solid #d4d4d4; background: #fff; }
+        .ff-custom .primary { background: var(--color-ff-accent, #2563eb); border-color: var(--color-ff-accent, #2563eb); color: #fff; }
+    </style>
+</head>
+<body class="bg-neutral-50 min-h-screen">
+    <!-- Grid terdaftar lewat Alpine.data (nama terdaftar resolvable di scope
+         CSP build; pemanggilan fungsi global window TIDAK diizinkan). -->
+    <div x-data="cspgrid()" class="page">
+        <h1 class="text-lg font-bold mb-4">FFTable — CSP-safe (script-src tanpa unsafe-eval)</h1>
+        <!-- Modal hand-written (fitur core: form.addFormModal/editFormModal).
+             Semua ekspresinya berbentuk member/method — sah untuk build CSP. -->
+        <dialog class="ff-custom" id="add-modal">
+            <header>Pengguna baru</header>
+            <form class="body" @submit.prevent="validate()">
+                <label>Nama <b>*</b>
+                    <input name="form_name" x-model="data.name" />
+                    <span class="err" x-show="errors.name" x-text="errors.name"></span>
+                </label>
+                <label>Email <b>*</b>
+                    <input name="form_email" x-model="data.email" />
+                    <span class="err" x-show="errors.email" x-text="errors.email"></span>
+                </label>
+                <footer>
+                    <button type="button" @click="cancelForm()">Batal</button>
+                    <button type="submit" class="primary">Simpan</button>
+                </footer>
+            </form>
+        </dialog>
+        <dialog class="ff-custom" id="edit-modal">
+            <header>Ubah pengguna</header>
+            <form class="body" @submit.prevent="validate()">
+                <label>Nama <b>*</b>
+                    <input name="form_name" x-model="data.name" />
+                    <span class="err" x-show="errors.name" x-text="errors.name"></span>
+                </label>
+                <label>Email <b>*</b>
+                    <input name="form_email" x-model="data.email" />
+                    <span class="err" x-show="errors.email" x-text="errors.email"></span>
+                </label>
+                <footer>
+                    <button type="button" @click="cancelForm()">Batal</button>
+                    <button type="submit" class="primary">Simpan</button>
+                </footer>
+            </form>
+        </dialog>
+        <!-- the real grid template, injected by the bundle into [data-fftable] -->
+        <div data-fftable></div>
+    </div>
+
+    <script>
+        const DATA = Array.from({ length: 37 }, (_, i) => ({
+            id: i + 1,
+            name: `Pengguna ${String(i + 1).padStart(2, "0")}`,
+            email: `user${i + 1}@example.com`,
+            amount: (i + 1) * 25000,
+            date: `2026-${String((i % 12) + 1).padStart(2, "0")}-15`,
+        }));
+
+        document.addEventListener("alpine:init", () => {
+            Alpine.data("cspgrid", () => FFTable({
+                fields: [
+                    { name: "name", title: "Nama", searchable: "like", filter: "LIKE" },
+                    { name: "email", title: "Email" },
+                    { name: "amount", title: "Jumlah", filter: { op: "BETWEEN" } },
+                    { name: "date", title: "Tanggal" },
+                ],
+                locale: "id",
+                table: {
+                    data: DATA,
+                    pageSize: 10,
+                    selection: "single",
+                    selectionCheckbox: true,
+                    sorting: "multiple",
+                    exportable: true,
+                    columnsMenu: true,
+                    quickFilter: true,
+                    printable: true,
+                    toolbar: [
+                        {
+                            title: "Tandai",
+                            icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg>',
+                            first_position: true,
+                            action: (rows) => console.info("rows:", rows.length),
+                        },
+                    ],
+                },
+                form: {
+                    pk: "id",
+                    url: "#", // demo tanpa server; stub validate() di bawah mencegat submit
+                    addFormModal: "add-modal",
+                    editFormModal: "edit-modal",
+                },
+                // stub simpan lokal: core rules jalan dulu (validateForm), lalu upsert
+                validate: async function () {
+                    if (!(await this.validateForm())) {
+                        this.focusFirstError();
+                        return;
+                    }
+                    const row = { ...this.data };
+                    if (this.form.oper === "edit") {
+                        this.rows = this.rows.map((r) => (r.id === row.id ? { ...r, ...row } : r));
+                    } else {
+                        this.rows = [{ ...row, id: this.rows.length + 1 }, ...this.rows];
+                        this.state.total = this.rows.length;
+                    }
+                    this.form.snapshot = JSON.stringify(this.data);
+                    this.cancelForm();
+                },
+            }));
+        });
+    </script>
+</body>
+</html>

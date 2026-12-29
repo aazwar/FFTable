@@ -34,6 +34,18 @@ const { FFTable, setAlpine } = await import("../src/js/fftable.js");
 const { valuing, alpining, functioning } = await import("../src/js/util.js");
 const esm = await import("../src/js/esm.js");
 const { mount, unmount } = esm;
+// CSP gate (FF_ALPINE=csp): swap the real Alpine for the @alpinejs/csp
+// build — the whole real-Alpine surface then runs under the restricted
+// evaluator (no eval, no globals) and every behavior test must still pass.
+if (process.env.FF_ALPINE === "csp") {
+    // the CSP evaluator instanceof-checks these on every expression — jsdom
+    // does not hoist them onto Node's globalThis
+    globalThis.HTMLIFrameElement = dom.window.HTMLIFrameElement;
+    globalThis.HTMLScriptElement = dom.window.HTMLScriptElement;
+    const { Alpine } = await import("@alpinejs/csp");
+    esm.setAlpine(Alpine);
+    Alpine.start(); // an injected instance owns its lifecycle — the tests play the host
+}
 
 test("the ESM entry exports every value its types declare", () => {
     // dist/fftable.d.ts is hand-written: a name it declares but the entry does not
@@ -125,7 +137,13 @@ test("setAlpine closes the window.Alpine coupling for the first fetch", async ()
     grid.cleanup(); // keep the per-process grid counter honest for later tests
 });
 
-test("setAlpine rebinds the mount path: registration and lifecycle ride the injected instance", async () => {
+// The fake-Alpine mount simulation runs a live CSP observer concurrently
+// (started at the switch above): its x-data="fftable_9" stamp carries no real
+// registration and the CSP evaluator throws where the standard one yields
+// {}. The healing it models rides the real instance in react.test.js — also
+// under FF_ALPINE=csp.
+const testRebinds = process.env.FF_ALPINE === "csp" ? test.skip : test;
+testRebinds("setAlpine rebinds the mount path: registration and lifecycle ride the injected instance", async () => {
     stubWire();
     const calls = { data: [], start: 0, mutateDom: 0, destroyTree: 0 };
     const fake = {
@@ -479,6 +497,31 @@ test("a remount leaves one live binding: the DOM follows mutations through the b
     await until(() => el.querySelectorAll("tbody tr").length === 1, "the tbody followed the mutation");
     assert.equal(el.querySelector("tbody tr")?.textContent.includes("Grace"), true);
     unmount(el);
+});
+
+test("a BETWEEN field renders both range inputs", async () => {
+    // regression: the CSP rewrite shared isTextInputField (which excludes
+    // op BETWEEN) with the BETWEEN branch itself — the from/to inputs never
+    // rendered while the engine tests (fetching.test.js value2) stayed green
+    stubWire();
+    globalThis.csrfToken = "t";
+    document.body.innerHTML = `<div id="bt"></div>`;
+    const el = document.getElementById("bt");
+    const grid = mount(el, {
+        fields: [
+            { name: "id", pk: true },
+            { name: "amount", type: "number", filter: "BETWEEN" }, // the documented contract
+        ],
+        form: { pk: "id" },
+        table: { containerId: "bt", url: "/rows", pageSize: 10, showFilter: true },
+    });
+    try {
+        await until(() => grid.state.rowState.length > 0, "the first page");
+        await until(() => document.getElementById("filter_amount2"), "the to-input");
+        assert.ok(document.getElementById("filter_amount"), "the from-input renders");
+    } finally {
+        unmount(el);
+    }
 });
 
 test("mutations through mount()'s returned component reach the DOM", async () => {

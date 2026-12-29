@@ -236,8 +236,10 @@ test("local facet selection survives a save/restore cycle as an IN entry", async
 
 test("blank facet values are labeled and bookmarks restore op IN", async () => {
     const tpl = await readFile(new URL("../src/templates/table.html", import.meta.url), "utf8");
-    assert.match(tpl, /facet_blank/, "blank facet values must be labeled, not unnamed");
     const src = await readFile(new URL("../src/js/fftable.js", import.meta.url), "utf8");
+    // blank values are labeled through the CSP-safe facetLabel() helper
+    assert.match(tpl, /x-text="facetLabel\(opt\)"/, "blank facet values must be labeled, not unnamed");
+    assert.match(src, /facet_blank/, "the blank label rides the facetLabel() helper");
     assert.match(src, /filter\?\.facet && filter\.value !== ""\) filter\.op = "IN"/, "bookmarked facets must restore op IN");
 });
 

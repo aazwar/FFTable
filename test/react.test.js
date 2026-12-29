@@ -34,6 +34,19 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { act, createElement } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const FFTable = (await import("../src/js/react.js")).default;
+// CSP gate (FF_ALPINE=csp): the wrapper's grids run under the @alpinejs/csp
+// build instead of the standard one — same restricted-evaluator discipline
+// as neutral.test.js.
+if (process.env.FF_ALPINE === "csp") {
+    // the CSP evaluator instanceof-checks these on every expression — jsdom
+    // does not hoist them onto Node's globalThis
+    globalThis.HTMLIFrameElement = dom.window.HTMLIFrameElement;
+    globalThis.HTMLScriptElement = dom.window.HTMLScriptElement;
+    const { Alpine } = await import("@alpinejs/csp");
+    const dist = await import("../dist/fftable.js");
+    dist.setAlpine(Alpine);
+    Alpine.start(); // an injected instance owns its lifecycle — the tests play the host
+}
 
 // Client-side data: no fetch, no network stub needed.
 const settings = (rows, pageSize = 50) => ({

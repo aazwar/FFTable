@@ -28,6 +28,9 @@ jobs:
       - run: npm i -g pnpm # build.mjs menjalankan tailwindcss lewat pnpm exec
       - run: npm run build
       - run: npm test
+      # gerbang permanen varian CSP-safe: perilaku yang sama di bawah build
+      # Alpine CSP (parser terbatas, tanpa eval) — satu template, tanpa fork
+      - run: npm run test:csp
       # npm menolak versi pra-rilis di bawah tag implisit `latest`: versi x.y.z-rc… masuk dist-tag `next`
       - run: |
           npm publish $(node -p "require('./package.json').version.includes('-') ? '--tag next' : ''")

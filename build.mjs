@@ -57,7 +57,9 @@ execSync(
     { stdio: "inherit" },
 );
 
-// Alpine for the demo page (the package's only runtime peer).
+// Alpine for the demo page (the package's only runtime peer), plus the CSP
+// build for pages that must run without 'unsafe-eval' (demo/csp.html).
 cpSync("node_modules/alpinejs/dist/cdn.min.js", "dist/vendor/alpine.min.js");
+cpSync("node_modules/@alpinejs/csp/dist/cdn.min.js", "dist/vendor/alpine-csp.min.js");
 
-console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/react.js, dist/fftable.d.ts, dist/react.d.ts, dist/fftable.css, dist/vendor/alpine.min.js");
+console.log("build done: dist/fftable.min.js, dist/fftable.js, dist/react.js, dist/fftable.d.ts, dist/react.d.ts, dist/fftable.css, dist/vendor/alpine.min.js, dist/vendor/alpine-csp.min.js");

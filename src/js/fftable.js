@@ -61,6 +61,38 @@ export function setAlpine(alpine) {
 
 const alpine = () => alpineRef ?? /** @type {any} */ (globalThis).Alpine;
 
+/**
+ * Register FFTable's custom directives on an Alpine instance. The CSP build
+ * hard-disables x-html, so raw-HTML renderings (toolbar icons, sort icons,
+ * formatter/raw cells) use x-ff-html — Alpine's x-html semantics verbatim,
+ * executed from bundled JS, which CSP allows (innerHTML from code is not
+ * eval). Idempotent per instance; call it for every Alpine the library may
+ * drive (the ESM entry does it in setAlpine(), the script-tag entry on
+ * alpine:init).
+ */
+export function registerFFDirectives(alpine) {
+  if (!alpine || alpine._fftableDirectives || typeof alpine.directive !== "function") return;
+  alpine._fftableDirectives = true;
+  alpine.directive("ff-html", (el, { expression }, { effect, evaluateLater }) => {
+    const evaluate = evaluateLater(expression);
+    effect(
+      () => {
+        evaluate((value) => {
+          if (el.innerHTML === value) return; // x-html semantics: skip identical rebuilds
+          alpine.mutateDom(() => {
+            Array.from(el.children).forEach((child) => alpine.destroyTree(child));
+            el.innerHTML = value != null ? value : "";
+            el._x_ignoreSelf = true;
+            alpine.initTree(el);
+            delete el._x_ignoreSelf;
+          });
+        });
+      },
+      { priority: "structural" },
+    );
+  });
+}
+
 export function FFTable(settings) {
   gridsOnPage += 1;
   // Display numbers follow the `locale` option; the framework's global
@@ -80,6 +112,8 @@ export function FFTable(settings) {
       loading: false,
       saving: false,
       progressiveLoading: false,
+      exportOpen: false, // export dropdown visibility (CSP template can't inline x-data)
+      colsOpen: false, // column show/hide menu visibility (same)
     },
     state: {
       total: 0,
@@ -675,6 +709,243 @@ export function FFTable(settings) {
     alpining,
     ffOptions, // the filter panel lists a select field's options through it
 
+    // ---- CSP-safe template helpers --------------------------------------
+    // One template serves the standard AND the CSP Alpine build (no fork):
+    // the CSP parser rejects optional chaining, `??`, arrows, template
+    // literals, regex literals, multi-statement handlers and global
+    // references (Math/Object/String/window/document). Every such expression
+    // moved here from the template; each mirrors the exact semantics it
+    // replaced, including the aria attribute nuances (String() keeps
+    // "false" present, bare booleans let Alpine drop the attribute).
+    afterConstructLater() {
+      this.$nextTick(() => this.afterConstruct());
+    },
+    get filterPanelClass() {
+      return this.table.filter?.width || "xl:w-2/3";
+    },
+    get filterTwoCols() {
+      return this.table.filter?.cols == 2;
+    },
+    facetLabel(opt) {
+      return opt.value === "" ? this.t("table.facet_blank") : (opt.label ?? opt.value);
+    },
+    // the bare type check — BETWEEN's from/to inputs use it (they live inside
+    // an op == 'BETWEEN' branch, so the op guard below must not apply there)
+    isTextInputType(field) {
+      return ["number", "date", "datetime-local", "email", "month", "password", "tel", "time", "text", "url", "week"].includes(
+        this.fprop(field.name)?.type || "text",
+      );
+    },
+    isTextInputField(field) {
+      return !field.facet && field.op != "BETWEEN" && this.isTextInputType(field);
+    },
+    filterInputType(field) {
+      return this.fprop(field.name)?.type || "text";
+    },
+    isSelectFilter(field) {
+      return !field.facet && /select|radio|checkboxes/.test(this.fprop(field.name)?.type ?? "");
+    },
+    isBooleanFilter(field) {
+      return !field.facet && /checkbox/.test(this.fprop(field.name)?.type ?? "");
+    },
+    toggleBooleanFilter(index) {
+      this.params.filter[index].value = +!this.params.filter[index].value;
+      this.goFirstPage();
+    },
+    get filterHasValue() {
+      return this.params.filter.some((f) => f.value || f.value2);
+    },
+    clearFilterFocus() {
+      this.clearFilter();
+      document.getElementById("filter_" + this.params.filter[0].col)?.focus();
+    },
+    get toolbarFirst() {
+      return (this.table.toolbar ?? []).filter((e) => e.first_position);
+    },
+    get toolbarMain() {
+      return (this.table.toolbar ?? []).filter((e) => !e.first_position);
+    },
+    toolbarAdd() {
+      if (this.table.actions?.add) this.table.actions.add();
+      else this.addForm();
+    },
+    toolbarEdit() {
+      if (this.table.actions?.edit) this.table.actions.edit(this.data);
+      else this.editForm();
+    },
+    toolbarDel() {
+      if (this.table.actions?.del) this.table.actions.del(this.data);
+      else this.deleteDialog();
+    },
+    toolbarPrint($event) {
+      if (this.table.actions?.print) this.table.actions.print(this.rows);
+      else {
+        this.markPrinting($event);
+        window.print();
+      }
+    },
+    toggleExportMenu() {
+      this.meta.exportOpen = !this.meta.exportOpen;
+    },
+    toggleColsMenu() {
+      this.meta.colsOpen = !this.meta.colsOpen;
+    },
+    exportCsv() {
+      if (this.table.actions?.csv) this.table.actions.csv(this.rows);
+      else this.saveCsv();
+      this.meta.exportOpen = false;
+    },
+    exportCopySelected() {
+      if (this.table.actions?.copySelected) this.table.actions.copySelected(this.getSelectedData());
+      else this.copySelected();
+      this.meta.exportOpen = false;
+    },
+    exportExcel() {
+      if (this.table.actions?.excel) this.table.actions.excel(this.rows);
+      else this.saveExcel();
+      this.meta.exportOpen = false;
+    },
+    exportJson() {
+      if (this.table.actions?.json) this.table.actions.json(this.rows);
+      else this.saveJson();
+      this.meta.exportOpen = false;
+    },
+    exportCsvSelected() {
+      if (this.table.actions?.csvSelected) this.table.actions.csvSelected(this.getSelectedData());
+      else this.saveCsvSelected();
+      this.meta.exportOpen = false;
+    },
+    get filterBadgeOn() {
+      return this.params.filter.some((f) => f.value || f.value2 || f.blank) || this.facetActiveCount();
+    },
+    get filterBadgeCount() {
+      return this.params.filter.filter((f) => f.value || f.value2 || f.blank).length + this.facetActiveCount();
+    },
+    get selectionCheckboxOn() {
+      return /single|multiple/.test(this.table.selection ?? "") && this.table.selectionCheckbox;
+    },
+    get tableFixedClass() {
+      return Object.keys(this.colWidths).length ? "table-fixed" : "";
+    },
+    colGroupStyle(key) {
+      const w = this.colWidths[key];
+      return w ? `width: ${w}px` : undefined;
+    },
+    // headers follow their column's alignment: number-typed fields and
+    // string field.class (ff-num) flush right — function classes need a row
+    // and stay off the header
+    headerCellClass(col) {
+      return {
+        "py-1.5": this.table.density == "compact",
+        "py-3.5": this.table.density != "compact",
+        "sticky z-30": this.pinSide(col),
+        "cursor-pointer": this.table.sorting && this.table.sorting != "none" && this.table.sortable[col],
+        "text-end": !this.fprop(col).class && this.fprop(col)?.type == "number",
+        ...(typeof this.fprop(col).class === "string" ? this.alpining(this.fprop(col).class) : {}),
+      };
+    },
+    colLabel(index, col) {
+      return this.titles[index] ?? col;
+    },
+    resizeAriaValue($el, col) {
+      const w = this.colWidths[col];
+      return Math.round(w != null ? w : ($el.closest("th")?.offsetWidth ?? 40));
+    },
+    applyHeaderAttrs($el, col) {
+      if (col.attr) Object.keys(col.attr).forEach((e) => $el.setAttribute(e, col.attr[e]));
+    },
+    skeletonStyle(index) {
+      return `width: ${(index * 17) % 41 + 60}%`;
+    },
+    groupCellClass(col) {
+      return {
+        "sticky z-10 bg-white": this.pinSide(col),
+        "font-semibold": col === this.table.groupBy,
+        "text-end": this.fprop(col)?.type == "number",
+      };
+    },
+    groupAriaExpanded(group) {
+      return String(!group.collapsed);
+    },
+    nodeAriaExpanded(row) {
+      return String(this.nodeExpanded(row));
+    },
+    rowAriaSelected(r) {
+      return this.table.selection ? !!this.state.rowState[r.idx]?.selected : undefined;
+    },
+    dataCellClass(r, col, cidx) {
+      return {
+        "py-2": this.table.density == "compact",
+        "py-4": this.table.density != "compact",
+        "text-end": !this.fprop(col).class && this.fprop(col)?.type == "number",
+        "sticky z-10 bg-white group-hover:bg-ff-subtle": this.pinSide(col),
+        "flex items-center gap-1": this.table.parentKey && cidx === 0,
+        ...this.alpining(
+          this.functioning(this.table.cellClass)(r.idx, cidx, r.row, col),
+          this.functioning(this.fprop(col).class)(col[r.row]),
+        ),
+      };
+    },
+    cellTooltip(r, col) {
+      const v = r.row[col];
+      return v && (typeof v === "string" || typeof v === "number") && v.toString().length > 20 ? v : null;
+    },
+    inlineEditStart(r, col) {
+      this.startInlineEdit?.(r.idx, col, r.row);
+    },
+    inlineEditCommit($event, r, col) {
+      this.commitInlineEdit?.($event.target, r.idx, col, r.row);
+    },
+    inlineEditCancel() {
+      this.cancelInlineEdit?.();
+    },
+    isTextareaField(col) {
+      return this.fprop(col)?.type === "textarea";
+    },
+    inlineInputType(col) {
+      return ["number", "email", "date"].includes(this.fprop(col)?.type) ? this.fprop(col).type : "text";
+    },
+    editingOff(r, col) {
+      return !(this.state.editingCell && this.state.editingCell.key === r.idx + ":" + col);
+    },
+    cellPlain(col) {
+      return !this.fprop(col)?.raw;
+    },
+    cellRaw(col) {
+      return !!this.fprop(col)?.raw;
+    },
+    get emptyColspan() {
+      return this.cols.length + (this.selectionCheckboxOn ? 1 : 0);
+    },
+    footerPlain(row, fcol) {
+      return !this.footerCell(row, fcol)?.raw;
+    },
+    footerRaw(row, fcol) {
+      return !!this.footerCell(row, fcol)?.raw;
+    },
+    footerCellClass(row, fcol) {
+      return {
+        "py-2": this.table.density == "compact",
+        "py-4": this.table.density != "compact",
+        ...this.alpining(
+          this.functioning(this.footerCell(row, fcol).class)(this.footerCell(row, fcol).value),
+        ),
+      };
+    },
+    customHeaderCellClass(col, row) {
+      return {
+        "py-1.5": this.table.density == "compact",
+        "py-3.5": this.table.density != "compact",
+        ...this.alpining(this.functioning(col.class)(row[col])),
+      };
+    },
+    get errorMessage() {
+      return this.meta.error?.message || this.t("table.error_generic");
+    },
+    pageClick(p) {
+      if (Number.isInteger(p) && this.currentPage != p) this.goToPage(p);
+    },
+
     /**
      * Translate an i18n key with this table's locale (settings.locale).
      * @param {string} key
@@ -986,6 +1257,7 @@ export function FFTable(settings) {
     },
 
     showAllColumns() {
+      this.meta.colsOpen = false;
       this.fields.forEach((e) => {
         if (!e.hidden) e.visible = true;
       });

@@ -11,7 +11,7 @@
 // tests and in every bundler.
 import { Alpine as bundledAlpine } from "alpinejs";
 import tableHtml from "../templates/table.html";
-import { FFTable, setAlpine as setComponentAlpine } from "./fftable.js";
+import { FFTable, setAlpine as setComponentAlpine, registerFFDirectives } from "./fftable.js";
 // canonical option-list parser ("Label#value|…" / "a|b" / arrays) — shared by
 // the grid auto-formatter and Pro's form generator
 export { ffOptions } from "./util.js";
@@ -33,8 +33,10 @@ export { Alpine }; // live binding: importers always see the working instance
 export function setAlpine(alpine) {
   Alpine = alpine;
   setComponentAlpine(alpine);
+  registerFFDirectives(alpine);
 }
 setComponentAlpine(Alpine);
+registerFFDirectives(Alpine);
 
 let injectedNotStartedWarned = false;
 

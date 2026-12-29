@@ -94,13 +94,70 @@ stamped nodes forever. `mount()` detects that state and binds the placeholder
 explicitly. The grid keeps its own data flow (its own fetches or local `data`),
 so Livewire round-trips leave it alone instead of re-rendering it.
 
-## CSP (Content-Security-Policy)
+## CSP (Content-Security-Policy) — no `unsafe-eval`
 
 Standard Alpine evaluates the expressions in HTML attributes through `Function`
-declarations, which violates a `script-src` without `'unsafe-eval'`. If your
-application enforces a strict CSP, hosting FFTable — or any Alpine UI — today
-requires allowing `'unsafe-eval'` for the page's scripts; weigh that against
-your security posture before adopting Alpine anywhere in the stack. Alpine's
-`@alpinejs/csp` build exists, but FFTable's template does not run on it (it
-prohibits `x-html` outright and rejects a large share of the template's
-expressions), and no CSP-safe variant is planned without a concrete demand.
+declarations, which violates a `script-src` without `'unsafe-eval'`. FFTable
+ships a CSP-safe variant: **one template, two builds** — every template
+expression is written in the form the [`@alpinejs/csp`](https://www.npmjs.com/package/@alpinejs/csp)
+parser accepts (method calls on the component, no inline JS, no `x-html` — the
+raw-HTML renderings use FFTable's `x-ff-html` directive), and the test suite
+runs against both builds.
+
+**Script-tag path** — load the CSP build instead of standard Alpine and
+register the grid through `Alpine.data` inside `alpine:init` (the CSP build
+prohibits resolving `window` globals from expressions, so a plain
+`function demo()` on the page is not reachable — a registered name is):
+
+```html
+<script src="../dist/fftable.min.js"></script>
+<script defer src="../dist/vendor/alpine-csp.min.js"></script>
+<script>
+  document.addEventListener("alpine:init", () => {
+    Alpine.data("demo", () => FFTable({ /* settings */ }));
+  });
+</script>
+<div x-data="demo()"><div data-fftable></div></div>
+```
+
+`dist/vendor/alpine-csp.min.js` is produced by `npm run build` (and shipped in
+the package). A runnable page under a real `script-src 'self' 'unsafe-inline'`
+header — no `'unsafe-eval'` — is [demo/csp.html](demo/csp.html); serve it with
+`node demo/serve.mjs` and open http://localhost:8899/demo/csp.html.
+
+**Bundler (ESM) path** — inject the CSP build through the Alpine injection
+point; an injected instance owns its lifecycle, so start it like a host would:
+
+```js
+import { mount, setAlpine } from "@aazwar/fftable";
+import { Alpine } from "@alpinejs/csp";
+
+setAlpine(Alpine);
+Alpine.start();
+const grid = mount(document.querySelector("#users"), { /* settings */ });
+```
+
+Notes for page authors under the CSP build: expressions resolve the component
+and registered data only — `window` helpers (`valuing`, `popupDialog`, …) are
+not reachable from markup, so a page's own buttons must call methods of its
+own `x-data` component (put them there via `Alpine.data`, or extend the grid
+component); callbacks passed in settings (`table.actions.*`, formatters,
+`rowClass`) keep working — they are called from bundled JS, not evaluated from
+markup.
+
+The same parser rules apply to **the page's own Alpine expressions**: a custom
+modal or handler using `?.`, `??`, arrows or template literals throws under
+the CSP build — write those in member/method form too. Shared window helpers
+(`valuing`, `functioning`, `alpining`) must be mirrored as identity wrappers
+(`window.valuing = (...args) => valuing(...args)`): the CSP evaluator rejects
+any resolved value that is identical to a `window` property, and the grid's
+component carries those same references — binding the raw function would make
+every grid cell expression throw.
+
+Fields with `raw: true` render through the `x-ff-html` directive on both
+builds, unchanged. Two limits live in the page's CSP header, not in FFTable:
+`require-trusted-types-for 'script'` blocks every `innerHTML` assignment
+(Alpine's own `x-html` too) unless the page installs a trusted-type policy,
+and inline handlers (`<button onclick=…>`) inside raw formatter HTML are
+blocked by a `script-src` without `'unsafe-inline'` — move that logic into
+table actions, which are called from bundled JS.
