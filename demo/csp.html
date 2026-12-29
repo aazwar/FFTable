@@ -119,13 +119,15 @@
                         this.focusFirstError();
                         return;
                     }
+                    // rows adalah tampilan terpaginasi — mutasi sumber data dan
+                    // jalankan ulang pipeline core (re-page, re-sync rowState)
                     const row = { ...this.data };
                     if (this.form.oper === "edit") {
-                        this.rows = this.rows.map((r) => (r.id === row.id ? { ...r, ...row } : r));
+                        this.table.data = this.table.data.map((r) => (r.id === row.id ? { ...r, ...row } : r));
                     } else {
-                        this.rows = [{ ...row, id: this.rows.length + 1 }, ...this.rows];
-                        this.state.total = this.rows.length;
+                        this.table.data = [{ ...row, id: Date.now() % 100000 }, ...this.table.data];
                     }
+                    await this.fetch();
                     this.form.snapshot = JSON.stringify(this.data);
                     this.cancelForm();
                 },
