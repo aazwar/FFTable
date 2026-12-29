@@ -163,6 +163,12 @@ markup in either: the engine appends them to the page body and `fftable-base.css
 The form modal (add/edit) is the one dialog piece that lives in the template — its hooks are
 `form.modalId`, `#modal-body` and the `[name="form_*"]` inputs.
 
+Both entries honor the inline template — the script-tag path and `mount(el, settings)` alike:
+the `<template>` just sits inside the element you mount. One caveat on the CSP-safe build
+(`demo/csp.html`): its Alpine parser reads template expressions at runtime, and the build-time
+gate (`test/csp.test.js`) only covers the shipped template — keep custom expressions in the
+CSP-safe subset (no optional chaining, `??`, arrows or template literals); both demos already do.
+
 ## Dark mode
 
 The defaults are light-only, on purpose: a half-dark table reads worse than a light one. If your app has dark mode, override the tokens inside your own dark selector:
