@@ -10,13 +10,13 @@
 @theme {
     --color-ff-header: var(--color-neutral-50);
     --color-ff-header-text: var(--color-neutral-500);
-    --color-ff-border: var(--color-neutral-200);
+    --color-ff-border: var(--color-neutral-500);
     --color-ff-row: var(--color-neutral-700);
     --color-ff-row-hover: var(--color-neutral-100);
     --color-ff-subtle: var(--color-neutral-100);
     --color-ff-input: #ffffff;
     --color-ff-ring: var(--color-blue-500);
-    --color-ff-muted: var(--color-neutral-500);
+    --color-ff-muted: var(--color-neutral-600);
     /* interactive accent: primary buttons, active pager page, focus ring */
     --color-ff-accent: var(--color-blue-600);
     --color-ff-accent-soft: var(--color-blue-50);
@@ -35,7 +35,7 @@
    worse than a light one. */
 
 /* Filter-count badge on the toolbar funnel button. Override the whole class
-   (or the --color-ff-ring token) to retheme. */
+   (or the --color-ff-accent token) to retheme. */
 .ff-badge {
   position: absolute;
   inset-inline-end: -0.25rem;
@@ -44,7 +44,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: var(--color-ff-ring);
+  background: var(--color-ff-accent);
   padding: 0.125rem 0.375rem;
   font-size: 0.75rem;
   font-weight: 700;
