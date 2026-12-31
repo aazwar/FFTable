@@ -4,6 +4,16 @@ All notable changes to `@aazwar/fftable` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
 git tag and the package version, which are always kept equal.
 
+## [1.3.1] — 2027-01-01
+
+### Fixed
+- **WCAG 2.2 AA contrast gaps in the default theme** (audit of 2026-12-31, 13 demo pages):
+  filter-count badge on white over `--color-ff-ring` (blue-500, 3.68:1) now uses
+  `--color-ff-accent` (blue-600, 5.17:1); `--color-ff-muted` raised neutral-500 → neutral-600
+  (mute pill + dismiss text on neutral-100: 4.35 → 7.17:1); `--color-ff-border` raised
+  neutral-200 → neutral-500 (inputs on white: 1.26 → 4.74:1, SC 1.4.11 non-text 3:1).
+  Theme via the same tokens as before — values only.
+
 ## [1.3.0] — 2026-12-29
 
 ### Added
